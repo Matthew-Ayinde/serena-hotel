@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og'
 
 export function GET() {
   const size = 192
+  
   return new ImageResponse(
     (
       <div style={{ width: size, height: size, background: '#14120e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
