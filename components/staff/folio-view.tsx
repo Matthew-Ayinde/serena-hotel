@@ -608,7 +608,8 @@ function RefundModal({ resId, max, onClose }: { resId: string; max: number; onCl
 }
 
 function TransferModal({ charge, onClose }: { charge: Charge; onClose: () => void }) {
-  const inHouse = useHotel((s) => s.reservations.filter((r) => r.status === 'checked_in' && r.id !== charge.resId))
+  const reservations = useHotel((s) => s.reservations)
+  const inHouse = useMemo(() => reservations.filter((r) => r.status === 'checked_in' && r.id !== charge.resId), [reservations, charge.resId])
   const look = useLookups()
   const run = useHotel((s) => s.run)
   const [to, setTo] = useState('')

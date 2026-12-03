@@ -365,7 +365,8 @@ function RoomBoard({ onOpen }: { onOpen: (id: string) => void }) {
 
 function Requests() {
   const requests = useHotel((s) => s.requests)
-  const inHouse = useHotel((s) => s.reservations.filter((r) => r.status === 'checked_in'))
+  const reservations = useHotel((s) => s.reservations)
+  const inHouse = useMemo(() => reservations.filter((r) => r.status === 'checked_in'), [reservations])
   const run = useHotel((s) => s.run)
   const look = useLookups()
   const [form, setForm] = useState<null | Partial<GuestRequest>>(null)
