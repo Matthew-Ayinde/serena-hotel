@@ -1,0 +1,365 @@
+'use client'
+
+import { ArrowLeft, BedDouble, Check, CheckCircle2, Lock, Maximize2, MessageCircle, Mountain, Users } from 'lucide-react'
+import Image from 'next/image'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Callout, Checkbox, Field, Input, Select, Spinner, Textarea, cn } from '@/components/ui'
+import { fmtDate, nightsBetween, shift, todayISO } from '@/lib/dates'
+import { naira, plural } from '@/lib/format'
+import { withTaxes } from '@/lib/pricing'
+import type { HotelProfile, RatePlanDef, RoomType } from '@/lib/types'
+
+type Info = { hotel: HotelProfile; today: string; taxes: { serviceRate: number; vatRate: number; levyRate: number }; cancellation: { freeHours: number }; plans: RatePlanDef[]; roomTypes: RoomType[]; extras: { id: string; label: string; note: string; price: number }[] }
+type PlanQuote = { id: string; name: string; description: string; minNights?: number; gross: number; discount: number; net: number; average: number; varies: boolean; nights: { date: string; price: number; season?: string; weekend: boolean }[] }
+type TypeQuote = { id: string; left: number; closed: string[]; minStay: number; minStayViolated: boolean; plans: PlanQuote[] }
+type Quote = { types: TypeQuote[]; promo?: { code: string; percent: number }; promoError?: string }
+
+const ETAS = ['12:00', '14:00', '15:00', '17:00', '19:00', '21:00', '23:00']
+
+export function BookingEngine() {
+  const params = useSearchParams()
+  const [info, setInfo] = useState<Info | null>(null)
+  const [checkIn, setIn] = useState(params.get('in') ?? '')
+  const [checkOut, setOut] = useState(params.get('out') ?? '')
+  const [adults, setAdults] = useState(Number(params.get('adults')) || 2)
+  const [quote, setQuote] = useState<Quote | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [step, setStep] = useState<'rooms' | 'details' | 'pay' | 'done'>('rooms')
+  const [pick, setPick] = useState<{ typeId: string; planId: string } | null>(null)
+  const [g, setG] = useState({ firstName: '', lastName: '', email: '', phone: '', eta: '15:00', requests: '', marketing: true })
+  const [extras, setExtras] = useState<string[]>([])
+  const [promoInput, setPromoInput] = useState('')
+  const [promo, setPromo] = useState('')
+  const [tried, setTried] = useState(false)
+  const [pay, setPay] = useState<'full' | 'deposit'>('full')
+  const [paying, setPaying] = useState(false)
+  const [error, setError] = useState<string>()
+  const [result, setResult] = useState<{ code: string; total: number; paid: number } | null>(null)
+
+  useEffect(() => {
+    fetch('/api/public/info')
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.ok) return setError(d.error)
+        setInfo(d)
+        const t = d.today && d.today > todayISO() ? d.today : todayISO()
+        setIn((v) => (v && v >= t ? v : t))
+        setOut((v) => (v && v > t ? v : shift(t, 2)))
+      })
+      .catch(() => setError('We could not load prices. Please refresh, or call us to book.'))
+  }, [])
+
+  const load = useCallback(async () => {
+    if (!checkIn || !checkOut || nightsBetween(checkIn, checkOut) < 1) return
+    setLoading(true)
+    const r = await fetch(`/api/public/quote?in=${checkIn}&out=${checkOut}${promo ? `&promo=${encodeURIComponent(promo)}` : ''}`).then((x) => x.json()).catch(() => ({ ok: false, error: 'Network error' }))
+    setLoading(false)
+    if (r.ok) setQuote(r)
+    else setError(r.error)
+  }, [checkIn, checkOut, promo])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0
+  const preferType = params.get('type')
+  const types = useMemo(() => {
+    const list = info?.roomTypes ?? []
+    return preferType ? [...list].sort((a, b) => (a.id === preferType ? -1 : b.id === preferType ? 1 : 0)) : list
+  }, [info, preferType])
+  const tq = (id: string) => quote?.types.find((t) => t.id === id)
+  const chosen = pick && info ? { type: info.roomTypes.find((t) => t.id === pick.typeId)!, plan: tq(pick.typeId)?.plans.find((p) => p.id === pick.planId) } : null
+  const extrasNet = (info?.extras ?? []).filter((e) => extras.includes(e.id)).reduce((s, e) => s + e.price, 0)
+  const totals = chosen?.plan && info ? withTaxes(chosen.plan.net + extrasNet, info.taxes) : null
+  const deposit = chosen?.plan && info ? withTaxes(chosen.plan.average + extrasNet, info.taxes).total : 0
+  const dueNow = pay === 'full' ? (totals?.total ?? 0) : deposit
+
+  const errs = {
+    firstName: !g.firstName.trim(),
+    lastName: !g.lastName.trim(),
+    email: !/^\S+@\S+\.\S+$/.test(g.email),
+    phone: g.phone.replace(/\D/g, '').length < 10,
+  }
+  const top = () => window.scrollTo({ top: 0, behavior: 'smooth' })
+
+  const book = async () => {
+    if (!pick || !chosen?.plan) return
+    setPaying(true)
+    setError(undefined)
+    await new Promise((r) => setTimeout(r, 1600))
+    const res = await fetch('/api/public/book', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        guest: { firstName: g.firstName.trim(), lastName: g.lastName.trim(), email: g.email.trim(), phone: g.phone.trim(), marketing: g.marketing },
+        typeId: pick.typeId,
+        checkIn,
+        checkOut,
+        adults,
+        children: 0,
+        ratePlan: pick.planId,
+        eta: g.eta,
+        notes: g.requests || undefined,
+        promoCode: quote?.promo?.code,
+        extras,
+        pay,
+      }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({ ok: false, error: 'Network error. Your card was not charged.' }))
+    setPaying(false)
+    if (!res.ok) return setError(res.error)
+    setResult({ code: res.code, total: res.total, paid: res.paid })
+    setStep('done')
+    top()
+  }
+
+  if (!info)
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center pt-24">
+        {error ? <Callout tone="danger">{error}</Callout> : <Spinner className="size-6 text-gold" />}
+      </div>
+    )
+  const hotel = info.hotel
+  const plansFor = (id: string) => tq(id)?.plans ?? []
+
+  return (
+    <div className="pt-18">
+      {step !== 'done' && (
+        <section className="relative isolate overflow-hidden bg-noir text-cream">
+          <svg className="absolute inset-0 -z-10 size-full text-gold/[0.08]" preserveAspectRatio="none" viewBox="0 0 1200 300" aria-hidden>
+            {Array.from({ length: 12 }, (_, i) => <path key={i} d={`M0 ${40 + i * 22} C 300 ${10 + i * 22}, 600 ${70 + i * 22}, 1200 ${30 + i * 22}`} fill="none" stroke="currentColor" />)}
+          </svg>
+          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+            <div className="eyebrow text-gold">{hotel.tagline}</div>
+            <h1 className="mt-3 font-display text-[36px] leading-tight font-medium sm:text-[48px]">Book direct and get our best rate, guaranteed.</h1>
+            <div className="grid-cols-1 mt-8 grid overflow-hidden rounded-2xl border border-cream/10 bg-surface text-ink sm:grid-cols-4">
+              <label className="flex flex-col px-5 py-3">
+                <span className="eyebrow text-[10px] text-ink-3">Check-in</span>
+                <input type="date" min={info.today > todayISO() ? info.today : todayISO()} value={checkIn} onChange={(e) => { setIn(e.target.value); if (checkOut <= e.target.value) setOut(shift(e.target.value, 1)); setStep('rooms') }} className="mt-1 bg-transparent text-[15px] font-medium outline-none dark:[color-scheme:dark]" />
+              </label>
+              <label className="flex flex-col border-t border-line px-5 py-3 sm:border-t-0 sm:border-l">
+                <span className="eyebrow text-[10px] text-ink-3">Check-out</span>
+                <input type="date" min={checkIn ? shift(checkIn, 1) : undefined} value={checkOut} onChange={(e) => { setOut(e.target.value); setStep('rooms') }} className="mt-1 bg-transparent text-[15px] font-medium outline-none dark:[color-scheme:dark]" />
+              </label>
+              <label className="flex flex-col border-t border-line px-5 py-3 sm:border-t-0 sm:border-l">
+                <span className="eyebrow text-[10px] text-ink-3">Guests</span>
+                <select value={adults} onChange={(e) => setAdults(Number(e.target.value))} className="mt-1 bg-surface text-[15px] font-medium outline-none">
+                  {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{plural(n, 'adult')}</option>)}
+                </select>
+              </label>
+              <div className="flex flex-col justify-center border-t border-line bg-gold-soft px-5 py-3 sm:border-t-0 sm:border-l">
+                <span className="eyebrow text-[10px] text-gold-ink">Your stay</span>
+                <span className="mt-1 text-[15px] font-semibold">{nights > 0 ? plural(nights, 'night') : 'Choose dates'}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+        {step === 'rooms' && (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-[34px] leading-tight">Choose your room</h2>
+                <p className="mt-1 text-[14px] text-ink-2">{nights > 0 ? `${fmtDate(checkIn, 'EEE d MMM')} – ${fmtDate(checkOut, 'EEE d MMM')} · prices per night, before tax` : 'Choose your dates above'}</p>
+              </div>
+              {loading && <Spinner className="text-gold" />}
+            </div>
+            {quote?.promo && <Callout tone="ok" className="mt-5">{quote.promo.code} applied: {quote.promo.percent}% off the room rate.</Callout>}
+            <div className="mt-8 space-y-6">
+              {types.map((t) => {
+                const q = tq(t.id)
+                const tooMany = adults > t.capacity
+                const unbookable = !q || q.left < 1 || tooMany || q.closed.length > 0 || q.minStayViolated
+                return (
+                  <article key={t.id} className={cn('grid overflow-hidden rounded-[22px] border border-line bg-surface md:grid-cols-[320px_1fr]', unbookable && 'opacity-60')}>
+                    <div className="relative aspect-[16/10] md:aspect-auto md:min-h-full">
+                      <Image src={t.image} alt={t.name} fill sizes="(min-width: 768px) 320px, 100vw" className="object-cover" />
+                    </div>
+                    <div className="p-6">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h3 className="font-display text-[28px] leading-tight">{t.name}</h3>
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
+                            <span className="flex items-center gap-1"><Maximize2 className="size-3.5" />{t.size} m²</span>
+                            <span className="flex items-center gap-1"><BedDouble className="size-3.5" />{t.bed}</span>
+                            <span className="flex items-center gap-1"><Users className="size-3.5" />Up to {t.capacity}</span>
+                            <span className="flex items-center gap-1"><Mountain className="size-3.5" />{t.view}</span>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {q && q.left > 0 && q.left <= 3 && !unbookable && <span className="rounded-full bg-danger-soft px-2.5 py-1 text-[11px] font-semibold text-danger">Only {q.left} left</span>}
+                          {q && q.left < 1 && <span className="rounded-full bg-sunken px-2.5 py-1 text-[11px] font-semibold text-ink-2">Sold out for these dates</span>}
+                          {tooMany && <span className="rounded-full bg-sunken px-2.5 py-1 text-[11px] font-semibold text-ink-2">Not suitable for {adults} guests</span>}
+                          {q && q.closed.length > 0 && <span className="rounded-full bg-sunken px-2.5 py-1 text-[11px] font-semibold text-ink-2">Not available on {q.closed.map((d) => fmtDate(d)).join(', ')}</span>}
+                          {q?.minStayViolated && <span className="rounded-full bg-warn-soft px-2.5 py-1 text-[11px] font-semibold text-warn">Minimum {q.minStay} nights from {fmtDate(checkIn)}</span>}
+                        </div>
+                      </div>
+                      <p className="mt-3 text-[14px] leading-relaxed text-ink-2">{t.description}</p>
+                      <p className="mt-2 text-xs text-ink-3">{t.amenities.join(' · ')}</p>
+                      <div className="mt-5 divide-y divide-line rounded-xl border border-line">
+                        {plansFor(t.id).map((p) => {
+                          const planMin = p.minNights && nights < p.minNights
+                          const disabled = unbookable || nights < 1 || !!planMin
+                          return (
+                            <div key={p.id} className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                              <div className="min-w-0">
+                                <div className="text-[14px] font-semibold">{p.name}</div>
+                                <div className="text-xs text-ink-3">{p.description} {planMin ? `Needs ${p.minNights}+ nights.` : `Free cancellation until ${info.cancellation.freeHours} hours before arrival.`}</div>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <div className="text-right">
+                                  <div className="num text-[18px] font-semibold">{p.varies && <span className="mr-1 text-xs font-normal text-ink-3">avg</span>}{naira(p.average || t.rate)}</div>
+                                  <div className="text-[11px] text-ink-3">{naira(withTaxes(p.net, info.taxes).total)} total incl. taxes</div>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => { setPick({ typeId: t.id, planId: p.id }); setStep('details'); top() }}
+                                  className="h-10 rounded-full bg-gold px-5 text-[13px] font-semibold text-on-gold hover:bg-gold-hover disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  Select
+                                </button>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </>
+        )}
+
+        {(step === 'details' || step === 'pay') && chosen?.plan && totals && (
+          <div className="grid-cols-1 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="min-w-0">
+              {step === 'details' ? (
+                <>
+                  <button type="button" onClick={() => setStep('rooms')} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="size-4" />Change room</button>
+                  <h2 className="mt-4 font-display text-[32px]">Your details</h2>
+                  <div className="grid-cols-1 mt-5 grid gap-4 sm:grid-cols-2">
+                    <Field label="First name" error={tried && errs.firstName ? 'Required' : undefined}><Input autoComplete="given-name" value={g.firstName} onChange={(e) => setG({ ...g, firstName: e.target.value })} className="h-11" /></Field>
+                    <Field label="Last name" error={tried && errs.lastName ? 'Required' : undefined}><Input autoComplete="family-name" value={g.lastName} onChange={(e) => setG({ ...g, lastName: e.target.value })} className="h-11" /></Field>
+                    <Field label="Email" hint="Your confirmation is sent here" error={tried && errs.email ? 'Enter a valid email' : undefined}><Input type="email" autoComplete="email" value={g.email} onChange={(e) => setG({ ...g, email: e.target.value })} className="h-11" /></Field>
+                    <Field label="Phone (WhatsApp)" hint="For arrival updates" error={tried && errs.phone ? 'Enter a valid phone number' : undefined}><Input type="tel" autoComplete="tel" value={g.phone} onChange={(e) => setG({ ...g, phone: e.target.value })} className="h-11" placeholder="+234 …" /></Field>
+                    <Field label="Estimated arrival"><Select value={g.eta} onChange={(e) => setG({ ...g, eta: e.target.value })} className="h-11">{ETAS.map((t) => <option key={t}>{t}</option>)}</Select></Field>
+                  </div>
+                  <Field label="Special requests" className="mt-4"><Textarea rows={3} value={g.requests} onChange={(e) => setG({ ...g, requests: e.target.value })} placeholder="e.g. high floor, cot for a baby, celebrating an anniversary" /></Field>
+                  <h3 className="mt-8 text-[15px] font-semibold">Add to your stay</h3>
+                  <div className="mt-3 space-y-2">
+                    {info.extras.map((e) => (
+                      <label key={e.id} className={cn('flex cursor-pointer items-center justify-between gap-4 rounded-xl border p-4', extras.includes(e.id) ? 'border-gold bg-gold-soft/50' : 'border-line bg-surface')}>
+                        <span className="flex items-start gap-3">
+                          <input type="checkbox" className="mt-1 size-4 accent-[var(--gold)]" checked={extras.includes(e.id)} onChange={(x) => setExtras(x.target.checked ? [...extras, e.id] : extras.filter((y) => y !== e.id))} />
+                          <span><span className="block text-[14px] font-medium">{e.label}</span><span className="block text-xs text-ink-3">{e.note}</span></span>
+                        </span>
+                        <span className="num text-[14px] font-medium">{naira(e.price)}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <h3 className="mt-8 text-[15px] font-semibold">Promo code</h3>
+                  <div className="mt-3 flex max-w-sm gap-2">
+                    <Input value={promoInput} onChange={(e) => setPromoInput(e.target.value.toUpperCase())} placeholder="e.g. DIRECT10" className="h-11 font-mono" />
+                    <button type="button" onClick={() => setPromo(promoInput.trim())} className="h-11 rounded-lg border border-line-strong px-4 text-[13px] font-semibold hover:bg-sunken">Apply</button>
+                  </div>
+                  {promo && quote?.promoError && <p className="mt-2 text-xs text-danger">{quote.promoError}</p>}
+                  {quote?.promo && <p className="mt-2 text-xs text-ok">{quote.promo.code} applied: {quote.promo.percent}% off the room rate.</p>}
+                  <Checkbox className="mt-8" checked={g.marketing} onChange={(v) => setG({ ...g, marketing: v })} label={`Send me occasional offers from ${hotel.name}. You can unsubscribe at any time. We handle your data in line with the NDPA.`} />
+                  <button
+                    type="button"
+                    onClick={() => { setTried(true); if (!Object.values(errs).some(Boolean)) { setStep('pay'); top() } }}
+                    className="mt-8 inline-flex h-12 items-center rounded-full bg-gold px-8 text-[14px] font-semibold text-on-gold hover:bg-gold-hover"
+                  >
+                    Continue to payment
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" onClick={() => setStep('details')} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="size-4" />Back to your details</button>
+                  <h2 className="mt-4 font-display text-[32px]">How would you like to pay?</h2>
+                  <div className="grid-cols-1 mt-5 grid gap-3 sm:grid-cols-2">
+                    {([['full', 'Pay in full now', totals.total, 'Nothing to pay at the hotel'], ['deposit', 'Pay first night now', deposit, `Balance of ${naira(totals.total - deposit)} at check-in`]] as const).map(([v, label, amt, note]) => (
+                      <button key={v} type="button" onClick={() => setPay(v)} className={cn('rounded-xl border p-5 text-left', pay === v ? 'border-gold bg-gold-soft/50 ring-2 ring-gold/30' : 'border-line bg-surface')}>
+                        <div className="text-[14px] font-semibold">{label}</div>
+                        <div className="num mt-1 font-display text-[26px]">{naira(amt)}</div>
+                        <div className="text-xs text-ink-3">{note}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface">
+                    <div className="flex items-center justify-between border-b border-line bg-sunken px-5 py-3 text-[13px] font-semibold">
+                      <span className="flex items-center gap-2"><Lock className="size-4 text-ok" />Secure card payment · Paystack</span>
+                      <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[10px] font-bold tracking-wide text-warn uppercase">Test mode</span>
+                    </div>
+                    <div className="grid-cols-1 grid gap-4 p-5 sm:grid-cols-[1fr_110px_90px]">
+                      <Field label="Card number"><Input readOnly value="4084 0840 8408 4081" className="h-11 font-mono" /></Field>
+                      <Field label="Expiry"><Input readOnly value="12 / 29" className="h-11 font-mono" /></Field>
+                      <Field label="CVV"><Input readOnly value="408" className="h-11 font-mono" /></Field>
+                    </div>
+                    <div className="px-5 pb-5">
+                      {error && <Callout tone="danger" className="mb-3">{error}</Callout>}
+                      <button type="button" disabled={paying} onClick={book} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold text-[15px] font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-70">
+                        {paying ? <><Spinner />Processing payment…</> : `Pay ${naira(dueNow)}`}
+                      </button>
+                      <p className="mt-3 text-xs text-ink-3">Payments are processed by Paystack in test mode for now, so no money moves yet. Your booking is confirmed straight away.</p>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+            <aside className="h-fit overflow-hidden rounded-[22px] border border-line bg-surface lg:sticky lg:top-24">
+              <div className="relative aspect-video"><Image src={chosen.type.image} alt={chosen.type.name} fill sizes="360px" className="object-cover" /></div>
+              <div className="p-5">
+                <h3 className="font-display text-[26px] leading-tight">{chosen.type.name}</h3>
+                <p className="text-[13px] text-ink-2">{chosen.plan.name} · {plural(adults, 'adult')}</p>
+                <div className="mt-4 grid grid-cols-2 gap-3 border-y border-line py-4 text-[13px]">
+                  <div><div className="text-xs text-ink-3">Check-in</div><div className="font-medium">{fmtDate(checkIn, 'EEE d MMM')}</div><div className="text-xs text-ink-3">from {hotel.checkInTime}</div></div>
+                  <div><div className="text-xs text-ink-3">Check-out</div><div className="font-medium">{fmtDate(checkOut, 'EEE d MMM')}</div><div className="text-xs text-ink-3">by {hotel.checkOutTime}</div></div>
+                </div>
+                <dl className="mt-4 space-y-1.5 text-[13px]">
+                  <div className="flex justify-between"><dt className="text-ink-2">{chosen.plan.varies ? `Room, ${plural(nights, 'night')}` : `${naira(chosen.plan.average + (chosen.plan.discount ? Math.round(chosen.plan.discount / nights) : 0))} × ${plural(nights, 'night')}`}</dt><dd className="num">{naira(chosen.plan.gross)}</dd></div>
+                  {chosen.plan.varies && <div className="space-y-0.5 border-l-2 border-line pl-2.5 text-xs text-ink-3">{chosen.plan.nights.map((n) => <div key={n.date} className="flex justify-between"><span>{fmtDate(n.date, 'EEE d MMM')}{n.season ? ` · ${n.season}` : n.weekend ? ' · weekend' : ''}</span><span className="num">{naira(n.price)}</span></div>)}</div>}
+                  {quote?.promo && chosen.plan.discount > 0 && <div className="flex justify-between text-ok"><dt>{quote.promo.code} · {quote.promo.percent}% off</dt><dd className="num">{naira(-chosen.plan.discount)}</dd></div>}
+                  {info.extras.filter((e) => extras.includes(e.id)).map((e) => <div key={e.id} className="flex justify-between"><dt className="text-ink-2">{e.label}</dt><dd className="num">{naira(e.price)}</dd></div>)}
+                  <div className="flex justify-between"><dt className="text-ink-2">Service charge {Math.round(info.taxes.serviceRate * 100)}%</dt><dd className="num">{naira(totals.service)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-ink-2">VAT {(info.taxes.vatRate * 100).toFixed(1).replace(/\.0$/, '')}%</dt><dd className="num">{naira(totals.vat)}</dd></div>
+                  <div className="flex justify-between border-t border-line pt-2 text-[15px] font-semibold"><dt>Total</dt><dd className="num">{naira(totals.total)}</dd></div>
+                </dl>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {step === 'done' && result && chosen && (
+          <div className="mx-auto max-w-2xl pt-10 text-center">
+            <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-ok-soft text-ok"><CheckCircle2 className="size-8" /></span>
+            <h1 className="mt-6 font-display text-[44px] leading-tight">You&apos;re booked, {g.firstName}.</h1>
+            <p className="mt-3 text-[15px] text-ink-2">Booking reference <span className="font-semibold text-ink">{result.code}</span>. We&apos;ve sent the confirmation to {g.email} and to WhatsApp.</p>
+            <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-left sm:grid-cols-3">
+              {[['Room', chosen.type.name], ['Dates', `${fmtDate(checkIn, 'd MMM')} – ${fmtDate(checkOut, 'd MMM')}`], ['Guests', plural(adults, 'adult')], ['Paid now', naira(result.paid)], ['Due at hotel', naira(Math.max(0, result.total - result.paid))], ['Arrival', `from ${hotel.checkInTime}`]].map(([k, v]) => (
+                <div key={k} className="bg-surface px-5 py-4"><div className="text-xs text-ink-3">{k}</div><div className="mt-1 text-[14px] font-medium">{v}</div></div>
+              ))}
+            </div>
+            <div className="mt-8 rounded-2xl border border-line bg-surface p-5 text-left">
+              <div className="flex items-center gap-2 text-xs text-ink-3"><MessageCircle className="size-4 text-ok" />WhatsApp message sent to {g.phone}</div>
+              <div className="mt-3 max-w-sm rounded-2xl rounded-tl-sm bg-[#e7f4e4] px-4 py-3 text-[13.5px] leading-relaxed text-[#1f2a1d]">
+                Hello {g.firstName}, your stay at {hotel.name} is confirmed ✓<br />Ref: {result.code}<br />{chosen.type.name}, {fmtDate(checkIn, 'd MMM')} – {fmtDate(checkOut, 'd MMM')}<br />Check-in from {hotel.checkInTime}. Reply to this chat for anything you need before you arrive.
+              </div>
+            </div>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href={`/manage?ref=${result.code}`} className="inline-flex h-12 items-center gap-2 rounded-full bg-gold px-6 text-[14px] font-semibold text-on-gold hover:bg-gold-hover"><Check className="size-4" />Manage booking & check in online</Link>
+              <button type="button" onClick={() => { setStep('rooms'); setPick(null); setResult(null); setExtras([]); setTried(false) }} className="inline-flex h-12 items-center rounded-full border border-line-strong px-6 text-[14px] font-semibold hover:bg-sunken">Make another booking</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

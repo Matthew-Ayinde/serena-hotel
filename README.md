@@ -1,36 +1,102 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Serena Hotel and Suites — Hotel Management System
 
-## Getting Started
+The hotel's public website, direct booking engine, guest portal and staff system in one Next.js app, backed by MongoDB.
 
-First, run the development server:
+| Part | Where | Who |
+|---|---|---|
+| Public website (Home, Rooms, Services, About, Contact) | `/` | Guests, search engines |
+| Booking engine (live prices, promo codes, extras, Paystack) | `/book` | Guests |
+| Guest portal (pay a balance, check in online, change dates, cancel) | `/manage` | Guests (booking reference + email + emailed code) |
+| Staff system (20 screens) | `/staff` | Staff (email + password, plus an emailed code for sensitive roles) |
+
+## 1. Set up
+
+Requirements: Node.js 20 or later, and a MongoDB Atlas cluster (any tier, including the free M0, supports the transactions this app uses).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill it in (see below)
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The **first request seeds an empty database**: 5 room types × 30 rooms, rates, menu, stock, staff accounts and (unless `SEED_SAMPLE_DATA=false`) realistic sample guests, bookings and 60 days of history. To start again from scratch, drop the database in Atlas.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### First sign-in
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Go to `/staff/login` and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. You will be asked for a 6-digit code (emailed; shown on screen while email is not configured) and then to choose your own password. Sample staff accounts use `SEED_STAFF_PASSWORD` and must also change it.
 
-## Learn More
+Then, as the general manager:
+1. **My account** → set your personal approval PIN (needed to approve other staff's voids, discounts and refunds).
+2. **Settings** → property details, taxes, staff accounts (add real staff, deactivate the samples), roles and permissions, email test.
+3. **Rooms & rates** → room types, rooms, base rates, seasons, rate plans and promo codes.
 
-To learn more about Next.js, take a look at the following resources:
+### Environment variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+All are documented in `.env.example`. Only these are required:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Key | What |
+|---|---|
+| `MONGODB_URI` | Atlas connection string. In Atlas → Network Access, allow your server (on Vercel: `0.0.0.0/0`). |
+| `AUTH_SECRET` | Long random string. `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first general manager account. |
+| `NEXT_PUBLIC_SITE_URL` | Public URL, used in emails, links and the sitemap. |
+| `CRON_SECRET` | Protects the scheduled jobs. |
 
-## Deploy on Vercel
+Optional services fall back gracefully when their keys are empty:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Service | Keys | Without it |
+|---|---|---|
+| Gmail SMTP | `SMTP_USER`, `SMTP_PASS` (a Google **App Password**), `MAIL_FROM`, `HOTEL_NOTIFY_EMAIL` | Emails are printed to the server log and sign-in codes are shown on screen. |
+| Ably (live updates) | `ABLY_API_KEY` | Devices check for changes every 5 seconds instead. |
+| Upstash Redis (rate limiting) | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Limits are kept in memory per server instance. |
+| Cloudinary (ID scans, photos) | `CLOUDINARY_*` | Small images (under 900 KB) are stored in MongoDB. |
+| Paystack | `PAYSTACK_*` | Payments are simulated with a `PSK-T…` reference (current behaviour). |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 2. Deploy to Vercel
+
+1. Import the repository in Vercel and add the environment variables above (Production and Preview).
+2. Deploy. `vercel.json` registers two cron jobs, which call `/api/cron/*` with `CRON_SECRET`:
+   - **03:00 Lagos** — night audit: posts room charges, releases no-shows, locks the day's figures, emails the daily report, advances the business date and creates stay-over cleaning tasks.
+   - **07:00 Lagos** — pre-arrival emails (online check-in link) two days before arrival, and preventive-maintenance reminders.
+3. Point the domain at Vercel and set `NEXT_PUBLIC_SITE_URL` to it.
+
+## 3. What the system does
+
+**Front office** — dashboard, arrivals/departures/in-house lists, room board, guest requests and complaints, shift handover; drag-and-drop tape chart with an Unassigned lane, group blocks and a waitlist; reservations with live availability and double-booking prevention (enforced in database transactions, safe under simultaneous bookings); 3-step check-in with ID upload and signature; folios with split payments, city ledger, discounts, voids and refunds (manager PIN), payment links, pro-forma and final invoices; check-out blocked until settled.
+
+**Operations** — mobile housekeeping board (tasks, inspection checklists with photos, minibar, lost & found); maintenance tickets that block rooms, preventive schedule; restaurant & bar till with kitchen/bar tickets, happy hour, split bills, post-to-room with surname check, 58/80 mm thermal receipts and logged reprints, recipe-based stock deduction; spa, gym, tours and transport bookings charged to the room.
+
+**Business** — inventory across four stores (movements, counts, wastage, purchase orders and receiving, reorder alerts); accounting (P&L, payments by method for reconciliation, city ledger, expenses, cashier shifts, journal CSV export); reports (occupancy, ADR, RevPAR, length of stay, revenue by department, source and rate plan, 30-night forecast, best sellers, housekeeping productivity, CSV and PDF); events & banquets (hall calendar, BEO, deposit schedule); channel manager (test mode until a certified provider is subscribed); staff & HR (records, rosters, leave, payroll preparation and payslips, staff log).
+
+**Administration** — rooms, room types, rate calendar, seasons, rate plans, promo codes; property settings, taxes and policies; per-role screen access; staff accounts, password resets and manager PINs; sign-in policy (session length, idle sign-out, which roles need email codes); approval rules; full JSON backup; an immutable audit log of every change.
+
+**Guests** — profiles with stay history, preferences, VIP and blacklist, duplicate detection and merging, loyalty points, NDPA export and erasure, company accounts, post-stay surveys (low scores open a complaint).
+
+**Platform** — installable PWA, offline page, housekeeping and till actions queued while offline; light and dark themes; responsive from phones to wide screens; SEO (per-page metadata, Open Graph, JSON-LD, sitemap, robots).
+
+### Simulated for now
+
+Paystack (test-mode screen, `PSK-T…` references), WhatsApp messages, key-card encoding, OTA channel connections, and the kitchen/bar ticket printers (receipts print through the browser on any installed thermal printer).
+
+## 4. Tests
+
+```bash
+npm test                 # unit tests: taxes, rates, availability, permissions, duplicates
+npm run db:test          # terminal 1: throwaway MongoDB replica set on port 27099
+# terminal 2: build and start against it, with SMTP unset
+MONGODB_URI="mongodb://127.0.0.1:27099/?replicaSet=testset" MONGODB_DB=serena_e2e AUTH_SECRET=test-secret-test-secret-test npm run build && npm start
+BASE=http://localhost:3000 npm run test:e2e   # 32 end-to-end checks across the whole stay
+```
+
+## 5. Project layout
+
+```
+app/(site)/            public website, booking engine, guest portal
+app/staff/             staff sign-in and the 20 staff screens
+app/api/               auth, staff sync/actions/queries, public booking, portal, cron
+components/            UI kit, staff flows (check-in, folio, drawer…), site components
+lib/                   shared domain logic (pricing, rates, availability, dates, permissions)
+lib/server/            database, auth, email, realtime, seed, night audit
+lib/server/commands/   every change to the data: validated, permission-checked, transactional, audited
+lib/client/            device store with delta sync, offline queue, hooks
+```
