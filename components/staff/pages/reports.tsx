@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, Printer } from 'lucide-react'
+import { AwardIcon, BanknoteIcon, BedDoubleIcon, Building2Icon, CalendarRangeIcon, ChartPieIcon, Download, FileTextIcon, GlobeIcon, LayersIcon, Printer, SprayCanIcon, TagIcon, TrendingUpIcon } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useMemo, useState } from 'react'
 import { Button, Panel, PageHeader, Segmented, Skeleton, Stat, StatGrid, Table, Td, Th } from '@/components/ui'
@@ -70,34 +70,34 @@ export default function Reports() {
       />
 
       <StatGrid className="grid-cols-2 lg:grid-cols-6">
-        <Stat label="Occupancy" value={pct(k.occ, 1)} sub={`${k.sold.toLocaleString('en-NG')} room nights sold`} />
-        <Stat label="ADR" value={nairaCompact(k.adr)} sub="Average daily rate" />
-        <Stat label="RevPAR" value={nairaCompact(k.revpar)} sub="Revenue per available room" />
-        <Stat label="Avg length of stay" value={`${(data?.los ?? 0).toFixed(1)} n`} sub={`${data?.departures ?? 0} departures`} />
-        <Stat label="Room revenue" value={nairaCompact(k.room)} sub={`${k.total ? Math.round((k.room / k.total) * 100) : 0}% of total`} />
-        <Stat label="Total revenue" value={nairaCompact(k.total)} sub="Net of VAT and service charge" />
+        <Stat icon={Building2Icon} label="Occupancy" value={pct(k.occ, 1)} sub={`${k.sold.toLocaleString('en-NG')} room nights sold`} />
+        <Stat icon={TagIcon} label="ADR" value={nairaCompact(k.adr)} sub="Average daily rate" />
+        <Stat icon={TrendingUpIcon} label="RevPAR" value={nairaCompact(k.revpar)} sub="Revenue per available room" />
+        <Stat icon={CalendarRangeIcon} label="Avg length of stay" value={`${(data?.los ?? 0).toFixed(1)} n`} sub={`${data?.departures ?? 0} departures`} />
+        <Stat icon={BedDoubleIcon} label="Room revenue" value={nairaCompact(k.room)} sub={`${k.total ? Math.round((k.room / k.total) * 100) : 0}% of total`} />
+        <Stat icon={BanknoteIcon} label="Total revenue" value={nairaCompact(k.total)} sub="Net of VAT and service charge" />
       </StatGrid>
 
       <div className="grid-cols-1 mt-4 grid gap-4 lg:grid-cols-2">
-        <Panel title="Occupancy" subtitle="Rooms sold ÷ rooms available, per night" bodyClassName="p-4">
+        <Panel icon={Building2Icon} title="Occupancy" subtitle="Rooms sold ÷ rooms available, per night" bodyClassName="p-4">
           {loading ? <Skeleton className="h-[210px]" /> : <TrendChart label="Occupancy" data={stats.map((d) => ({ date: d.date, value: d.roomsAvailable ? d.roomsSold / d.roomsAvailable : 0 }))} format={(v) => pct(v)} domain={[0, 1]} />}
         </Panel>
-        <Panel title="Average daily rate" subtitle="Room revenue ÷ rooms sold, per night" bodyClassName="p-4">
+        <Panel icon={TagIcon} title="Average daily rate" subtitle="Room revenue ÷ rooms sold, per night" bodyClassName="p-4">
           {loading ? <Skeleton className="h-[210px]" /> : <TrendChart label="ADR" color="var(--series-2)" data={stats.map((d) => ({ date: d.date, value: d.roomsSold ? d.roomRevenue / d.roomsSold : 0 }))} format={nairaCompact} />}
         </Panel>
-        <Panel title="Revenue by department" subtitle="Net revenue for the period" bodyClassName="p-4">
+        <Panel icon={ChartPieIcon} title="Revenue by department" subtitle="Net revenue for the period" bodyClassName="p-4">
           <RankedBars data={[{ label: 'Rooms', value: k.room }, { label: 'Food & beverage', value: k.fnb }, { label: 'Other', value: k.other }]} />
         </Panel>
-        <Panel title="Room revenue by booking source" subtitle="Direct channels avoid 15–18% OTA commission" bodyClassName="p-4">
+        <Panel icon={GlobeIcon} title="Room revenue by booking source" subtitle="Direct channels avoid 15–18% OTA commission" bodyClassName="p-4">
           <RankedBars color="var(--series-2)" data={[...k.bySource.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value)} />
         </Panel>
-        <Panel title="Room revenue by rate plan" bodyClassName="p-4">
+        <Panel icon={LayersIcon} title="Room revenue by rate plan" bodyClassName="p-4">
           <RankedBars color="var(--series-3)" data={[...k.byPlan.entries()].map(([label, value]) => ({ label: look.plan(label), value })).sort((a, b) => b.value - a.value)} />
         </Panel>
-        <Panel title="Forecast · next 30 nights" subtitle="Rooms already on the books (pace)" bodyClassName="p-4">
+        <Panel icon={TrendingUpIcon} title="Forecast · next 30 nights" subtitle="Rooms already on the books (pace)" bodyClassName="p-4">
           {loading ? <Skeleton className="h-[210px]" /> : <TrendChart label="On the books" color="var(--series-4)" data={(data?.forecast ?? []).map((f) => ({ date: f.date, value: f.occupancy }))} format={(v) => pct(v)} domain={[0, 1]} />}
         </Panel>
-        <Panel title="Best-selling items" subtitle="Restaurant and bar, by revenue">
+        <Panel icon={AwardIcon} title="Best-selling items" subtitle="Restaurant and bar, by revenue">
           <Table>
             <tbody>
               {(data?.topItems ?? []).map((t) => (
@@ -117,7 +117,7 @@ export default function Reports() {
             </tbody>
           </Table>
         </Panel>
-        <Panel title="Housekeeping productivity" subtitle="Rooms cleaned or inspected, per attendant">
+        <Panel icon={SprayCanIcon} title="Housekeeping productivity" subtitle="Rooms cleaned or inspected, per attendant">
           <Table>
             <tbody>
               {(data?.housekeeping ?? []).sort((a, b) => b.done - a.done).map((h) => (
@@ -138,7 +138,7 @@ export default function Reports() {
         </Panel>
       </div>
 
-      <Panel className="mt-4" title="Daily revenue report" subtitle="The same figures as the CSV export">
+      <Panel icon={FileTextIcon} className="mt-4" title="Daily revenue report" subtitle="The same figures as the CSV export">
         <Table minWidth={960}>
           <thead>
             <tr>

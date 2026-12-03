@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, Lock, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { CalendarRangeIcon, ChevronLeft, ChevronRight, Lock, Plus, SlidersHorizontal, TicketPercentIcon, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Badge, Button, Checkbox, Field, Input, Panel, PageHeader, Select, Table, Tabs, Td, Textarea, Th, cn } from '@/components/ui'
@@ -490,7 +490,7 @@ function Seasons() {
   const [f, setF] = useState({ name: '', start: shift(today, 14), end: shift(today, 20), adjust: '20' })
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-      <Panel title="Weekend pricing" subtitle="Added to every Friday and Saturday night, on top of the base rate." bodyClassName="p-4">
+      <Panel icon={CalendarRangeIcon} title="Weekend pricing" subtitle="Added to every Friday and Saturday night, on top of the base rate." bodyClassName="p-4">
         <Field label="Uplift (%)">
           <div className="flex gap-2">
             <Input inputMode="numeric" value={w} onChange={(e) => setW(e.target.value.replace(/\D/g, ''))} />
@@ -507,7 +507,7 @@ function Seasons() {
           </div>
         </Field>
       </Panel>
-      <Panel title="Seasons" subtitle="Date ranges that raise or lower every price, for festive periods, conferences or quiet months.">
+      <Panel icon={CalendarRangeIcon} title="Seasons" subtitle="Date ranges that raise or lower every price, for festive periods, conferences or quiet months.">
         <Table minWidth={560}>
           <tbody>
             {[...seasons].sort((a, b) => a.start.localeCompare(b.start)).map((s) => (
@@ -646,7 +646,7 @@ function Promos() {
   const [f, setF] = useState({ code: '', percent: '10', validUntil: shift(today, 30), note: '' })
   const [error, setError] = useState<string>()
   return (
-    <Panel title="Promo codes" subtitle="Discounts guests enter on the booking website">
+    <Panel icon={TicketPercentIcon} title="Promo codes" subtitle="Discounts guests enter on the booking website">
       <Table minWidth={760}>
         <thead>
           <tr>

@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, ClipboardList, Plus, Scale, ShoppingCart, Trash, UtensilsCrossed } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRightIcon, ArrowRightLeft, ArrowUpRight, BoxesIcon, ChefHatIcon, ClipboardList, ClipboardListIcon, PackageMinusIcon, Plus, Scale, ShoppingCart, Trash, Trash2Icon, UtensilsCrossed } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Badge, Button, Checkbox, Field, Input, Panel, PageHeader, Select, Stat, StatGrid, Table, Tabs, Td, Th, cn } from '@/components/ui'
@@ -52,10 +52,10 @@ export default function Inventory() {
         }
       />
       <StatGrid className="grid-cols-2 md:grid-cols-4">
-        <Stat label="Stock value" value={nairaCompact(value)} />
-        <Stat label="Items below par" value={low.length} tone={low.length ? 'warn' : undefined} />
-        <Stat label="Recent wastage" value={naira(wastage)} />
-        <Stat label="Open purchase orders" value={(data?.orders ?? []).filter((o) => o.status === 'draft' || o.status === 'sent').length} />
+        <Stat icon={BoxesIcon} label="Stock value" value={nairaCompact(value)} />
+        <Stat icon={PackageMinusIcon} label="Items below par" value={low.length} tone={low.length ? 'warn' : undefined} />
+        <Stat icon={Trash2Icon} label="Recent wastage" value={naira(wastage)} />
+        <Stat icon={ClipboardListIcon} label="Open purchase orders" value={(data?.orders ?? []).filter((o) => o.status === 'draft' || o.status === 'sent').length} />
       </StatGrid>
       <Tabs className="mt-5" value={tab} onChange={setTab} items={[{ value: 'stock', label: 'Stock levels' }, { value: 'movements', label: 'Movements' }, { value: 'orders', label: 'Purchase orders' }, { value: 'menu', label: 'Menu & recipes' }]} />
       <div className="mt-4">
@@ -116,7 +116,7 @@ export default function Inventory() {
           </Panel>
         )}
         {tab === 'movements' && (
-          <Panel title="Recent movements" subtitle="Received, issued, transferred, wasted, counted and sold">
+          <Panel icon={ArrowLeftRightIcon} title="Recent movements" subtitle="Received, issued, transferred, wasted, counted and sold">
             <ul className="divide-y divide-line">
               {(data?.movements ?? []).map((m) => {
                 const Icon = MV_ICON[m.kind]
@@ -143,7 +143,7 @@ export default function Inventory() {
           </Panel>
         )}
         {tab === 'orders' && (
-          <Panel title="Purchase orders">
+          <Panel icon={ClipboardListIcon} title="Purchase orders">
             <Table minWidth={760}>
               <thead>
                 <tr>
@@ -422,7 +422,7 @@ function MenuEditor({ stock }: { stock: StockItem[] }) {
   const run = useHotel((s) => s.run)
   const [edit, setEdit] = useState<Partial<MenuItem> | null>(null)
   return (
-    <Panel title="Menu & recipes" subtitle="Prices shown on the till. Recipes deduct ingredients from stock when an item is sold." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ station: 'Kitchen', category: 'Mains', active: true, price: 0, recipe: [] })}><Plus className="size-3.5" />Add item</Button>}>
+    <Panel icon={ChefHatIcon} title="Menu & recipes" subtitle="Prices shown on the till. Recipes deduct ingredients from stock when an item is sold." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ station: 'Kitchen', category: 'Mains', active: true, price: 0, recipe: [] })}><Plus className="size-3.5" />Add item</Button>}>
       <Table minWidth={720}>
         <thead>
           <tr>

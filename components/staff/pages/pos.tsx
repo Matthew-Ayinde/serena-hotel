@@ -1,6 +1,6 @@
 'use client'
 
-import { BedDouble, ChefHat, CreditCard, Minus, Plus, Printer, Receipt, Search, Trash2, X } from 'lucide-react'
+import { BedDouble, ChefHat, CreditCard, Minus, Plus, Printer, Receipt, ReceiptTextIcon, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Badge, Button, EmptyState, Field, Input, Panel, PageHeader, Segmented, Select, cn } from '@/components/ui'
@@ -125,7 +125,7 @@ export default function Pos() {
           </div>
 
           {openChecks.length > 0 && (
-            <Panel className="mt-4" title="Open checks" subtitle="Tap to continue a check from any till">
+            <Panel icon={ReceiptTextIcon} className="mt-4" title="Open checks" subtitle="Tap to continue a check from any till">
               <div className="flex flex-wrap gap-2 p-3">
                 {openChecks.map((t) => (
                   <button key={t.id} type="button" onClick={() => loadCheck(t)} className={cn('rounded-lg border px-3 py-2 text-left text-xs', draft.id === t.id ? 'border-gold bg-gold-soft' : 'border-line hover:bg-sunken')}>
@@ -203,7 +203,7 @@ export default function Pos() {
             </div>
           </Panel>
 
-          <Panel title="Recent checks" subtitle={fmtDate(useToday() || new Date().toISOString().slice(0, 10), 'EEEE d MMM')}>
+          <Panel icon={ReceiptTextIcon} title="Recent checks" subtitle={fmtDate(useToday() || new Date().toISOString().slice(0, 10), 'EEEE d MMM')}>
             {recent.length ? (
               <ul className="divide-y divide-line">
                 {recent.map((t) => (

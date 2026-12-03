@@ -1,6 +1,6 @@
 'use client'
 
-import { Globe, Link2, RefreshCw } from 'lucide-react'
+import { Globe, Link2, NetworkIcon, RefreshCw, ScaleIcon, SendIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { Badge, Button, Callout, Panel, PageHeader, Switch, Table, Td, Th, cn } from '@/components/ui'
 import { typeAvailability } from '@/lib/availability'
@@ -133,7 +133,7 @@ export default function Channels() {
       </Callout>
 
       <div className="grid-cols-1 mt-4 grid gap-4 xl:grid-cols-2">
-        <Panel title="Rate parity, next 7 days" subtitle="Your website price compared with what each OTA shows guests" actions={alerts.length > 0 && <Badge tone="danger">{alerts.length} alerts</Badge>}>
+        <Panel icon={ScaleIcon} title="Rate parity, next 7 days" subtitle="Your website price compared with what each OTA shows guests" actions={alerts.length > 0 && <Badge tone="danger">{alerts.length} alerts</Badge>}>
           <Table minWidth={620}>
             <thead>
               <tr>
@@ -159,7 +159,7 @@ export default function Channels() {
             </tbody>
           </Table>
         </Panel>
-        <Panel title="Availability that would be sent" subtitle="Rooms left per night, from the live calendar">
+        <Panel icon={SendIcon} title="Availability that would be sent" subtitle="Rooms left per night, from the live calendar">
           <Table>
             <thead>
               <tr>
@@ -192,7 +192,7 @@ export default function Channels() {
         </Panel>
       </div>
 
-      <Panel className="mt-4" title="Room mapping" subtitle="How each channel names your room types">
+      <Panel icon={NetworkIcon} className="mt-4" title="Room mapping" subtitle="How each channel names your room types">
         <Table minWidth={720}>
           <thead>
             <tr>

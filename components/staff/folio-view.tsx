@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, ArrowRightLeft, Ban, FileText, Gift, Info, Link2, LogOut, Mail, Percent, Plus, Printer, RotateCcw, Wallet, X } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, Ban, BookOpenIcon, ClipboardListIcon, FileText, Gift, Info, Link2, LogOut, Mail, Percent, Plus, Printer, RotateCcw, UserRoundIcon, Wallet, X } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
@@ -109,7 +109,7 @@ export function FolioView() {
       )}
 
       <div className="grid-cols-1 grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Panel title="Ledger" subtitle="Charges are shown net. Service charge and VAT are calculated on the total.">
+        <Panel icon={BookOpenIcon} title="Ledger" subtitle="Charges are shown net. Service charge and VAT are calculated on the total.">
           {ledger.length ? (
             <Table minWidth={640}>
               <thead>
@@ -174,7 +174,7 @@ export function FolioView() {
         </Panel>
 
         <div className="space-y-4">
-          <Panel title="Summary" bodyClassName="px-4 pt-2 pb-0">
+          <Panel icon={ClipboardListIcon} title="Summary" bodyClassName="px-4 pt-2 pb-0">
             <dl className="divide-y divide-line">
               <KeyValue label="Charges (net)">{naira(totals.net)}</KeyValue>
               <KeyValue label={`Service charge ${Math.round(taxes.serviceRate * 100)}%`}>{naira(totals.service)}</KeyValue>
@@ -212,7 +212,7 @@ export function FolioView() {
               )}
             </div>
           )}
-          <Panel title="Guest" bodyClassName="px-4 py-2">
+          <Panel icon={UserRoundIcon} title="Guest" bodyClassName="px-4 py-2">
             <dl className="divide-y divide-line">
               <KeyValue label="Phone">{guest?.phone ?? '—'}</KeyValue>
               <KeyValue label="Email">

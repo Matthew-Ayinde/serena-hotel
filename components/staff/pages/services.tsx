@@ -1,6 +1,6 @@
 'use client'
 
-import { Car, Dumbbell, Flower2, MapPin, Plus, Shirt, Sparkles } from 'lucide-react'
+import { CalendarDaysIcon, CalendarPlusIcon, Car, Dumbbell, Flower2, MapPin, Plus, Shirt, Sparkles, SparklesIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Badge, Button, Checkbox, EmptyState, Field, Input, Panel, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui'
@@ -36,7 +36,7 @@ export default function Services() {
       <div className="mt-5">
         {tab === 'bookings' ? (
           <div className="grid-cols-1 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <Panel title="Upcoming">
+            <Panel icon={CalendarDaysIcon} title="Upcoming">
               {upcoming.length ? (
                 <Table minWidth={640}>
                   <thead>
@@ -87,7 +87,7 @@ export default function Services() {
                 </div>
               )}
             </Panel>
-            <Panel title="Book a service">
+            <Panel icon={CalendarPlusIcon} title="Book a service">
               <ul className="divide-y divide-line">
                 {services
                   .filter((s) => s.active)
@@ -107,7 +107,7 @@ export default function Services() {
             </Panel>
           </div>
         ) : (
-          <Panel title="Services & prices" actions={user.role === 'manager' && <Button size="sm" variant="primary" onClick={() => setEdit({ category: 'Spa', active: true, price: 0 })}><Plus className="size-3.5" />Add service</Button>}>
+          <Panel icon={SparklesIcon} title="Services & prices" actions={user.role === 'manager' && <Button size="sm" variant="primary" onClick={() => setEdit({ category: 'Spa', active: true, price: 0 })}><Plus className="size-3.5" />Add service</Button>}>
             <Table minWidth={640}>
               <thead>
                 <tr>

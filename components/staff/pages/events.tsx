@@ -1,6 +1,6 @@
 'use client'
 
-import { Plus, Wallet } from 'lucide-react'
+import { BadgeCheckIcon, CalendarDaysIcon, LayersIcon, PartyPopperIcon, Plus, UsersIcon, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Badge, Button, Field, Input, KeyValue, Panel, PageHeader, Select, Stat, StatGrid, Table, Td, Textarea, Th, cn, type Tone } from '@/components/ui'
@@ -40,13 +40,13 @@ export default function Events() {
         }
       />
       <StatGrid className="grid-cols-2 md:grid-cols-4">
-        <Stat label="Upcoming events" value={upcoming.length} />
-        <Stat label="Guests expected" value={upcoming.reduce((s, e) => s + e.pax, 0).toLocaleString('en-NG')} />
-        <Stat label="Confirmed revenue" value={nairaCompact(upcoming.filter((e) => firm(e.status)).reduce((s, e) => s + e.value, 0))} />
-        <Stat label="Pipeline incl. quotes" value={nairaCompact(upcoming.reduce((s, e) => s + e.value, 0))} />
+        <Stat icon={CalendarDaysIcon} label="Upcoming events" value={upcoming.length} />
+        <Stat icon={UsersIcon} label="Guests expected" value={upcoming.reduce((s, e) => s + e.pax, 0).toLocaleString('en-NG')} />
+        <Stat icon={BadgeCheckIcon} label="Confirmed revenue" value={nairaCompact(upcoming.filter((e) => firm(e.status)).reduce((s, e) => s + e.value, 0))} />
+        <Stat icon={LayersIcon} label="Pipeline incl. quotes" value={nairaCompact(upcoming.reduce((s, e) => s + e.value, 0))} />
       </StatGrid>
 
-      <Panel className="mt-4" title="Hall calendar · next 14 days" subtitle="Solid = confirmed or contracted. Dashed = enquiry, quote or tentative hold.">
+      <Panel icon={CalendarDaysIcon} className="mt-4" title="Hall calendar · next 14 days" subtitle="Solid = confirmed or contracted. Dashed = enquiry, quote or tentative hold.">
         <div className="scroll-thin overflow-x-auto">
           <div style={{ minWidth: 980 }}>
             <div className="grid border-b border-line" style={{ gridTemplateColumns: '160px repeat(14, 1fr)' }}>
@@ -87,7 +87,7 @@ export default function Events() {
       </Panel>
 
       <div className="grid-cols-1 mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Panel title="Events">
+        <Panel icon={PartyPopperIcon} title="Events">
           <Table minWidth={760}>
             <thead>
               <tr>

@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarClock, Plus, Wrench } from 'lucide-react'
+import { BanIcon, CalendarClock, CalendarClockIcon, Plus, ReceiptTextIcon, SirenIcon, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Badge, Button, Checkbox, Field, Input, Panel, PageHeader, Select, Stat, StatGrid, Tabs, Textarea } from '@/components/ui'
@@ -33,10 +33,10 @@ export default function Maintenance() {
     <div className="mx-auto max-w-[1200px]">
       <PageHeader title="Maintenance" description="Fault tickets from every department, rooms out of order, and the preventive schedule." actions={<Button variant="primary" onClick={() => setCreate(true)}><Plus className="size-4" />New ticket</Button>} />
       <StatGrid className="grid-cols-2 md:grid-cols-4">
-        <Stat label="Open tickets" value={open.length} />
-        <Stat label="Urgent" value={open.filter((t) => t.priority === 'urgent').length} tone={open.some((t) => t.priority === 'urgent') ? 'danger' : undefined} />
-        <Stat label="Rooms out of order" value={open.filter((t) => t.blocksRoom).length} />
-        <Stat label="Preventive jobs due" value={due.length} tone={due.length ? 'warn' : undefined} />
+        <Stat icon={ReceiptTextIcon} label="Open tickets" value={open.length} />
+        <Stat icon={SirenIcon} label="Urgent" value={open.filter((t) => t.priority === 'urgent').length} tone={open.some((t) => t.priority === 'urgent') ? 'danger' : undefined} />
+        <Stat icon={BanIcon} label="Rooms out of order" value={open.filter((t) => t.blocksRoom).length} />
+        <Stat icon={CalendarClockIcon} label="Preventive jobs due" value={due.length} tone={due.length ? 'warn' : undefined} />
       </StatGrid>
       <Tabs className="mt-5" value={tab} onChange={setTab} items={[{ value: 'open', label: 'Open', count: open.length }, { value: 'resolved', label: 'Resolved' }, { value: 'preventive', label: 'Preventive schedule', count: due.length }]} />
       <div className="mt-4">
@@ -88,7 +88,7 @@ export default function Maintenance() {
             </ul>
           </Panel>
         ) : (
-          <Panel title="Preventive maintenance" subtitle="Recurring jobs that keep the building running">
+          <Panel icon={CalendarClockIcon} title="Preventive maintenance" subtitle="Recurring jobs that keep the building running">
             <ul className="divide-y divide-line">
               {(pm.data?.preventive ?? []).map((j) => {
                 const next = shift(j.lastDone, j.everyDays)

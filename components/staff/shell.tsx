@@ -1,224 +1,316 @@
 'use client'
 
 import {
-  ArrowUpRight, BarChart3, BedDouble, CalendarRange, ChevronRight, ConciergeBell, Landmark, LayoutGrid, LogOut, Menu, Network, Package, PartyPopper,
-  Radio, ScrollText, Search, Settings, ShieldAlert, Sparkles, Tags, UserCog, Users, UtensilsCrossed, WifiOff, Wrench, X,
+  ArrowUpRight, BedDouble, CalendarDays, ChevronRight, CornerDownLeft, LogOut, Menu, MoonStar, PanelLeftClose, PanelLeftOpen, Search, ShieldAlert,
+  WifiOff, X,
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Monogram } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme'
-import { Avatar, Badge, Button, cn } from '@/components/ui'
+import { Avatar, Button, PageIconContext, cn, type IconType } from '@/components/ui'
 import { fmtDate, lagosTime } from '@/lib/dates'
-import { useCan, useHotelProfile, useLookups, useNow, useToday } from '@/lib/client/hooks'
+import { useCan, useFrontDeskLists, useHotelProfile, useLookups, useNow, useToday } from '@/lib/client/hooks'
 import { startLiveSync } from '@/lib/client/realtime'
 import { useHotel } from '@/lib/client/store'
 import { homeFor, ROLE_LABEL } from '@/lib/permissions'
+import { NAV_GROUPS, isActive, navFor } from './nav'
 
-type Item = { href: string; label: string; icon: ComponentType<{ className?: string; strokeWidth?: number }> }
+const NAV_KEY = 'sh-nav-collapsed'
 
-const GROUPS: { label: string; items: Item[] }[] = [
-  {
-    label: 'Operations',
-    items: [
-      { href: '/staff/dashboard', label: 'Dashboard', icon: LayoutGrid },
-      { href: '/staff/front-desk', label: 'Front desk', icon: ConciergeBell },
-      { href: '/staff/reservations', label: 'Reservations', icon: CalendarRange },
-      { href: '/staff/guests', label: 'Guests', icon: Users },
-      { href: '/staff/housekeeping', label: 'Housekeeping', icon: BedDouble },
-      { href: '/staff/maintenance', label: 'Maintenance', icon: Wrench },
-      { href: '/staff/pos', label: 'Restaurant & bar', icon: UtensilsCrossed },
-      { href: '/staff/services', label: 'Spa & services', icon: Sparkles },
-    ],
-  },
-  {
-    label: 'Business',
-    items: [
-      { href: '/staff/inventory', label: 'Inventory', icon: Package },
-      { href: '/staff/accounting', label: 'Accounting', icon: Landmark },
-      { href: '/staff/reports', label: 'Reports', icon: BarChart3 },
-      { href: '/staff/events', label: 'Events & banquets', icon: PartyPopper },
-      { href: '/staff/channels', label: 'Channel manager', icon: Network },
-    ],
-  },
-  {
-    label: 'Administration',
-    items: [
-      { href: '/staff/rates', label: 'Rooms & rates', icon: Tags },
-      { href: '/staff/hr', label: 'Staff & HR', icon: UserCog },
-      { href: '/staff/audit', label: 'Audit log', icon: ScrollText },
-      { href: '/staff/settings', label: 'Settings', icon: Settings },
-    ],
-  },
-]
-
-function isActive(pathname: string, href: string) {
-  if (pathname === href || pathname.startsWith(`${href}/`)) return true
-  return href === '/staff/front-desk' && pathname.startsWith('/staff/folio')
+/** Live counts shown beside nav items, so the sidebar doubles as a to-do list. */
+function useNavCounts() {
+  const lists = useFrontDeskLists()
+  const rooms = useHotel((s) => s.rooms)
+  const maintenance = useHotel((s) => s.maintenance)
+  const requests = useHotel((s) => s.requests)
+  return useMemo(() => {
+    const dirty = rooms.filter((r) => r.hk === 'dirty').length
+    const faults = maintenance.filter((m) => m.status !== 'resolved').length
+    const open = requests.filter((r) => r.status !== 'resolved').length
+    return {
+      '/staff/front-desk': lists.arrivalsPending + lists.departuresPending + open,
+      '/staff/housekeeping': dirty,
+      '/staff/maintenance': faults,
+    } as Record<string, number>
+  }, [lists, rooms, maintenance, requests])
 }
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: boolean; onToggle?: () => void; onNavigate?: () => void; onSearch: () => void }) {
   const pathname = usePathname()
   const can = useCan()
   const hotel = useHotelProfile()
   const user = useHotel((s) => s.user)
   const signOut = useHotel((s) => s.signOut)
   const router = useRouter()
+  const counts = useNavCounts()
   return (
-    <div className="flex h-full flex-col bg-noir text-cream">
-      <div className="flex items-center gap-3 px-5 pt-5 pb-4">
-        <Monogram text={hotel.codePrefix} />
-        <div className="min-w-0 leading-tight">
-          <div className="truncate font-display text-[19px] font-medium">{hotel.shortName}</div>
-          <div className="eyebrow mt-0.5 text-[9px] text-gold/80">Hotel management</div>
-        </div>
+    <div className="flex h-full flex-col">
+      <div className={cn('flex items-center gap-3 pt-5 pb-4', collapsed ? 'justify-center px-2' : 'px-5')}>
+        <Monogram text={hotel.codePrefix} className="bg-noir shadow-[0_6px_16px_-6px_rgba(0,0,0,0.5)]" />
+        {!collapsed && (
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate font-display text-[19px] font-medium">{hotel.shortName}</div>
+            <div className="mt-0.5 text-[10px] font-semibold tracking-[0.2em] text-gold-ink uppercase">Operations</div>
+          </div>
+        )}
+        {onToggle && !collapsed && (
+          <button type="button" onClick={onToggle} aria-label="Collapse sidebar" title="Collapse sidebar" className="rounded-lg p-1.5 text-ink-3 transition-colors hover:bg-ink/[0.05] hover:text-ink">
+            <PanelLeftClose className="size-4" />
+          </button>
+        )}
       </div>
-      <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4" aria-label="Staff">
-        {GROUPS.map((g) => {
+
+      <div className={cn('pb-2', collapsed ? 'px-2.5' : 'px-3')}>
+        <button
+          type="button"
+          onClick={onSearch}
+          title="Search (Ctrl K)"
+          className={cn('flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-surface text-[13px] text-ink-3 shadow-raised transition-colors hover:text-ink', collapsed ? 'justify-center' : 'px-3')}
+        >
+          <Search className="size-4 shrink-0" />
+          {!collapsed && (
+            <>
+              <span className="flex-1 text-left">Search or jump to…</span>
+              <kbd className="rounded-md border border-line px-1.5 font-mono text-[10px] text-ink-3">⌘K</kbd>
+            </>
+          )}
+        </button>
+      </div>
+
+      <nav className={cn('scroll-thin flex-1 overflow-y-auto pb-4', collapsed ? 'px-2.5' : 'px-3')} aria-label="Staff">
+        {NAV_GROUPS.map((g) => {
           const items = g.items.filter((i) => can(i.href))
           if (!items.length) return null
           return (
             <div key={g.label} className="mt-4">
-              <div className="mb-1.5 px-2 text-[10px] font-semibold tracking-[0.16em] text-cream/40 uppercase">{g.label}</div>
-              {items.map((i) => {
-                const active = isActive(pathname, i.href)
-                const Icon = i.icon
-                return (
-                  <Link
-                    key={i.href}
-                    href={i.href}
-                    onClick={onNavigate}
-                    className={cn('group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13px] transition-colors', active ? 'bg-white/[0.07] font-medium text-white' : 'text-cream/65 hover:bg-white/[0.04] hover:text-cream')}
-                  >
-                    {active && <span className="absolute top-2 bottom-2 left-0 w-[2px] rounded-full bg-gold" />}
-                    <Icon className={cn('size-4', active ? 'text-gold' : 'text-cream/50 group-hover:text-cream/80')} strokeWidth={active ? 2.1 : 1.8} />
-                    {i.label}
-                  </Link>
-                )
-              })}
+              {collapsed ? <div className="mx-auto mb-2 h-px w-6 bg-line-strong" /> : <div className="mb-1.5 px-2.5 text-[10px] font-semibold tracking-[0.16em] text-ink-3 uppercase">{g.label}</div>}
+              <div className="space-y-0.5">
+                {items.map((i) => {
+                  const active = isActive(pathname, i.href)
+                  const Icon = i.icon
+                  const count = counts[i.href]
+                  return (
+                    <Link
+                      key={i.href}
+                      href={i.href}
+                      onClick={onNavigate}
+                      title={collapsed ? i.label : undefined}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'group relative flex h-9 items-center gap-3 rounded-[10px] text-[13px] transition-[background-color,color,box-shadow]',
+                        collapsed ? 'justify-center' : 'px-2.5',
+                        active ? 'bg-surface font-semibold text-ink shadow-raised' : 'text-ink-2 hover:bg-ink/[0.04] hover:text-ink',
+                      )}
+                    >
+                      <Icon className={cn('size-[17px] shrink-0 transition-colors', active ? 'text-gold-ink' : 'text-ink-3 group-hover:text-ink-2')} strokeWidth={active ? 2.1 : 1.8} />
+                      {!collapsed && <span className="min-w-0 flex-1 truncate">{i.label}</span>}
+                      {!collapsed && !!count && <span className={cn('num rounded-full px-1.5 text-[10.5px] leading-[18px] font-semibold', active ? 'bg-gold text-on-gold' : 'bg-ink/[0.06] text-ink-2')}>{count}</span>}
+                      {collapsed && !!count && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-gold" />}
+                    </Link>
+                  )
+                })}
+              </div>
             </div>
           )
         })}
-        {(user?.role === 'manager' || user?.role === 'frontdesk') && (
-          <div className="mt-4">
-            <div className="mb-1.5 px-2 text-[10px] font-semibold tracking-[0.16em] text-cream/40 uppercase">Guest-facing</div>
-            <a href="/" target="_blank" rel="noopener" className="flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13px] text-cream/65 hover:bg-white/[0.04] hover:text-cream">
-              <ArrowUpRight className="size-4 text-cream/50" />
-              Hotel website
-            </a>
-          </div>
+        {(user?.role === 'manager' || user?.role === 'frontdesk') && !collapsed && (
+          <a href="/" target="_blank" rel="noopener" className="mt-4 flex h-9 items-center gap-3 rounded-[10px] px-2.5 text-[13px] text-ink-3 hover:bg-ink/[0.04] hover:text-ink">
+            <ArrowUpRight className="size-[17px]" strokeWidth={1.8} />
+            Hotel website
+          </a>
         )}
       </nav>
+
       {user && (
-        <div className="border-t border-white/[0.08] p-3">
-          <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5">
-            <Link href="/staff/account" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg hover:opacity-90">
-              <Avatar initials={user.initials} tone="gold" />
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[13px] font-medium text-white">{user.name}</span>
-                <span className="block truncate text-[11px] text-cream/50">{user.title}</span>
-              </span>
-            </Link>
-            <button
-              type="button"
-              title="Sign out"
-              aria-label="Sign out"
-              onClick={async () => {
-                await signOut()
-                router.replace('/staff/login')
-              }}
-              className="rounded-md p-2 text-cream/50 hover:bg-white/[0.06] hover:text-white"
-            >
-              <LogOut className="size-4" />
-            </button>
-          </div>
+        <div className={cn('border-t border-line p-2.5', collapsed && 'flex flex-col items-center gap-1')}>
+          {collapsed ? (
+            <>
+              {onToggle && (
+                <button type="button" onClick={onToggle} aria-label="Expand sidebar" title="Expand sidebar" className="rounded-lg p-2 text-ink-3 hover:bg-ink/[0.05] hover:text-ink">
+                  <PanelLeftOpen className="size-4" />
+                </button>
+              )}
+              <ThemeToggle className="text-ink-2" />
+              <button
+                type="button"
+                title="Sign out"
+                aria-label="Sign out"
+                onClick={async () => {
+                  await signOut()
+                  router.replace('/staff/login')
+                }}
+                className="inline-flex size-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger"
+              >
+                <LogOut className="size-4" />
+              </button>
+              <Link href="/staff/account" title={user.name} className="p-1">
+                <Avatar initials={user.initials} tone="gold" />
+              </Link>
+            </>
+          ) : (
+            <div className="flex items-center gap-1">
+              <Link href="/staff/account" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] p-1.5 transition-colors hover:bg-ink/[0.04]">
+                <Avatar initials={user.initials} tone="gold" />
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate text-[13px] font-semibold">{user.name}</span>
+                  <span className="block truncate text-[11px] text-ink-3">{ROLE_LABEL[user.role]}</span>
+                </span>
+              </Link>
+              <ThemeToggle className="text-ink-2" />
+              <button
+                type="button"
+                title="Sign out"
+                aria-label="Sign out"
+                onClick={async () => {
+                  await signOut()
+                  router.replace('/staff/login')
+                }}
+                className="inline-flex size-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger"
+              >
+                <LogOut className="size-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
   )
 }
 
-function QuickSearch() {
+/* ── Command palette ──────────────────────────────────────────────────────── */
+
+type Hit = { key: string; label: string; sub: string; href: string; icon: IconType; section: string }
+
+function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState(false)
+  const [index, setIndex] = useState(0)
   const reservations = useHotel((s) => s.reservations)
   const rooms = useHotel((s) => s.rooms)
   const look = useLookups()
+  const can = useCan()
   const router = useRouter()
-  const box = useRef<HTMLDivElement>(null)
-  const results = useMemo(() => {
+  const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setQ('')
+    setIndex(0)
+    const t = setTimeout(() => input.current?.focus(), 10)
+    return () => clearTimeout(t)
+  }, [open])
+
+  const hits = useMemo(() => {
     const t = q.trim().toLowerCase()
-    if (t.length < 2) return []
-    const out: { label: string; sub: string; href: string }[] = []
-    for (const room of rooms) {
-      if (room.number === t) {
+    const out: Hit[] = []
+    for (const g of NAV_GROUPS)
+      for (const i of g.items) {
+        if (!can(i.href)) continue
+        if (!t || i.label.toLowerCase().includes(t) || i.keywords?.includes(t)) out.push({ key: i.href, label: i.label, sub: g.label, href: i.href, icon: i.icon, section: 'Go to' })
+      }
+    if (t.length >= 2) {
+      for (const room of rooms) {
+        if (!room.number.startsWith(t)) continue
         const occ = reservations.find((r) => r.roomId === room.id && r.status === 'checked_in')
-        out.push({ label: `Room ${room.number}`, sub: occ ? `In house · ${look.guestName(occ.guestId)}` : look.typeName(room.typeId), href: occ ? `/staff/folio/${occ.id}` : `/staff/housekeeping?view=rooms` })
+        out.push({ key: `room-${room.id}`, label: `Room ${room.number}`, sub: occ ? `In house · ${look.guestName(occ.guestId)}` : `${look.typeName(room.typeId)} · floor ${room.floor}`, href: occ ? `/staff/folio/${occ.id}` : '/staff/housekeeping?view=rooms', icon: BedDouble, section: 'Rooms' })
+        if (out.length > 14) break
       }
-    }
-    for (const r of reservations) {
-      const name = look.guestName(r.guestId)
-      if (name.toLowerCase().includes(t) || r.code.toLowerCase().includes(t)) {
-        out.push({ label: name, sub: `${r.code} · ${fmtDate(r.checkIn)} – ${fmtDate(r.checkOut)} · ${r.status.replace('_', ' ')}`, href: r.status === 'confirmed' ? `/staff/reservations?open=${r.id}` : `/staff/folio/${r.id}` })
+      let n = 0
+      for (const r of reservations) {
+        const name = look.guestName(r.guestId)
+        if (name.toLowerCase().includes(t) || r.code.toLowerCase().includes(t)) {
+          out.push({ key: `res-${r.id}`, label: name, sub: `${r.code} · ${fmtDate(r.checkIn)} – ${fmtDate(r.checkOut)} · ${r.status.replace('_', ' ')}`, href: r.status === 'confirmed' ? `/staff/reservations?open=${r.id}` : `/staff/folio/${r.id}`, icon: CalendarDays, section: 'Guests & bookings' })
+          if (++n >= 8) break
+        }
       }
-      if (out.length > 8) break
     }
     return out
-  }, [q, reservations, rooms, look])
+  }, [q, reservations, rooms, look, can])
+
+  useEffect(() => setIndex(0), [q])
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        box.current?.querySelector('input')?.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+    list.current?.querySelector<HTMLElement>(`[data-i="${index}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [index])
+
+  if (!open) return null
+  const go = (h: Hit | undefined) => {
+    if (!h) return
+    router.push(h.href)
+    onClose()
+  }
+  let lastSection = ''
   return (
-    <div ref={box} className="relative hidden w-full max-w-xs md:block">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-3" />
-      <input
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value)
-          setOpen(true)
-        }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder="Find guest, booking or room"
-        aria-label="Quick search"
-        className="h-9 w-full rounded-lg border border-line bg-surface/80 pr-12 pl-9 text-[13px] placeholder:text-ink-3 focus:border-gold focus:outline-none focus:ring-3 focus:ring-gold/20"
-      />
-      <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-line px-1.5 text-[10px] text-ink-3">Ctrl K</kbd>
-      {open && results.length > 0 && (
-        <div className="absolute top-11 right-0 left-0 z-40 overflow-hidden rounded-xl border border-line bg-surface shadow-pop">
-          {results.map((r) => (
-            <button
-              key={r.href + r.label}
-              type="button"
-              onMouseDown={() => {
-                router.push(r.href)
-                setQ('')
-                setOpen(false)
-              }}
-              className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-sunken"
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-[13px] font-medium">{r.label}</span>
-                <span className="block truncate text-xs text-ink-3">{r.sub}</span>
-              </span>
-              <ChevronRight className="size-3.5 shrink-0 text-ink-3" />
-            </button>
-          ))}
+    <div className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal aria-label="Search">
+      <div className="absolute inset-0 bg-noir/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div className="animate-palette relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
+        <div className="flex items-center gap-3 border-b border-line px-4">
+          <Search className="size-4 shrink-0 text-ink-3" />
+          <input
+            ref={input}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setIndex((i) => Math.min(i + 1, hits.length - 1))
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                setIndex((i) => Math.max(i - 1, 0))
+              } else if (e.key === 'Enter') {
+                e.preventDefault()
+                go(hits[index])
+              } else if (e.key === 'Escape') onClose()
+            }}
+            placeholder="Search guests, booking codes, room numbers or screens"
+            aria-label="Search"
+            className="h-13 flex-1 bg-transparent text-[14px] placeholder:text-ink-3 focus:outline-none"
+          />
+          <kbd className="rounded-md border border-line px-1.5 font-mono text-[10px] text-ink-3">Esc</kbd>
         </div>
-      )}
+        <div ref={list} className="scroll-thin max-h-[52vh] overflow-y-auto p-2">
+          {hits.length === 0 && <div className="px-3 py-10 text-center text-[13px] text-ink-3">Nothing matches “{q}”.</div>}
+          {hits.map((h, i) => {
+            const header = h.section !== lastSection ? (lastSection = h.section) : null
+            const Icon = h.icon
+            return (
+              <div key={h.key}>
+                {header && <div className="px-3 pt-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.16em] text-ink-3 uppercase">{header}</div>}
+                <button
+                  type="button"
+                  data-i={i}
+                  onMouseMove={() => setIndex(i)}
+                  onClick={() => go(h)}
+                  className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors', i === index ? 'bg-sunken' : '')}
+                >
+                  <span className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded-lg', i === index ? 'bg-gold-soft text-gold-ink' : 'bg-sunken text-ink-3')}>
+                    <Icon className="size-4" strokeWidth={1.8} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium">{h.label}</span>
+                    <span className="block truncate text-xs text-ink-3">{h.sub}</span>
+                  </span>
+                  {i === index ? <CornerDownLeft className="size-3.5 shrink-0 text-ink-3" /> : <ChevronRight className="size-3.5 shrink-0 text-ink-3/60" />}
+                </button>
+              </div>
+            )
+          })}
+        </div>
+        <div className="flex items-center gap-4 border-t border-line bg-sunken/60 px-4 py-2 text-[11px] text-ink-3">
+          <span><kbd className="font-mono">↑↓</kbd> to move</span>
+          <span><kbd className="font-mono">↵</kbd> to open</span>
+          <span className="ml-auto">Rooms need 2+ digits</span>
+        </div>
+      </div>
     </div>
   )
 }
 
-function Topbar({ onMenu }: { onMenu: () => void }) {
+/* ── Top bar ──────────────────────────────────────────────────────────────── */
+
+function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
+  const pathname = usePathname()
   const today = useToday()
   const now = useNow(20_000)
   const settings = useHotel((s) => s.settings)
@@ -226,39 +318,50 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const queue = useHotel((s) => s.queue.length)
   const realtime = useHotel((s) => s.realtime)
   const auditDone = settings?.lastAuditDate === today
+  const here = navFor(pathname)
+  const Icon = here?.item.icon
   return (
-    <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+    <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line/70 bg-canvas/80 px-4 backdrop-blur-xl sm:px-6 lg:rounded-t-[18px] lg:px-8">
       <button type="button" aria-label="Open menu" onClick={onMenu} className="-ml-1.5 rounded-lg p-2 text-ink-2 hover:bg-sunken lg:hidden">
         <Menu className="size-5" />
       </button>
-      <div className="min-w-0 leading-tight">
-        <div className="truncate text-[13px] font-medium">
-          {today && <span className="sm:hidden">{fmtDate(today, 'EEE d MMM')}</span>}
-          {today && <span className="hidden sm:inline">{fmtDate(today, 'EEEE d MMMM yyyy')}</span>}
-        </div>
-        <div className="text-[11px] text-ink-3">
-          Business date · <span className="num">{lagosTime(new Date(now))}</span> Lagos
-        </div>
-      </div>
-      <div className="ml-auto flex items-center gap-2">
-        <QuickSearch />
+      {here && (
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+          <span className="hidden text-ink-3 sm:inline">{here.group}</span>
+          <ChevronRight className="hidden size-3.5 text-ink-3/60 sm:inline" />
+          {Icon && <Icon className="size-4 shrink-0 text-gold-ink" strokeWidth={1.9} />}
+          <span className="truncate font-semibold">{here.item.label}</span>
+        </nav>
+      )}
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <button type="button" onClick={onSearch} aria-label="Search" className="rounded-lg p-2 text-ink-2 hover:bg-sunken lg:hidden">
+          <Search className="size-[18px]" />
+        </button>
         {!online || queue ? (
-          <Badge tone="warn" dot>
-            <WifiOff className="size-3" />
+          <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-warn-soft px-2.5 text-[11.5px] font-medium text-warn">
+            <WifiOff className="size-3.5" />
             {queue ? `Offline · ${queue} waiting` : 'Offline'}
-          </Badge>
+          </span>
         ) : (
-          <span className="hidden items-center gap-1.5 text-[11px] text-ink-3 sm:inline-flex" title={realtime ? 'Live updates over Ably' : 'Updating every few seconds'}>
-            <Radio className="size-3.5 text-ok" />
+          <span className="hidden h-7 items-center gap-2 rounded-full px-2.5 text-[11.5px] font-medium text-ink-2 ring-1 ring-line ring-inset sm:inline-flex" title={realtime ? 'Live updates over Ably' : 'Updating every few seconds'}>
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-50" />
+              <span className="relative inline-flex size-2 rounded-full bg-ok" />
+            </span>
             Live
           </span>
         )}
-        <span className="hidden md:inline-flex">
-          <Badge tone={auditDone ? 'ok' : 'neutral'} dot>
-            Night audit {auditDone ? 'closed' : 'open'}
-          </Badge>
+        <span className="hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium ring-1 ring-line ring-inset md:inline-flex">
+          <CalendarDays className="size-3.5 text-ink-3" />
+          {today && fmtDate(today, 'EEE d MMM')}
+          <span className="text-ink-3">·</span>
+          <span className="num text-ink-2">{lagosTime(new Date(now))}</span>
         </span>
-        <ThemeToggle className="text-ink" />
+        <span className={cn('hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium xl:inline-flex', auditDone ? 'bg-ok-soft text-ok' : 'bg-gold-soft text-gold-ink')}>
+          <MoonStar className="size-3.5" />
+          Night audit {auditDone ? 'closed' : 'open'}
+        </span>
+        <ThemeToggle className="text-ink-2 lg:hidden" />
       </div>
     </header>
   )
@@ -268,11 +371,13 @@ function NotAllowed() {
   const user = useHotel((s) => s.user)!
   const perms = useHotel((s) => s.settings?.permissions)
   return (
-    <div className="mx-auto mt-16 max-w-md rounded-card border border-line bg-surface p-8 text-center">
-      <ShieldAlert className="mx-auto size-8 text-gold-ink" />
-      <h1 className="mt-3 text-[15px] font-semibold">Not available for your role</h1>
-      <p className="mt-1.5 text-[13px] text-ink-2">{ROLE_LABEL[user.role]} staff don&apos;t have access to this screen. Access is set per role by the general manager.</p>
-      <Link href={homeFor(perms, user.role)} className="mt-5 inline-block">
+    <div className="mx-auto mt-16 max-w-md rounded-card border border-line bg-surface p-8 text-center shadow-card">
+      <span className="mx-auto inline-flex size-12 items-center justify-center rounded-2xl bg-gold-soft text-gold-ink">
+        <ShieldAlert className="size-6" />
+      </span>
+      <h1 className="mt-4 font-display text-2xl font-medium">Not available for your role</h1>
+      <p className="mt-2 text-[13px] text-ink-2">{ROLE_LABEL[user.role]} staff don&apos;t have access to this screen. Access is set per role by the general manager.</p>
+      <Link href={homeFor(perms, user.role)} className="mt-6 inline-block">
         <Button variant="primary">Go to my workspace</Button>
       </Link>
     </div>
@@ -282,10 +387,11 @@ function NotAllowed() {
 function Splash({ text = 'Loading the hotel' }: { text?: string }) {
   const hotel = useHotelProfile()
   return (
-    <div className="flex min-h-dvh flex-1 flex-col items-center justify-center bg-noir text-cream">
+    <div className="grain flex min-h-dvh flex-1 flex-col items-center justify-center bg-noir text-cream">
       <Monogram text={hotel.codePrefix} className="size-12 text-xl" />
-      <div className="mt-4 font-display text-2xl">{hotel.name}</div>
-      <div className="eyebrow animate-pulse-soft mt-2 text-gold/80">{text}</div>
+      <div className="mt-5 font-display text-[26px] font-medium">{hotel.name}</div>
+      <div className="gold-hairline mt-4 w-24 opacity-60" />
+      <div className="eyebrow animate-pulse-soft mt-4 text-[10px] text-gold/80">{text}</div>
     </div>
   )
 }
@@ -301,6 +407,21 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const router = useRouter()
   const can = useCan()
   const [drawer, setDrawer] = useState(false)
+  const [palette, setPalette] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(NAV_KEY) === '1')
+    } catch {}
+  }, [])
+  const toggleNav = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(NAV_KEY, c ? '0' : '1')
+      } catch {}
+      return !c
+    })
 
   useEffect(() => {
     if (useHotel.getState().status === 'idle') load()
@@ -319,7 +440,21 @@ export function StaffShell({ children }: { children: ReactNode }) {
     if (user?.mustChangePassword && !pathname.startsWith('/staff/account')) router.replace('/staff/account?force=1')
   }, [user, pathname, router])
 
-  useEffect(() => setDrawer(false), [pathname])
+  useEffect(() => {
+    setDrawer(false)
+    setPalette(false)
+  }, [pathname])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPalette((p) => !p)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Idle sign-out on shared machines.
   useEffect(() => {
@@ -342,8 +477,10 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
   if (status === 'error')
     return (
-      <div className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        <WifiOff className="size-8 text-ink-3" />
+      <div className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-4 bg-frame p-6 text-center">
+        <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-surface text-ink-3 shadow-raised">
+          <WifiOff className="size-6" />
+        </span>
         <div className="max-w-sm text-[13px] text-ink-2">{error}</div>
         <Button variant="primary" onClick={() => load()}>
           Try again
@@ -352,27 +489,32 @@ export function StaffShell({ children }: { children: ReactNode }) {
     )
   if (status !== 'ready' || !user) return <Splash />
 
+  const here = navFor(pathname)
   return (
-    <div className="flex min-h-dvh flex-1">
-      <aside className="no-print sticky top-0 hidden h-dvh w-[248px] shrink-0 lg:block">
-        <Sidebar />
-      </aside>
-      {drawer && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} aria-hidden />
-          <div className="animate-slide-in absolute inset-y-0 left-0 w-[280px] max-w-[85vw]">
-            <Sidebar onNavigate={() => setDrawer(false)} />
-            <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="absolute top-4 right-3 rounded-md p-1.5 text-cream/70 hover:text-white">
-              <X className="size-5" />
-            </button>
+    <PageIconContext.Provider value={here?.item.icon ?? null}>
+      <div className="flex min-h-dvh flex-1 bg-frame">
+        <aside className={cn('no-print sticky top-0 hidden h-dvh shrink-0 transition-[width] duration-200 lg:block', collapsed ? 'w-[68px]' : 'w-[252px]')}>
+          <Sidebar collapsed={collapsed} onToggle={toggleNav} onSearch={() => setPalette(true)} />
+        </aside>
+        {drawer && (
+          <div className="no-print fixed inset-0 z-50 lg:hidden">
+            <div className="absolute inset-0 bg-noir/40 backdrop-blur-[2px]" onClick={() => setDrawer(false)} aria-hidden />
+            <div className="animate-slide-in absolute inset-y-0 left-0 w-[284px] max-w-[85vw] bg-frame shadow-pop">
+              <Sidebar onNavigate={() => setDrawer(false)} onSearch={() => setPalette(true)} />
+              <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="absolute top-5 right-3 rounded-md p-1.5 text-ink-3 hover:text-ink">
+                <X className="size-5" />
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
+          <div className="flex min-h-full flex-1 flex-col bg-canvas lg:rounded-[18px] lg:shadow-sheet">
+            <Topbar onMenu={() => setDrawer(true)} onSearch={() => setPalette(true)} />
+            <main className="w-full flex-1 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">{can(pathname) ? children : <NotAllowed />}</main>
           </div>
         </div>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onMenu={() => setDrawer(true)} />
-        <main className="w-full flex-1 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">{can(pathname) ? children : <NotAllowed />}</main>
       </div>
-    </div>
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+    </PageIconContext.Provider>
   )
 }
-

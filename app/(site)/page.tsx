@@ -42,11 +42,11 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <section className="relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-noir text-cream">
-        <Image src="/images/exterior.jpg" alt="Serena Hotel and Suites lit up at dusk, with the pool in front of the lobby" fill priority sizes="100vw" className="-z-10 object-cover" />
+        <Image src="/images/exterior.jpg" alt="Serena Hotel and Suites lit up at dusk, with the pool in front of the lobby" fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-10 object-cover" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-noir via-noir/35 to-noir/45" />
         <div className="mx-auto w-full max-w-7xl px-5 pt-32 pb-10 sm:px-8 sm:pb-14">
           <Eyebrow className="text-gold">{hotel.tagline}</Eyebrow>
-          <h1 className="animate-fade-up mt-6 max-w-4xl font-display text-[52px] leading-[0.98] font-medium tracking-[-0.015em] sm:text-[84px] lg:text-[96px]">
+          <h1 className="animate-fade-up mt-6 max-w-4xl font-display text-[48px] leading-[1.06] font-normal sm:text-[76px] lg:text-[88px]">
             Where the lagoon <em className="font-normal text-gold">meets</em> the city.
           </h1>
           <p className="animate-fade-up mt-6 max-w-xl text-[16px] leading-relaxed text-cream/80 [animation-delay:120ms] sm:text-[17px]">

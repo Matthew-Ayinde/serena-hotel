@@ -1,7 +1,7 @@
 'use client'
 
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Camera, Check, Clock, GlassWater, PackageSearch, Play, Plus, Wrench } from 'lucide-react'
+import { BedDoubleIcon, Camera, Check, CircleCheckIcon, Clock, GlassWater, PackagePlusIcon, PackageSearch, PackageSearchIcon, Play, Plus, Wrench } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
@@ -149,7 +149,7 @@ export default function Housekeeping() {
           )}
 
           {done.length > 0 && (
-            <Panel className="mt-4" title="Completed today">
+            <Panel icon={CircleCheckIcon} className="mt-4" title="Completed today">
               <ul className="divide-y divide-line">
                 {done.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
@@ -190,7 +190,7 @@ function RoomsView({ onFault }: { onFault: (id: string) => void }) {
   const floors = [...new Set(rooms.map((r) => r.floor))]
   const shown = rooms.filter((r) => floor === 'all' || String(r.floor) === floor)
   return (
-    <Panel title="All rooms" actions={<Select value={floor} onChange={(e) => setFloor(e.target.value)} className="w-36"><option value="all">All floors</option>{floors.map((f) => <option key={f} value={f}>Floor {f}</option>)}</Select>}>
+    <Panel icon={BedDoubleIcon} title="All rooms" actions={<Select value={floor} onChange={(e) => setFloor(e.target.value)} className="w-36"><option value="all">All floors</option>{floors.map((f) => <option key={f} value={f}>Floor {f}</option>)}</Select>}>
       <ul className="divide-y divide-line">
         {shown.map((r) => {
           const state = roomState(r, occ.get(r.id))
@@ -473,7 +473,7 @@ function LostFound() {
   }
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <Panel title="Lost & found" subtitle="Items are held for 90 days">
+      <Panel icon={PackageSearchIcon} title="Lost & found" subtitle="Items are held for 90 days">
         <ul className="divide-y divide-line">
           {(data?.lostFound ?? []).map((l) => (
             <li key={l.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -497,7 +497,7 @@ function LostFound() {
           {!data?.lostFound.length && <li className="px-4 py-8 text-center text-[13px] text-ink-3">Nothing logged.</li>}
         </ul>
       </Panel>
-      <Panel title="Log an item" bodyClassName="p-4 space-y-3">
+      <Panel icon={PackagePlusIcon} title="Log an item" bodyClassName="p-4 space-y-3">
         <Field label="Item">
           <Input value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })} placeholder="e.g. Black leather wallet" />
         </Field>

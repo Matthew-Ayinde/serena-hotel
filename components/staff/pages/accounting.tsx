@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, Plus } from 'lucide-react'
+import { BanknoteIcon, ChartPieIcon, CreditCardIcon, Download, LandmarkIcon, PercentIcon, Plus, TrendingUpIcon, WalletIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Badge, Button, Field, Input, Panel, PageHeader, Select, Stat, StatGrid, Table, Tabs, Td, Th } from '@/components/ui'
@@ -93,16 +93,16 @@ export default function Accounting() {
         }
       />
       <StatGrid className="grid-cols-2 md:grid-cols-4">
-        <Stat label="Net revenue" value={nairaCompact(totalRevenue)} sub={`${fmtDate(from)} – ${fmtDate(to)}`} />
-        <Stat label="Expenses" value={nairaCompact(totalExp)} />
-        <Stat label="Operating profit" value={nairaCompact(totalRevenue - totalExp)} tone={totalRevenue - totalExp >= 0 ? 'ok' : 'danger'} />
-        <Stat label="VAT collected" value={nairaCompact(tax.vat)} sub={`Service charge ${nairaCompact(tax.service)}`} />
+        <Stat icon={BanknoteIcon} label="Net revenue" value={nairaCompact(totalRevenue)} sub={`${fmtDate(from)} – ${fmtDate(to)}`} />
+        <Stat icon={WalletIcon} label="Expenses" value={nairaCompact(totalExp)} />
+        <Stat icon={TrendingUpIcon} label="Operating profit" value={nairaCompact(totalRevenue - totalExp)} tone={totalRevenue - totalExp >= 0 ? 'ok' : 'danger'} />
+        <Stat icon={PercentIcon} label="VAT collected" value={nairaCompact(tax.vat)} sub={`Service charge ${nairaCompact(tax.service)}`} />
       </StatGrid>
       <Tabs className="mt-5" value={tab} onChange={setTab} items={[{ value: 'pl', label: 'Profit & loss' }, { value: 'cash', label: 'Payments by method' }, { value: 'ledger', label: 'Company accounts' }, { value: 'expenses', label: 'Expenses' }, { value: 'shifts', label: 'Cashier shifts' }]} />
       <div className="mt-4">
         {tab === 'pl' && (
           <div className="grid-cols-1 grid gap-4 lg:grid-cols-2">
-            <Panel title="Revenue by department" subtitle="Net of VAT and service charge">
+            <Panel icon={ChartPieIcon} title="Revenue by department" subtitle="Net of VAT and service charge">
               <Table>
                 <tbody>
                   {revenue.map(([k, v]) => (
@@ -118,7 +118,7 @@ export default function Accounting() {
                 </tbody>
               </Table>
             </Panel>
-            <Panel title="Expenses by category">
+            <Panel icon={ChartPieIcon} title="Expenses by category">
               <Table>
                 <tbody>
                   {byCat.map(([k, v]) => (
@@ -143,7 +143,7 @@ export default function Accounting() {
           </div>
         )}
         {tab === 'cash' && (
-          <Panel title="Payments by method" subtitle="Use this to reconcile the cash drawer and bank statements">
+          <Panel icon={CreditCardIcon} title="Payments by method" subtitle="Use this to reconcile the cash drawer and bank statements">
             <Table minWidth={820}>
               <thead>
                 <tr>
@@ -176,7 +176,7 @@ export default function Accounting() {
         )}
         {tab === 'ledger' && (
           <div className="grid-cols-1 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-            <Panel title="City ledger" subtitle="Balances moved to company accounts at check-out, less what they have paid">
+            <Panel icon={LandmarkIcon} title="City ledger" subtitle="Balances moved to company accounts at check-out, less what they have paid">
               <Table>
                 <thead>
                   <tr>
@@ -213,7 +213,7 @@ export default function Accounting() {
                 </tbody>
               </Table>
             </Panel>
-            <Panel title="Recent company payments">
+            <Panel icon={LandmarkIcon} title="Recent company payments">
               <ul className="divide-y divide-line">
                 {(data?.ledgerPayments ?? []).map((p) => (
                   <li key={p.id} className="flex justify-between px-4 py-2.5 text-[13px]">
@@ -233,7 +233,7 @@ export default function Accounting() {
           </div>
         )}
         {tab === 'expenses' && (
-          <Panel title="Expenses" subtitle={`${data?.expenses.length ?? 0} in this period`}>
+          <Panel icon={WalletIcon} title="Expenses" subtitle={`${data?.expenses.length ?? 0} in this period`}>
             <Table minWidth={720}>
               <thead>
                 <tr>
@@ -262,7 +262,7 @@ export default function Accounting() {
           </Panel>
         )}
         {tab === 'shifts' && (
-          <Panel title="Cashier shifts" subtitle="Opened and closed at the front desk and tills">
+          <Panel icon={WalletIcon} title="Cashier shifts" subtitle="Opened and closed at the front desk and tills">
             <Table minWidth={720}>
               <thead>
                 <tr>

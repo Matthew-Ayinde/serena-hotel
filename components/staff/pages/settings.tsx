@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Database, KeyRound, Lock, Mail, Plus, RotateCcw } from 'lucide-react'
+import { Building2Icon, CalendarXIcon, Check, ClockIcon, Database, DatabaseBackupIcon, GemIcon, KeyRound, Lock, LockKeyholeIcon, Mail, MailIcon, PercentIcon, Plus, RotateCcw, ShieldCheckIcon, UserCogIcon, WineIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Avatar, Badge, Button, Callout, Checkbox, Field, Input, Panel, PageHeader, Switch, Table, Tabs, Td, Th } from '@/components/ui'
@@ -60,7 +60,7 @@ function Property() {
   const dirty = Object.keys(changed).length > 0
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <Panel title="Property details" bodyClassName="p-4">
+      <Panel icon={Building2Icon} title="Property details" bodyClassName="p-4">
         <div className="grid-cols-1 grid gap-3 sm:grid-cols-2">
           {FIELDS.map(([k, label, hint]) => (
             <Field key={k} label={label} hint={hint} className={k === 'address' ? 'sm:col-span-2' : ''}>
@@ -139,7 +139,7 @@ function Policies() {
   const num = (v: string) => v.replace(/[^\d.]/g, '')
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-2">
-      <Panel title="Taxes and charges" subtitle="Applied to every folio, quote and receipt" bodyClassName="grid gap-3 p-4 sm:grid-cols-3">
+      <Panel icon={PercentIcon} title="Taxes and charges" subtitle="Applied to every folio, quote and receipt" bodyClassName="grid gap-3 p-4 sm:grid-cols-3">
         <Field label="Service charge (%)">
           <Input value={f.service} onChange={(e) => setF({ ...f, service: num(e.target.value) })} />
         </Field>
@@ -150,7 +150,7 @@ function Policies() {
           <Input value={f.levy} onChange={(e) => setF({ ...f, levy: num(e.target.value) })} />
         </Field>
       </Panel>
-      <Panel title="Cancellation policy" bodyClassName="grid gap-3 p-4 sm:grid-cols-2">
+      <Panel icon={CalendarXIcon} title="Cancellation policy" bodyClassName="grid gap-3 p-4 sm:grid-cols-2">
         <Field label="Free cancellation until (hours before arrival)">
           <Input value={f.freeHours} onChange={(e) => setF({ ...f, freeHours: num(e.target.value) })} />
         </Field>
@@ -158,7 +158,7 @@ function Policies() {
           <Input value={f.feeNights} onChange={(e) => setF({ ...f, feeNights: num(e.target.value) })} />
         </Field>
       </Panel>
-      <Panel title="Early and late fees" bodyClassName="grid gap-3 p-4 sm:grid-cols-2">
+      <Panel icon={ClockIcon} title="Early and late fees" bodyClassName="grid gap-3 p-4 sm:grid-cols-2">
         <Field label="Late check-out (₦)">
           <Input value={f.late} onChange={(e) => setF({ ...f, late: num(e.target.value) })} />
         </Field>
@@ -166,7 +166,7 @@ function Policies() {
           <Input value={f.early} onChange={(e) => setF({ ...f, early: num(e.target.value) })} />
         </Field>
       </Panel>
-      <Panel title="Loyalty programme" bodyClassName="grid gap-3 p-4 sm:grid-cols-2">
+      <Panel icon={GemIcon} title="Loyalty programme" bodyClassName="grid gap-3 p-4 sm:grid-cols-2">
         <Field label="Points per ₦1,000 spent">
           <Input value={f.ppk} onChange={(e) => setF({ ...f, ppk: num(e.target.value) })} />
         </Field>
@@ -174,7 +174,7 @@ function Policies() {
           <Input value={f.npp} onChange={(e) => setF({ ...f, npp: num(e.target.value) })} />
         </Field>
       </Panel>
-      <Panel title="Happy hour" subtitle="Applied automatically to bar items on the till" bodyClassName="grid gap-3 p-4 sm:grid-cols-4 sm:items-end">
+      <Panel icon={WineIcon} title="Happy hour" subtitle="Applied automatically to bar items on the till" bodyClassName="grid gap-3 p-4 sm:grid-cols-4 sm:items-end">
         <Checkbox checked={f.hh.enabled} onChange={(v) => setF({ ...f, hh: { ...f.hh, enabled: v } })} label="On" />
         <Field label="From">
           <Input type="time" value={f.hh.start} onChange={(e) => setF({ ...f, hh: { ...f.hh, start: e.target.value } })} />
@@ -201,7 +201,7 @@ function Roles() {
   const run = useHotel((s) => s.run)
   const roles = ROLES.filter((r) => r !== 'manager')
   return (
-    <Panel title="Who can open each screen" subtitle="Managers always have full access. Unticking a screen hides it from that role's menu and blocks the page.">
+    <Panel icon={LockKeyholeIcon} title="Who can open each screen" subtitle="Managers always have full access. Unticking a screen hides it from that role's menu and blocks the page.">
       <Table minWidth={900}>
         <thead>
           <tr>
@@ -252,7 +252,7 @@ function Staff() {
   const [edit, setEdit] = useState<Partial<StaffUser> | null>(null)
   const [secret, setSecret] = useState<{ title: string; value: string; note: string } | null>(null)
   return (
-    <Panel title="Staff accounts" subtitle="Each person signs in with their own email and password. Sensitive roles also enter a 6-digit code sent by email." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ role: 'frontdesk', active: true })}><Plus className="size-3.5" />Add staff</Button>}>
+    <Panel icon={UserCogIcon} title="Staff accounts" subtitle="Each person signs in with their own email and password. Sensitive roles also enter a 6-digit code sent by email." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ role: 'frontdesk', active: true })}><Plus className="size-3.5" />Add staff</Button>}>
       <Table minWidth={900}>
         <thead>
           <tr>
@@ -340,7 +340,7 @@ function Security() {
   }
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-2">
-      <Panel title="Approval rules" subtitle="Actions that need a manager's personal PIN when done by other staff">
+      <Panel icon={ShieldCheckIcon} title="Approval rules" subtitle="Actions that need a manager's personal PIN when done by other staff">
         <ul className="divide-y divide-line">
           {(
             [
@@ -371,7 +371,7 @@ function Security() {
           ))}
         </ul>
       </Panel>
-      <Panel title="Sign-in policy" bodyClassName="space-y-4 p-4">
+      <Panel icon={ShieldCheckIcon} title="Sign-in policy" bodyClassName="space-y-4 p-4">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Session length (hours)" hint="Staff sign in again after this">
             <Input value={sec.hours} onChange={(e) => setSec({ ...sec, hours: e.target.value.replace(/\D/g, '') })} />
@@ -410,7 +410,7 @@ function DataTab() {
   const [daily, setDaily] = useState(s.dailyReportEmail)
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-2">
-      <Panel title="Email" subtitle="Sent through the hotel's Gmail account (set in the server environment)" bodyClassName="space-y-4 p-4">
+      <Panel icon={MailIcon} title="Email" subtitle="Sent through the hotel's Gmail account (set in the server environment)" bodyClassName="space-y-4 p-4">
         <Field label="Hotel inbox for alerts" hint="Website enquiries, new online bookings, maintenance alerts and the daily report">
           <Input type="email" value={notify} onChange={(e) => setNotify(e.target.value)} />
         </Field>
@@ -437,7 +437,7 @@ function DataTab() {
           </Button>
         </div>
       </Panel>
-      <Panel title="Backup" subtitle="The database is backed up daily by MongoDB Atlas. You can also download a copy at any time." bodyClassName="space-y-3 p-4">
+      <Panel icon={DatabaseBackupIcon} title="Backup" subtitle="The database is backed up daily by MongoDB Atlas. You can also download a copy at any time." bodyClassName="space-y-3 p-4">
         <p className="text-[13px] text-ink-2">The export contains every booking, guest, bill, setting and audit entry as JSON. Passwords and PINs are never included. Keep the file somewhere safe: it holds personal data covered by the NDPA.</p>
         <a href="/api/staff/query?type=export" download>
           <Button>

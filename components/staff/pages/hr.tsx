@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Plus, Printer, X } from 'lucide-react'
+import { BanknoteIcon, Check, NotebookPenIcon, PlaneIcon, Plus, PlusIcon, Printer, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Avatar, Badge, Button, Field, Input, Panel, PageHeader, Select, Table, Tabs, Td, Textarea, Th, cn } from '@/components/ui'
@@ -150,7 +150,7 @@ function Leave({ data, onChange }: { data: Data | null; onChange: () => void }) 
   const run = useHotel((s) => s.run)
   const look = useLookups()
   return (
-    <Panel title="Leave requests" subtitle="Staff request leave from My account. Approved leave clears their roster.">
+    <Panel icon={PlaneIcon} title="Leave requests" subtitle="Staff request leave from My account. Approved leave clears their roster.">
       <Table minWidth={720}>
         <thead>
           <tr>
@@ -202,7 +202,7 @@ function Payroll({ runs, onChange }: { runs: PayrollRun[]; onChange: () => void 
   const [slip, setSlip] = useState<{ run: PayrollRun; line: PayrollRun['lines'][number] } | null>(null)
   return (
     <div className="space-y-4">
-      <Panel title="Prepare payroll" subtitle="Basic + 10% allowances, less 8% pension and PAYE (estimated). Review before approving." bodyClassName="flex flex-wrap items-end gap-3 p-4">
+      <Panel icon={BanknoteIcon} title="Prepare payroll" subtitle="Basic + 10% allowances, less 8% pension and PAYE (estimated). Review before approving." bodyClassName="flex flex-wrap items-end gap-3 p-4">
         <Field label="Month">
           <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" />
         </Field>
@@ -283,7 +283,7 @@ function StaffLog({ staff, incidents, onChange }: { staff: StaffUser[]; incident
   const [f, setF] = useState({ staffId: staff[0]?.id ?? '', kind: 'Commendation' as Incident['kind'], note: '' })
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <Panel title="Staff log" subtitle="Commendations, warnings and incidents">
+      <Panel icon={NotebookPenIcon} title="Staff log" subtitle="Commendations, warnings and incidents">
         <ul className="divide-y divide-line">
           {incidents.map((i) => (
             <li key={i.id} className="px-4 py-3">
@@ -299,7 +299,7 @@ function StaffLog({ staff, incidents, onChange }: { staff: StaffUser[]; incident
           ))}
         </ul>
       </Panel>
-      <Panel title="Add an entry" bodyClassName="space-y-3 p-4">
+      <Panel icon={PlusIcon} title="Add an entry" bodyClassName="space-y-3 p-4">
         <Field label="Staff member">
           <Select value={f.staffId} onChange={(e) => setF({ ...f, staffId: e.target.value })}>
             {staff.map((s) => (

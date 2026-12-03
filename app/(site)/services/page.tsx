@@ -21,7 +21,7 @@ export default function ServicesPage() {
         {SERVICES.map((s, i) => (
           <article key={s.id} id={s.id} className="grid-cols-1 grid scroll-mt-24 items-center gap-10 lg:grid-cols-2 lg:gap-16">
             <div className={`relative aspect-[16/11] overflow-hidden rounded-[24px] ${i % 2 ? "lg:order-2" : ""}`}>
-              <Image src={s.image} alt={s.title} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+              <Image src={s.image} alt={s.title} fill sizes="(min-width: 1024px) 50vw, 100vw" loading={i === 0 ? "eager" : undefined} className="object-cover" />
             </div>
             <div>
               <div className="eyebrow text-gold-ink dark:text-gold">0{i + 1}</div>

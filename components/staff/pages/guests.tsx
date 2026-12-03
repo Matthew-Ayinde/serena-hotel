@@ -1,6 +1,6 @@
 'use client'
 
-import { Ban, Building2, Download, Plus, Search, Star, Users } from 'lucide-react'
+import { Ban, BriefcaseIcon, Building2, ClipboardListIcon, ContactIcon, CopyIcon, CrownIcon, Download, HandPlatterIcon, MailIcon, Plus, Search, SparklesIcon, Star, StarIcon, Users, UtensilsCrossedIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
@@ -38,11 +38,11 @@ function Profiles() {
   return (
     <>
       <StatGrid className="grid-cols-2 md:grid-cols-5">
-        <Stat label="Profiles" value={c?.all ?? '—'} />
-        <Stat label="VIP guests" value={c?.vip ?? '—'} />
-        <Stat label="Corporate guests" value={c?.corporate ?? '—'} />
-        <Stat label="Marketing opt-ins" value={c?.marketing ?? '—'} />
-        <Stat label="Possible duplicates" value={c?.duplicates ?? '—'} tone={c?.duplicates ? 'warn' : undefined} className="col-span-2 md:col-span-1" />
+        <Stat icon={ContactIcon} label="Profiles" value={c?.all ?? '—'} />
+        <Stat icon={CrownIcon} label="VIP guests" value={c?.vip ?? '—'} />
+        <Stat icon={BriefcaseIcon} label="Corporate guests" value={c?.corporate ?? '—'} />
+        <Stat icon={MailIcon} label="Marketing opt-ins" value={c?.marketing ?? '—'} />
+        <Stat icon={CopyIcon} label="Possible duplicates" value={c?.duplicates ?? '—'} tone={c?.duplicates ? 'warn' : undefined} className="col-span-2 md:col-span-1" />
       </StatGrid>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-80">
@@ -159,7 +159,7 @@ function Companies() {
     return m
   }, [payments])
   return (
-    <Panel title="Corporate and agent accounts" subtitle="Negotiated rates, credit limits and the city ledger" actions={<Button size="sm" variant="primary" onClick={() => setEdit({ kind: 'Corporate', creditLimit: 1_000_000, discount: 10 })}><Plus className="size-3.5" />New account</Button>}>
+    <Panel icon={BriefcaseIcon} title="Corporate and agent accounts" subtitle="Negotiated rates, credit limits and the city ledger" actions={<Button size="sm" variant="primary" onClick={() => setEdit({ kind: 'Corporate', creditLimit: 1_000_000, discount: 10 })}><Plus className="size-3.5" />New account</Button>}>
       <Table minWidth={760}>
         <thead>
           <tr>
@@ -272,13 +272,13 @@ function Feedback() {
   return (
     <>
       <StatGrid className="grid-cols-2 md:grid-cols-5">
-        <Stat label="Surveys" value={s.length} />
-        <Stat label="Overall" value={avg('overall')} sub="out of 5" tone="gold" />
-        <Stat label="Cleanliness" value={avg('cleanliness')} />
-        <Stat label="Service" value={avg('service')} />
-        <Stat label="Food" value={avg('food')} className="col-span-2 md:col-span-1" />
+        <Stat icon={ClipboardListIcon} label="Surveys" value={s.length} />
+        <Stat icon={StarIcon} label="Overall" value={avg('overall')} sub="out of 5" tone="gold" />
+        <Stat icon={SparklesIcon} label="Cleanliness" value={avg('cleanliness')} />
+        <Stat icon={HandPlatterIcon} label="Service" value={avg('service')} />
+        <Stat icon={UtensilsCrossedIcon} label="Food" value={avg('food')} className="col-span-2 md:col-span-1" />
       </StatGrid>
-      <Panel className="mt-4" title="Post-stay surveys" subtitle="Sent automatically at check-out. Scores of 3 or less open a complaint for follow-up.">
+      <Panel icon={StarIcon} className="mt-4" title="Post-stay surveys" subtitle="Sent automatically at check-out. Scores of 3 or less open a complaint for follow-up.">
         <ul className="divide-y divide-line">
           {s.map((x) => (
             <li key={x.id} className="px-4 py-3">

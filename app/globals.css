@@ -4,13 +4,15 @@
 
 /* ── Palette ────────────────────────────────────────────────────────────────
    Signature gold #EFBA0A on warm white, with a deep "noir" for luxury bands.
-   Every token has a dark-mode counterpart, so components never hard-code colour. */
+   Every token has a dark-mode counterpart, so components never hard-code colour.
+   The staff console sits on --frame, with content on a raised --canvas sheet. */
 :root {
-  --canvas: #faf8f3;
+  --frame: #efebe1;
+  --canvas: #faf8f4;
   --surface: #ffffff;
-  --sunken: #f6f3ec;
-  --line: #ece7dc;
-  --line-strong: #ddd5c5;
+  --sunken: #f5f2eb;
+  --line: #ebe6db;
+  --line-strong: #dcd4c4;
   --ink: #17140e;
   --ink-2: #5a5345;
   --ink-3: #8a8272;
@@ -41,14 +43,18 @@
   --series-4: #6b8f4e;
 
   --shadow-pop: 0 24px 60px -24px rgba(23, 20, 14, 0.35);
+  --shadow-card: 0 1px 0 rgba(23, 20, 14, 0.03), 0 1px 2px rgba(23, 20, 14, 0.04), 0 8px 24px -12px rgba(23, 20, 14, 0.08);
+  --shadow-sheet: 0 0 0 1px rgba(23, 20, 14, 0.05), 0 2px 6px rgba(23, 20, 14, 0.04), 0 18px 48px -20px rgba(23, 20, 14, 0.12);
+  --shadow-raised: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(23, 20, 14, 0.08), 0 0 0 1px rgba(23, 20, 14, 0.06);
   color-scheme: light;
 }
 
 .dark {
-  --canvas: #0e0d0a;
-  --surface: #16140f;
-  --sunken: #1c1a14;
-  --line: #2a261d;
+  --frame: #090806;
+  --canvas: #0f0e0b;
+  --surface: #161410;
+  --sunken: #1c1a15;
+  --line: #29251d;
   --line-strong: #3a3428;
   --ink: #f5f1e8;
   --ink-2: #c2baa9;
@@ -80,10 +86,14 @@
   --series-4: #94b874;
 
   --shadow-pop: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.01), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  --shadow-sheet: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+  --shadow-raised: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
   color-scheme: dark;
 }
 
 @theme inline {
+  --color-frame: var(--frame);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -114,12 +124,15 @@
   --color-series-3: var(--series-3);
   --color-series-4: var(--series-4);
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-cormorant);
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-display: var(--font-bodoni), "Didot", "Bodoni 72", Georgia, serif;
 
-  --radius-card: 12px;
+  --radius-card: 14px;
   --shadow-pop: var(--shadow-pop);
+  --shadow-card: var(--shadow-card);
+  --shadow-sheet: var(--shadow-sheet);
+  --shadow-raised: var(--shadow-raised);
 }
 
 html {
@@ -130,8 +143,8 @@ html {
 body {
   background: var(--canvas);
   color: var(--ink);
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  font-feature-settings: "ss01", "cv11";
+  font-family: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "kern", "liga";
   text-rendering: optimizeLegibility;
 }
 
@@ -142,6 +155,37 @@ body {
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* Didone display face. Optical size is pinned: at its largest optical size the
+   hairlines all but vanish (a W loses its right stroke over photos), so headings
+   use a mid optical size, whose thin strokes survive on any background. */
+.font-display {
+  font-variation-settings: "opsz" 28;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.015em;
+}
+
+/* Fine film grain for dark hero bands (an SVG turbulence tile, no image request). */
+.grain {
+  position: relative;
+  isolation: isolate;
+}
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Hairline gold rule used as a section ornament. */
+.gold-hairline {
+  background: linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold) 80%, transparent);
+  height: 1px;
 }
 
 .scroll-thin {
@@ -199,6 +243,23 @@ body {
 }
 .animate-slide-in { animation: slide-in-right 180ms ease-out; }
 
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-rise { animation: rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@keyframes palette-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.animate-palette { animation: palette-in 160ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@keyframes ring-draw {
+  from { stroke-dashoffset: var(--ring-len); }
+}
+.animate-ring { animation: ring-draw 1100ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 1ms !important;
@@ -209,7 +270,7 @@ body {
 }
 
 /* Receipt (thermal slip) sizing; chosen with data-paper on the print sheet. */
-.receipt { font-family: var(--font-geist-mono), ui-monospace, monospace; color: #000; background: #fff; }
+.receipt { font-family: var(--font-jetbrains), ui-monospace, monospace; color: #000; background: #fff; }
 .receipt[data-paper="58"] { width: 58mm; font-size: 10px; }
 .receipt[data-paper="80"] { width: 80mm; font-size: 11.5px; }
 

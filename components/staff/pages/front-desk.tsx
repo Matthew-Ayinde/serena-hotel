@@ -1,6 +1,6 @@
 'use client'
 
-import { Plus, Search, UserPlus } from 'lucide-react'
+import { CircleCheckIcon, LogInIcon, LogOutIcon, MessageSquareWarningIcon, NotebookPenIcon, Plus, Search, SprayCanIcon, UserPlus, UsersIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
@@ -79,11 +79,11 @@ export default function FrontDesk() {
       />
 
       <StatGrid className="grid-cols-2 md:grid-cols-5">
-        <Stat label="Arrivals" value={`${lists.arrivals.length - lists.arrivalsPending} / ${lists.arrivals.length}`} sub={`${lists.arrivalsPending} still to arrive`} />
-        <Stat label="Departures" value={`${lists.departures.length - lists.departuresPending} / ${lists.departures.length}`} sub={`${lists.departuresPending} still to check out`} />
-        <Stat label="In house" value={lists.inHouse.length} sub={plural(inHouseGuests, 'guest')} />
-        <Stat label="Rooms ready" value={vacant.filter(isReady).length} sub="Vacant, clean or inspected" tone="ok" />
-        <Stat label="Rooms dirty" value={vacant.filter((r) => r.hk === 'dirty').length} sub="Vacant, waiting for housekeeping" tone={vacant.some((r) => r.hk === 'dirty') ? 'warn' : undefined} className="col-span-2 md:col-span-1" />
+        <Stat icon={LogInIcon} label="Arrivals" value={`${lists.arrivals.length - lists.arrivalsPending} / ${lists.arrivals.length}`} sub={`${lists.arrivalsPending} still to arrive`} />
+        <Stat icon={LogOutIcon} label="Departures" value={`${lists.departures.length - lists.departuresPending} / ${lists.departures.length}`} sub={`${lists.departuresPending} still to check out`} />
+        <Stat icon={UsersIcon} label="In house" value={lists.inHouse.length} sub={plural(inHouseGuests, 'guest')} />
+        <Stat icon={CircleCheckIcon} label="Rooms ready" value={vacant.filter(isReady).length} sub="Vacant, clean or inspected" tone="ok" />
+        <Stat icon={SprayCanIcon} label="Rooms dirty" value={vacant.filter((r) => r.hk === 'dirty').length} sub="Vacant, waiting for housekeeping" tone={vacant.some((r) => r.hk === 'dirty') ? 'warn' : undefined} className="col-span-2 md:col-span-1" />
       </StatGrid>
 
       <Tabs
@@ -389,7 +389,7 @@ function Requests() {
     if (!r.ok) toast.error('Not saved', r.error)
   }
   return (
-    <Panel title="Guest requests and complaints" subtitle="Routed to the right team and tracked until resolved" actions={<Button size="sm" variant="primary" onClick={() => setForm({ kind: 'Request', dept: 'Housekeeping', priority: 'normal', status: 'open' })}><Plus className="size-3.5" />Log request</Button>}>
+    <Panel icon={MessageSquareWarningIcon} title="Guest requests and complaints" subtitle="Routed to the right team and tracked until resolved" actions={<Button size="sm" variant="primary" onClick={() => setForm({ kind: 'Request', dept: 'Housekeeping', priority: 'normal', status: 'open' })}><Plus className="size-3.5" />Log request</Button>}>
       {sorted.length ? (
         <ul className="divide-y divide-line">
           {sorted.map((q) => (
@@ -501,7 +501,7 @@ function HandoverPanel() {
   const [cash, setCash] = useState('')
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <Panel title="Handover log" subtitle="Notes from each shift to the next">
+      <Panel icon={NotebookPenIcon} title="Handover log" subtitle="Notes from each shift to the next">
         <ul className="divide-y divide-line">
           {(data?.handovers ?? []).map((h) => (
             <li key={h.id} className="px-4 py-3">

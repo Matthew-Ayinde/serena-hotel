@@ -34,11 +34,11 @@ export default async function RoomPage({ params }: PageProps<"/rooms/[id]">) {
   return (
     <>
       <section className="relative isolate flex min-h-[70vh] items-end overflow-hidden bg-noir pt-28 pb-12 text-cream">
-        <Image src={t.image} alt={t.name} fill priority sizes="100vw" className="-z-10 object-cover opacity-75" />
+        <Image src={t.image} alt={t.name} fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-10 object-cover opacity-75" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-noir via-noir/30 to-noir/20" />
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
           <Link href="/rooms" className="inline-flex items-center gap-1.5 text-xs text-cream/70 hover:text-gold"><ArrowLeft className="size-3.5" />All rooms</Link>
-          <h1 className="mt-4 font-display text-[50px] leading-none font-medium sm:text-[76px]">{t.name}</h1>
+          <h1 className="mt-4 font-display text-[46px] leading-[1.06] font-normal sm:text-[68px]">{t.name}</h1>
           <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-cream/80">
             <span className="flex items-center gap-1.5"><Maximize2 className="size-4 text-gold" />{t.size} m²</span>
             <span className="flex items-center gap-1.5"><BedDouble className="size-4 text-gold" />{t.bed}</span>

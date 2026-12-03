@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { createContext, forwardRef, useContext, type ButtonHTMLAttributes, type ComponentType, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import type { Tone } from '@/lib/format'
 
 export type { Tone }
@@ -14,9 +14,9 @@ type Variant = 'primary' | 'dark' | 'secondary' | 'ghost' | 'danger' | 'subtle'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-gold text-on-gold hover:bg-gold-hover shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)]',
-  dark: 'bg-ink text-canvas hover:opacity-90',
-  secondary: 'border border-line-strong bg-surface text-ink hover:bg-sunken',
+  primary: 'bg-gold text-on-gold hover:bg-gold-hover shadow-[inset_0_1px_0_rgba(255,255,255,0.35),inset_0_-1px_0_rgba(0,0,0,0.14),0_1px_2px_rgba(122,92,0,0.25)]',
+  dark: 'bg-ink text-canvas hover:opacity-90 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(0,0,0,0.2)]',
+  secondary: 'bg-surface text-ink shadow-raised hover:bg-sunken',
   ghost: 'text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
   danger: 'bg-danger text-white hover:opacity-90',
   subtle: 'bg-gold-soft text-gold-ink hover:bg-gold-line/60',
@@ -35,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
         type={type}
         disabled={disabled || loading}
         className={cn(
-          'inline-flex select-none items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-[background-color,color,opacity,transform] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:pointer-events-none disabled:opacity-50',
+          'inline-flex select-none items-center justify-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap transition-[background-color,color,opacity,transform] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:pointer-events-none disabled:opacity-50',
           VARIANTS[variant],
           SIZES[size],
           className,
@@ -64,7 +64,7 @@ const DOT: Record<Tone, string> = { neutral: 'bg-ink-3', gold: 'bg-gold', ok: 'b
 
 export function Badge({ tone = 'neutral', dot, className, children, title }: { tone?: Tone; dot?: boolean; className?: string; children: ReactNode; title?: string }) {
   return (
-    <span title={title} className={cn('inline-flex h-5 items-center gap-1.5 rounded-md px-1.5 text-[11.5px] font-medium whitespace-nowrap', TONE[tone], className)}>
+    <span title={title} className={cn('inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[11.5px] font-medium whitespace-nowrap', TONE[tone], className)}>
       {dot && <span className={cn('size-1.5 rounded-full', DOT[tone])} />}
       {children}
     </span>
@@ -74,16 +74,46 @@ export function Badge({ tone = 'neutral', dot, className, children, title }: { t
 export const Dot = ({ tone = 'neutral', className }: { tone?: Tone; className?: string }) => <span className={cn('inline-block size-2 rounded-full', DOT[tone], className)} />
 export const toneBg = (tone: Tone) => DOT[tone]
 
+/* ── Icons ────────────────────────────────────────────────────────────────── */
+
+export type IconType = ComponentType<{ className?: string; strokeWidth?: number }>
+
+const TILE: Record<Tone, string> = {
+  neutral: 'bg-sunken text-ink-2',
+  gold: 'bg-gold-soft text-gold-ink',
+  ok: 'bg-ok-soft text-ok',
+  warn: 'bg-warn-soft text-warn',
+  danger: 'bg-danger-soft text-danger',
+  info: 'bg-info-soft text-info',
+  dark: 'bg-ink text-gold',
+}
+const TILE_SIZE = { sm: 'size-7 rounded-lg [&>svg]:size-3.5', md: 'size-9 rounded-[10px] [&>svg]:size-4', lg: 'size-11 rounded-xl [&>svg]:size-5' }
+
+/** A tinted square that holds an icon: the visual anchor for panels, stats and list rows. */
+export function IconTile({ icon: Icon, tone = 'gold', size = 'md', className }: { icon: IconType; tone?: Tone; size?: keyof typeof TILE_SIZE; className?: string }) {
+  return (
+    <span aria-hidden className={cn('inline-flex shrink-0 items-center justify-center', TILE[tone], TILE_SIZE[size], className)}>
+      <Icon strokeWidth={1.9} />
+    </span>
+  )
+}
+
+/** The staff shell provides the current screen's icon, so every page header gets one without wiring. */
+export const PageIconContext = createContext<IconType | null>(null)
+
 /* ── Layout blocks ────────────────────────────────────────────────────────── */
 
-export function Panel({ title, subtitle, actions, className, bodyClassName, children, id }: { title?: ReactNode; subtitle?: ReactNode; actions?: ReactNode; className?: string; bodyClassName?: string; children?: ReactNode; id?: string }) {
+export function Panel({ title, subtitle, actions, className, bodyClassName, children, id, icon, tone = 'gold' }: { title?: ReactNode; subtitle?: ReactNode; actions?: ReactNode; className?: string; bodyClassName?: string; children?: ReactNode; id?: string; icon?: IconType; tone?: Tone }) {
   return (
-    <section id={id} className={cn('min-w-0 rounded-card border border-line bg-surface', className)}>
+    <section id={id} className={cn('min-w-0 rounded-card border border-line bg-surface shadow-card', className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-3">
-          <div className="min-w-0">
-            {title && <h2 className="text-[13.5px] font-semibold tracking-[-0.005em]">{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-xs text-ink-3">{subtitle}</p>}
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line/70 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {icon && <IconTile icon={icon} tone={tone} size="sm" />}
+            <div className="min-w-0">
+              {title && <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">{title}</h2>}
+              {subtitle && <p className="mt-0.5 text-xs text-ink-3">{subtitle}</p>}
+            </div>
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
@@ -93,24 +123,36 @@ export function Panel({ title, subtitle, actions, className, bodyClassName, chil
   )
 }
 
-export function PageHeader({ title, description, actions, eyebrow }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
+export function PageHeader({ title, description, actions, eyebrow, icon }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode; icon?: IconType | false }) {
+  const fromShell = useContext(PageIconContext)
+  const Icon = icon === false ? null : (icon ?? fromShell)
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-      <div className="min-w-0">
-        {eyebrow && <div className="eyebrow mb-1.5 text-gold-ink">{eyebrow}</div>}
-        <h1 className="font-display text-[30px] leading-[1.05] font-medium tracking-[-0.01em] sm:text-[34px]">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-[13px] text-ink-2">{description}</p>}
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-4 gap-y-4">
+      <div className="flex min-w-0 items-center gap-4">
+        {Icon && (
+          <span aria-hidden className="hidden size-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-gold-ink shadow-raised sm:inline-flex">
+            <Icon className="size-[22px]" strokeWidth={1.6} />
+          </span>
+        )}
+        <div className="min-w-0">
+          {eyebrow && <div className="eyebrow mb-1.5 text-[10.5px] text-gold-ink">{eyebrow}</div>}
+          <h1 className="font-display text-[28px] leading-[1.08] font-medium sm:text-[32px]">{title}</h1>
+          {description && <p className="mt-1.5 max-w-2xl text-[13px] text-ink-2">{description}</p>}
+        </div>
       </div>
       {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }
 
-export function Stat({ label, value, sub, tone, href, className }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: Tone; href?: string; className?: string }) {
+export function Stat({ label, value, sub, tone, href, className, icon }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: Tone; href?: string; className?: string; icon?: IconType }) {
   const inner = (
     <>
-      <div className="text-[11px] font-semibold tracking-[0.08em] text-ink-3 uppercase">{label}</div>
-      <div className={cn('num mt-2 text-[26px] leading-none font-semibold tracking-tight', tone === 'danger' && 'text-danger', tone === 'warn' && 'text-warn', tone === 'ok' && 'text-ok', tone === 'gold' && 'text-gold-ink')}>{value}</div>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[11px] font-semibold tracking-[0.08em] text-ink-3 uppercase">{label}</div>
+        {icon && <IconTile icon={icon} tone={tone ?? 'neutral'} size="sm" />}
+      </div>
+      <div className={cn('num mt-2 text-[26px] leading-none font-semibold tracking-[-0.02em]', tone === 'danger' && 'text-danger', tone === 'warn' && 'text-warn', tone === 'ok' && 'text-ok', tone === 'gold' && 'text-gold-ink')}>{value}</div>
       {sub && <div className="mt-2 text-xs text-ink-3">{sub}</div>}
     </>
   )
@@ -125,7 +167,7 @@ export function Stat({ label, value, sub, tone, href, className }: { label: Reac
 }
 
 export function StatGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('grid gap-px overflow-hidden rounded-card border border-line bg-line', className)}>{children}</div>
+  return <div className={cn('grid gap-px overflow-hidden rounded-card border border-line bg-line shadow-card', className)}>{children}</div>
 }
 
 /* ── Form controls ────────────────────────────────────────────────────────── */
@@ -133,7 +175,7 @@ export function StatGrid({ children, className }: { children: ReactNode; classNa
 const hasW = (c?: string) => !!c && /(^|\s)(w-|min-w-|max-w-)/.test(c)
 const hasH = (c?: string) => !!c && /(^|\s)h-/.test(c)
 const control =
-  'rounded-lg border border-line-strong bg-surface px-3 text-[13px] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] focus:border-gold focus:outline-none focus:ring-3 focus:ring-gold/20 disabled:bg-sunken disabled:text-ink-3'
+  'rounded-[10px] border border-line-strong bg-surface px-3 text-[13px] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] focus:border-gold focus:outline-none focus:ring-3 focus:ring-gold/20 disabled:bg-sunken disabled:text-ink-3'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
   return <input ref={ref} className={cn(control, !hasW(className) && 'w-full', !hasH(className) && 'h-9', className)} {...props} />
@@ -216,14 +258,14 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
 
 export function Segmented<T extends string>({ value, onChange, items, className }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode }[]; className?: string }) {
   return (
-    <div className={cn('scroll-thin inline-flex max-w-full min-w-0 overflow-x-auto rounded-lg border border-line-strong bg-surface p-0.5', className)}>
+    <div className={cn('scroll-thin inline-flex max-w-full min-w-0 overflow-x-auto rounded-[10px] bg-sunken p-0.5 ring-1 ring-line ring-inset', className)}>
       {items.map((it) => (
         <button
           key={it.value}
           type="button"
           aria-pressed={it.value === value}
           onClick={() => onChange(it.value)}
-          className={cn('h-8 shrink-0 rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors', it.value === value ? 'bg-ink text-canvas' : 'text-ink-2 hover:text-ink')}
+          className={cn('h-8 shrink-0 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-[background-color,color,box-shadow]', it.value === value ? 'bg-surface text-ink shadow-raised' : 'text-ink-3 hover:text-ink')}
         >
           {it.label}
         </button>
@@ -262,7 +304,7 @@ export function Avatar({ initials, size = 'md', tone = 'dark', className }: { in
 export function EmptyState({ title, body, action, icon }: { title: ReactNode; body?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      {icon && <div className="mb-3 text-ink-3">{icon}</div>}
+      {icon && <div className="mb-3 inline-flex size-12 items-center justify-center rounded-2xl bg-sunken text-ink-3 ring-1 ring-line ring-inset">{icon}</div>}
       <div className="text-[13.5px] font-medium">{title}</div>
       {body && <p className="mt-1 max-w-sm text-xs text-ink-3">{body}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -291,7 +333,7 @@ export function Table({ children, className, minWidth }: { children: ReactNode; 
 
 export function Th({ children, align = 'left', className }: { children?: ReactNode; align?: 'left' | 'right' | 'center'; className?: string }) {
   return (
-    <th className={cn('border-b border-line bg-sunken px-4 py-2.5 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-ink-3 uppercase', align === 'right' && 'text-right', align === 'center' && 'text-center', align === 'left' && 'text-left', className)}>
+    <th className={cn('border-b border-line bg-sunken/70 px-4 py-2.5 text-[10.5px] font-semibold tracking-[0.09em] whitespace-nowrap text-ink-3 uppercase', align === 'right' && 'text-right', align === 'center' && 'text-center', align === 'left' && 'text-left', className)}>
       {children}
     </th>
   )

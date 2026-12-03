@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, Ban, Crown, Download, GitMerge, Pencil, Plus, ShieldCheck, Star, Trash2, TriangleAlert, X } from 'lucide-react'
+import { ArrowLeft, Ban, BedDoubleIcon, Crown, Download, GitMerge, GlobeIcon, HeartIcon, HistoryIcon, MessageSquareIcon, MoonIcon, Pencil, PhoneIcon, Plus, ShieldCheck, ShieldCheckIcon, Star, StickyNoteIcon, Trash2, TriangleAlert, WalletIcon, X } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
@@ -119,16 +119,16 @@ export function GuestProfile() {
       </div>
 
       <StatGrid className="my-5 grid-cols-2 lg:grid-cols-5">
-        <Stat label="Stays" value={stats.stays} sub={imported ? `${imported} from earlier records` : 'All in this system'} />
-        <Stat label="Nights on record" value={stats.nights} />
-        <Stat label="Spend on record" value={nairaCompact(stats.spend)} sub="Incl. service charge and VAT" />
-        <Stat label="Average per night" value={stats.nights ? nairaCompact(stats.spend / stats.nights) : '—'} />
-        <Stat label="Books mostly via" value={<span className="text-lg">{stats.topSource ?? '—'}</span>} />
+        <Stat icon={BedDoubleIcon} label="Stays" value={stats.stays} sub={imported ? `${imported} from earlier records` : 'All in this system'} />
+        <Stat icon={MoonIcon} label="Nights on record" value={stats.nights} />
+        <Stat icon={WalletIcon} label="Spend on record" value={nairaCompact(stats.spend)} sub="Incl. service charge and VAT" />
+        <Stat icon={MoonIcon} label="Average per night" value={stats.nights ? nairaCompact(stats.spend / stats.nights) : '—'} />
+        <Stat icon={GlobeIcon} label="Books mostly via" value={<span className="text-lg">{stats.topSource ?? '—'}</span>} />
       </StatGrid>
 
       <div className="grid-cols-1 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">
-          <Panel title="Stay history" subtitle={plural(data.reservations.length, 'booking')}>
+          <Panel icon={HistoryIcon} title="Stay history" subtitle={plural(data.reservations.length, 'booking')}>
             {data.reservations.length ? (
               <Table minWidth={720}>
                 <thead>
@@ -181,7 +181,7 @@ export function GuestProfile() {
             )}
           </Panel>
           {(data.surveys.length > 0 || data.requests.length > 0) && (
-            <Panel title="Feedback & requests">
+            <Panel icon={MessageSquareIcon} title="Feedback & requests">
               <ul className="divide-y divide-line">
                 {data.surveys.map((s) => (
                   <li key={s.id} className="px-4 py-3 text-[13px]">
@@ -206,7 +206,7 @@ export function GuestProfile() {
         </div>
 
         <div className="space-y-4">
-          <Panel title="Contact" bodyClassName="px-4 py-2">
+          <Panel icon={PhoneIcon} title="Contact" bodyClassName="px-4 py-2">
             <dl className="divide-y divide-line">
               <KeyValue label="Phone">{g.phone}</KeyValue>
               <KeyValue label="Email">
@@ -217,7 +217,7 @@ export function GuestProfile() {
               <KeyValue label="ID on file">{g.idNumber ? `${g.idType} · ${maskId(g.idNumber)}` : 'Taken at check-in'}</KeyValue>
             </dl>
           </Panel>
-          <Panel title="Preferences" subtitle="Shown to the front desk and housekeeping" bodyClassName="p-4">
+          <Panel icon={HeartIcon} title="Preferences" subtitle="Shown to the front desk and housekeeping" bodyClassName="p-4">
             <div className="flex flex-wrap gap-1.5">
               {prefs.length ? (
                 prefs.map((p) => (
@@ -243,13 +243,13 @@ export function GuestProfile() {
               </div>
             )}
           </Panel>
-          <Panel title="Internal notes" subtitle="Staff only. Never shown to the guest." bodyClassName="p-4">
+          <Panel icon={StickyNoteIcon} title="Internal notes" subtitle="Staff only. Never shown to the guest." bodyClassName="p-4">
             <Textarea rows={3} value={notes ?? g.notes ?? ''} onChange={(e) => setNotes(e.target.value)} placeholder="Anything the next shift should know" disabled={g.anonymised} />
             <Button size="sm" className="mt-2" disabled={notes === null || notes === (g.notes ?? '')} onClick={() => save('guest.update', { id: g.id, patch: { notes: notes ?? '' } }, ['Notes saved']).then(() => setNotes(null))}>
               Save notes
             </Button>
           </Panel>
-          <Panel title="Privacy and consent" subtitle="Nigeria Data Protection Act (NDPA)" bodyClassName="p-4 space-y-3">
+          <Panel icon={ShieldCheckIcon} title="Privacy and consent" subtitle="Nigeria Data Protection Act (NDPA)" bodyClassName="p-4 space-y-3">
             <Checkbox checked={!!g.marketing} disabled={g.anonymised} onChange={(v) => save('guest.update', { id: g.id, patch: { marketing: v } }, [v ? 'Marketing consent recorded' : 'Guest unsubscribed from marketing'])} label="Agreed to receive offers by email and WhatsApp" />
             <div className="flex flex-wrap gap-2">
               <Button

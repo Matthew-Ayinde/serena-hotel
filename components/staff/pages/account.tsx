@@ -1,6 +1,6 @@
 'use client'
 
-import { KeyRound, ShieldCheck } from 'lucide-react'
+import { CalendarDaysIcon, KeyRound, KeyRoundIcon, PlaneIcon, ShieldCheck, UserRoundIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Avatar, Badge, Button, Callout, Field, Input, Panel, PageHeader, Select, Table, Td, Th } from '@/components/ui'
@@ -51,7 +51,7 @@ export default function Account() {
         </Callout>
       )}
       <div className="grid-cols-1 grid gap-4 md:grid-cols-2">
-        <Panel title="Profile" bodyClassName="flex items-center gap-4 p-4">
+        <Panel icon={UserRoundIcon} title="Profile" bodyClassName="flex items-center gap-4 p-4">
           <Avatar initials={user.initials} size="xl" tone={user.role === 'manager' ? 'gold' : 'dark'} />
           <div className="min-w-0 text-[13px]">
             <div className="text-[15px] font-semibold">{user.name}</div>
@@ -63,7 +63,7 @@ export default function Account() {
             {user.lastLoginAt && <div className="mt-1 text-xs text-ink-3">Last sign-in {fmtDateTime(user.lastLoginAt)}</div>}
           </div>
         </Panel>
-        <Panel title="Change password" bodyClassName="space-y-3 p-4">
+        <Panel icon={KeyRoundIcon} title="Change password" bodyClassName="space-y-3 p-4">
           <Field label={forced ? 'Temporary password' : 'Current password'}>
             <Input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
           </Field>
@@ -78,7 +78,7 @@ export default function Account() {
           </Button>
         </Panel>
         {user.role === 'manager' && !forced && (
-          <Panel title="Approval PIN" subtitle="Front-desk and restaurant staff ask you to enter this to approve voids, discounts and refunds" bodyClassName="space-y-3 p-4">
+          <Panel icon={KeyRoundIcon} title="Approval PIN" subtitle="Front-desk and restaurant staff ask you to enter this to approve voids, discounts and refunds" bodyClassName="space-y-3 p-4">
             <div className="flex items-center gap-2 text-[13px]">
               <KeyRound className="size-4 text-gold-ink" /> {user.hasPin ? 'You have a PIN set.' : 'You have not set a PIN yet.'}
             </div>
@@ -105,7 +105,7 @@ export default function Account() {
           </Panel>
         )}
         {!forced && (
-          <Panel title="My roster · next 7 days">
+          <Panel icon={CalendarDaysIcon} title="My roster · next 7 days">
             <ul className="divide-y divide-line">
               {myRoster.map((r) => (
                 <li key={r.id} className="flex justify-between px-4 py-2 text-[13px]">
@@ -118,7 +118,7 @@ export default function Account() {
           </Panel>
         )}
         {!forced && (
-          <Panel title="Request leave" className="md:col-span-2" bodyClassName="p-4">
+          <Panel icon={PlaneIcon} title="Request leave" className="md:col-span-2" bodyClassName="p-4">
             <div className="grid-cols-1 grid gap-3 sm:grid-cols-[150px_150px_150px_1fr_auto] sm:items-end">
               <Field label="Type">
                 <Select value={leave.kind} onChange={(e) => setLeave({ ...leave, kind: e.target.value })}>
