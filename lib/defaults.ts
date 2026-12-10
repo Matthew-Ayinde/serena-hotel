@@ -7,13 +7,12 @@ import type { Hall, MenuItem, RatePlanDef, RoomType, ServiceItem, Settings, Stoc
 export const DEFAULT_HOTEL: Settings['hotel'] = {
   name: 'Serena Hotel and Suites',
   shortName: 'Serena',
-  // Placeholders: replace with the hotel's real location and contact details in Settings.
-  tagline: 'Victoria Island, Lagos',
-  address: '14 Ozumba Mbadiwe Avenue, Victoria Island, Lagos',
+  tagline: 'Okota, Lagos',
+  address: '48 Asoge Street, Cele Okota, Lagos',
   city: 'Lagos',
-  phone: '+234 802 555 0147',
-  whatsapp: '+234 802 555 0147',
-  email: 'reservations@serenahotelandsuites.ng',
+  phone: '+234 810 419 0004',
+  whatsapp: '+234 810 419 0004',
+  email: 'serenahotelandsuites@gmail.com',
   website: 'serenahotelandsuites.ng',
   tin: '21874563-0001',
   rcNumber: 'RC 1482297',
@@ -21,7 +20,7 @@ export const DEFAULT_HOTEL: Settings['hotel'] = {
   checkInTime: '14:00',
   checkOutTime: '12:00',
   bank: { name: 'Zenith Bank', account: '1014 882 731', accountName: 'Serena Hotel and Suites Ltd' },
-  mapQuery: 'Ozumba Mbadiwe Avenue, Victoria Island, Lagos',
+  mapQuery: '48 Asoge Street, Cele Okota, Lagos',
   social: { instagram: 'https://instagram.com/', facebook: 'https://facebook.com/', x: 'https://x.com/', tripadvisor: 'https://tripadvisor.com/' },
 }
 

@@ -9,9 +9,9 @@ import { naira } from "@/lib/format";
 import { siteData } from "@/lib/server/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "Serena Hotel and Suites · Luxury hotel on the Lagos lagoon, Victoria Island" },
+  title: { absolute: "Serena Hotel and Suites · 3-star hotel in Okota, Lagos" },
   description:
-    "Five-star rooms and suites on the Lagos lagoon in Victoria Island. Fine dining, a spa, a ballroom for 450 guests and airport transfers. Book direct for the best rate.",
+    "Comfortable rooms and suites at a 3-star hotel in Okota, Lagos. Fine dining, a spa, a ballroom for 450 guests and airport transfers. Book direct for the best rate.",
   alternates: { canonical: "/" },
   openGraph: { images: [{ url: "/images/exterior.jpg", width: 1800, height: 1200, alt: "Serena Hotel and Suites at dusk" }] },
 };
@@ -23,7 +23,7 @@ export default async function HomePage() {
     "@context": "https://schema.org",
     "@type": "Hotel",
     name: hotel.name,
-    description: "Five-star hotel on the Lagos lagoon with 150 rooms and suites, dining, spa and event spaces.",
+    description: "3-star hotel in Okota, Lagos, with 150 rooms and suites, dining, spa and event spaces.",
     url: site,
     telephone: hotel.phone,
     email: hotel.email,
@@ -32,7 +32,7 @@ export default async function HomePage() {
     checkinTime: hotel.checkInTime,
     checkoutTime: hotel.checkOutTime,
     numberOfRooms: 150,
-    starRating: { "@type": "Rating", ratingValue: "5" },
+    starRating: { "@type": "Rating", ratingValue: "3" },
     priceRange: `${naira(Math.min(...roomTypes.map((t) => t.rate)))} – ${naira(Math.max(...roomTypes.map((t) => t.rate)))}`,
     amenityFeature: ["Free Wi-Fi", "Outdoor pool", "Spa", "Fitness centre", "Restaurant", "Bar", "Airport shuttle", "Free parking"].map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })),
   };
@@ -47,10 +47,10 @@ export default async function HomePage() {
         <div className="mx-auto w-full max-w-7xl px-5 pt-32 pb-10 sm:px-8 sm:pb-14">
           <Eyebrow className="text-gold">{hotel.tagline}</Eyebrow>
           <h1 className="animate-fade-up mt-6 max-w-4xl font-display text-[48px] leading-[1.06] font-normal sm:text-[76px] lg:text-[88px]">
-            Where the lagoon <em className="font-normal text-gold">meets</em> the city.
+            Where comfort <em className="font-normal text-gold">meets</em> the city.
           </h1>
           <p className="animate-fade-up mt-6 max-w-xl text-[16px] leading-relaxed text-cream/80 [animation-delay:120ms] sm:text-[17px]">
-            A calm, five-star retreat in the heart of Victoria Island. 150 rooms and suites, unhurried dining and service that remembers your name.
+            A calm, 3-star retreat in Okota, Lagos. 150 rooms and suites, unhurried dining and service that remembers your name.
           </p>
           <div className="animate-fade-up mt-10 [animation-delay:220ms]">
             <BookingBar />
@@ -66,7 +66,7 @@ export default async function HomePage() {
       <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8 sm:py-32">
         <div className="grid-cols-1 grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">
           <div>
-            <SectionHeading eyebrow="Welcome" title={<>A quieter kind of <em className="text-gold-ink dark:text-gold">luxury</em> in Lagos.</>} body="Step in from the energy of Victoria Island to cool stone, soft light and the scent of lemongrass. Our rooms look out over the lagoon, our kitchen celebrates Nigerian produce, and our team is here, day and night, to make your stay effortless." />
+            <SectionHeading eyebrow="Welcome" title={<>A quieter kind of <em className="text-gold-ink dark:text-gold">comfort</em> in Lagos.</>} body="Step in from the energy of the city to cool stone, soft light and the scent of lemongrass. Our rooms are calm and comfortable, our kitchen celebrates Nigerian produce, and our team is here, day and night, to make your stay effortless." />
             <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
               {HIGHLIGHTS.map((h) => (
                 <div key={h.label} className="bg-surface px-5 py-6">

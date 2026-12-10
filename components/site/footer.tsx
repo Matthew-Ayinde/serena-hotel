@@ -24,7 +24,7 @@ export function SiteFooter({ hotel }: { hotel: HotelProfile }) {
               <Monogram text={hotel.codePrefix} />
               <span className="font-display text-2xl">{hotel.name}</span>
             </div>
-            <p className="mt-5 max-w-xs text-sm leading-relaxed text-cream/60">Warm Nigerian hospitality on the Lagos lagoon. 150 rooms and suites, fine dining, a spa and event spaces for every occasion.</p>
+            <p className="mt-5 max-w-xs text-sm leading-relaxed text-cream/60">Warm Nigerian hospitality in Okota, Lagos. 150 rooms and suites, fine dining, a spa and event spaces for every occasion.</p>
             <div className="mt-6 flex gap-2">
               <Social href={hotel.social.instagram} label="Instagram" d="M12 2.2c3.2 0 3.6 0 4.8.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 3.4a6.4 6.4 0 1 0 0 12.8 6.4 6.4 0 0 0 0-12.8zm0 10.5a4.1 4.1 0 1 1 0-8.2 4.1 4.1 0 0 1 0 8.2zm6.6-10.8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z" />
               <Social href={hotel.social.facebook} label="Facebook" d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.3v7A10 10 0 0 0 22 12z" />

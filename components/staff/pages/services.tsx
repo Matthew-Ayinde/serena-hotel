@@ -205,7 +205,9 @@ function BookModal({ service, onClose }: { service: ServiceItem; onClose: () => 
   const [name, setName] = useState('')
   const [date, setDate] = useState(today)
   const [time, setTime] = useState('16:00')
-  const guestName = resId ? look.guestName(inHouse.find((r) => r.id === resId)!.guestId) : name
+  // The stay can disappear while this is open (checked out on another device), so never assume it is still here.
+  const stay = resId ? inHouse.find((r) => r.id === resId) : undefined
+  const guestName = stay ? look.guestName(stay.guestId) : name
   return (
     <Modal
       open
@@ -220,7 +222,7 @@ function BookModal({ service, onClose }: { service: ServiceItem; onClose: () => 
             variant="primary"
             disabled={guestName.trim().length < 2}
             onClick={async () => {
-              const r = await run('service.book', { serviceId: service.id, resId: resId || undefined, guestName, date, time })
+              const r = await run('service.book', { serviceId: service.id, resId: stay?.id, guestName, date, time })
               if (!r.ok) return toast.error('Not booked', r.error)
               toast.success(`${service.name} booked`, `${guestName} · ${fmtDate(date)} ${time}`)
               onClose()
@@ -233,9 +235,9 @@ function BookModal({ service, onClose }: { service: ServiceItem; onClose: () => 
     >
       <div className="grid gap-3">
         <Field label="In-house guest">
-          <Select value={resId} onChange={(e) => setResId(e.target.value)}>
+          <Select value={stay ? resId : ''} onChange={(e) => setResId(e.target.value)}>
             <option value="">Not staying with us</option>
-            {inHouse
+            {[...inHouse]
               .sort((a, b) => look.roomNo(a.roomId).localeCompare(look.roomNo(b.roomId), undefined, { numeric: true }))
               .map((r) => (
                 <option key={r.id} value={r.id}>
@@ -244,7 +246,7 @@ function BookModal({ service, onClose }: { service: ServiceItem; onClose: () => 
               ))}
           </Select>
         </Field>
-        {!resId && (
+        {!stay && (
           <Field label="Guest name">
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>

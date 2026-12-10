@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { BookingBar } from "@/components/site/booking-bar";
 import { ROOM_TYPES_DEFAULT } from "@/lib/defaults";
 import { naira } from "@/lib/format";
@@ -25,7 +26,26 @@ export async function generateMetadata({ params }: PageProps<"/rooms/[id]">): Pr
   };
 }
 
-export default async function RoomPage({ params }: PageProps<"/rooms/[id]">) {
+// The room id is URL data, so it is read inside <Suspense>: the static shell (header, footer) renders
+// immediately and the room streams in, instead of the whole route blocking on params.
+export default function RoomPage({ params }: PageProps<"/rooms/[id]">) {
+  return (
+    <Suspense fallback={<RoomSkeleton />}>
+      <RoomDetail params={params} />
+    </Suspense>
+  );
+}
+
+function RoomSkeleton() {
+  return (
+    <>
+      <section className="min-h-[70vh] bg-noir" aria-hidden />
+      <div className="mx-auto h-96 max-w-7xl px-5 py-20 sm:px-8" aria-busy="true" />
+    </>
+  );
+}
+
+async function RoomDetail({ params }: { params: PageProps<"/rooms/[id]">["params"] }) {
   const { id } = await params;
   const { roomTypes, hotel } = await siteData();
   const t = roomTypes.find((x) => x.id.toLowerCase() === id);

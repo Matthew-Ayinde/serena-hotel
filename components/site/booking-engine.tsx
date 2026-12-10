@@ -171,14 +171,14 @@ export function BookingEngine() {
             </div>
             {quote?.promo && <Callout tone="ok" className="mt-5">{quote.promo.code} applied: {quote.promo.percent}% off the room rate.</Callout>}
             <div className="mt-8 space-y-6">
-              {types.map((t) => {
+              {types.map((t, i) => {
                 const q = tq(t.id)
                 const tooMany = adults > t.capacity
                 const unbookable = !q || q.left < 1 || tooMany || q.closed.length > 0 || q.minStayViolated
                 return (
                   <article key={t.id} className={cn('grid overflow-hidden rounded-[22px] border border-line bg-surface md:grid-cols-[320px_1fr]', unbookable && 'opacity-60')}>
                     <div className="relative aspect-[16/10] md:aspect-auto md:min-h-full">
-                      <Image src={t.image} alt={t.name} fill sizes="(min-width: 768px) 320px, 100vw" className="object-cover" />
+                      <Image src={t.image} alt={t.name} fill loading={i === 0 ? 'eager' : undefined} sizes="(min-width: 768px) 320px, 100vw" className="object-cover" />
                     </div>
                     <div className="p-6">
                       <div className="flex flex-wrap items-start justify-between gap-3">

@@ -93,3 +93,15 @@ describe('rooms, guests, permissions, formatting', () => {
     expect(nightsBetween('2026-12-30', shift('2026-12-30', 3))).toBe(3)
   })
 })
+
+describe('date display helpers never throw', () => {
+  it('shows a dash for missing or malformed dates', async () => {
+    const { fmtDate, fmtTime, fmtDateTime } = await import('@/lib/dates')
+    for (const bad of ['', undefined, null, 'not-a-date', '2026-13-45']) {
+      expect(fmtDate(bad as string)).toBe('—')
+      expect(fmtTime(bad as string)).toBe('—')
+      expect(fmtDateTime(bad as string)).toBe('—')
+    }
+    expect(fmtDate('2026-12-10', 'd MMM yyyy')).toBe('10 Dec 2026')
+  })
+})

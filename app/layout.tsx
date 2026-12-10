@@ -23,11 +23,11 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: `${DEFAULT_HOTEL.name} · Luxury hotel in Victoria Island, Lagos`,
+    default: `${DEFAULT_HOTEL.name} · 3-star hotel in Okota, Lagos`,
     template: `%s · ${DEFAULT_HOTEL.name}`,
   },
   description:
-    "A five-star hotel on the Lagos lagoon: 150 rooms and suites, fine dining, a spa, event halls and warm Nigerian hospitality. Book direct for our best rate.",
+    "A 3-star hotel in Okota, Lagos: 150 rooms and suites, fine dining, a spa, event halls and warm Nigerian hospitality. Book direct for our best rate.",
   applicationName: DEFAULT_HOTEL.name,
   appleWebApp: { capable: true, title: DEFAULT_HOTEL.shortName, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: true },

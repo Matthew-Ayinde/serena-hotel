@@ -1,5 +1,5 @@
-/* Placeholder copy for the public website. Written for a five-star hotel on the
-   Lagos lagoon; replace freely. Images live in /public/images. */
+/* Placeholder copy for the public website. Written for a 3-star hotel in
+   Okota, Lagos; replace freely. Images live in /public/images. */
 
 export const NAV = [
   { href: '/', label: 'Home' },
@@ -19,7 +19,7 @@ export const HIGHLIGHTS = [
 export const TESTIMONIALS = [
   { quote: 'The calmest night’s sleep I have had in Lagos. The team remembered how I take my coffee by the second morning.', name: 'Adaeze N.', from: 'Business traveller, Abuja' },
   { quote: 'We hosted our wedding reception in the Lagoon Ballroom. Every detail was handled, and our guests are still talking about the food.', name: 'Tolu & Femi', from: 'Wedding, December' },
-  { quote: 'A proper five-star welcome. Airport pickup was waiting, the suite overlooked the lagoon, and check-out took one minute.', name: 'Michael B.', from: 'Boston, USA' },
+  { quote: 'A proper welcome. Airport pickup was waiting, the suite was spotless, and check-out took one minute.', name: 'Michael B.', from: 'Boston, USA' },
 ]
 
 export const DINING = [
@@ -50,18 +50,18 @@ export const SMALL_SERVICES = [
 
 export const ABOUT = {
   story: [
-    'Serena Hotel and Suites opened on the edge of the Lagos lagoon with a simple idea: that a great hotel is measured by how it makes people feel, not by how much marble it has.',
+    'Serena Hotel and Suites opened in Okota, Lagos, with a simple idea: that a great hotel is measured by how it makes people feel, not by how much marble it has.',
     'We built 150 rooms and suites around light, quiet and space, and we hired people who love looking after others. Many of our team have been with us since the first day.',
     'Today we welcome business travellers, families, wedding parties and returning friends from across Nigeria and the world. Our promise to each of them is the same: warm Nigerian hospitality, done properly.',
   ],
   values: [
     { title: 'Warmth first', body: 'We greet you by name, remember what you like, and treat every request as our own.' },
-    { title: 'Quiet luxury', body: 'Calm rooms, considered design and service that is there when you need it and invisible when you don’t.' },
+    { title: 'Quiet comfort', body: 'Calm rooms, considered design and service that is there when you need it and invisible when you don’t.' },
     { title: 'Proudly Lagos', body: 'Local art on our walls, local produce in our kitchen, and local knowledge at the concierge desk.' },
     { title: 'Doing it right', body: 'Fair employment, careful energy use and partnerships with suppliers from across Nigeria.' },
   ],
   milestones: [
-    { year: '2019', text: 'Ground broken on Ozumba Mbadiwe Avenue, Victoria Island.' },
+    { year: '2019', text: 'Ground broken on Asoge Street, Cele Okota.' },
     { year: '2021', text: 'Doors open with 120 rooms, The Terrace and the Lagoon Bar.' },
     { year: '2023', text: 'Executive floor, Serena Spa and the Lagoon Ballroom added.' },
     { year: '2026', text: '150 rooms and suites, and a new direct-booking experience online.' },

@@ -28,6 +28,7 @@ import {
   taxes,
   typeLeft,
   type Ctx,
+  isoDate,
 } from './context'
 
 export async function loadRateBook(ctx: Pick<Ctx, 'tx' | 'settings'>): Promise<RateBook> {
@@ -60,8 +61,8 @@ export const newReservationSchema = z.object({
   guest: guestInput,
   typeId: z.string(),
   roomId: z.string().nullable(),
-  checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  checkIn: isoDate,
+  checkOut: isoDate,
   adults: z.number().int().min(1).max(8),
   children: z.number().int().min(0).max(6),
   source: z.enum(SOURCES as [Source, ...Source[]]),
@@ -233,7 +234,7 @@ export const reservationCommands = {
 
   'reservation.move': def({
     screens: ['reservations', 'front-desk'],
-    schema: z.object({ id: z.string(), roomId: z.string().nullable(), checkIn: z.string().optional() }),
+    schema: z.object({ id: z.string(), roomId: z.string().nullable(), checkIn: isoDate.optional() }),
     async run(ctx, { id, roomId, checkIn }) {
       const res = await getRes(ctx, id)
       if (res.status !== 'confirmed' && res.status !== 'checked_in') fail('Closed reservations cannot be moved.')
@@ -289,7 +290,7 @@ export const reservationCommands = {
       source: z.enum(SOURCES as [Source, ...Source[]]).optional(),
       ratePlan: z.string().optional(),
       rate: z.number().int().positive().optional(),
-      checkOut: z.string().optional(),
+      checkOut: isoDate.optional(),
     }),
     async run(ctx, { id, ...patch }) {
       const res = await getRes(ctx, id)
@@ -434,11 +435,11 @@ export const reservationCommands = {
       phone: z.string().max(30),
       email: z.string().max(120),
       typeId: z.string(),
-      checkIn: z.string(),
-      checkOut: z.string(),
+      checkIn: isoDate,
+      checkOut: isoDate,
       rooms: z.number().int().min(2).max(60),
       rate: z.number().int().positive(),
-      cutoff: z.string(),
+      cutoff: isoDate,
     }),
     async run(ctx, p) {
       const type = await roomType(ctx, p.typeId)

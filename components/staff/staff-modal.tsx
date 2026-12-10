@@ -93,7 +93,7 @@ export function StaffModal({ staff, onClose, onSaved }: { staff: Partial<StaffUs
           <Input value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         </Field>
         <Field label="Start date">
-          <Input type="date" value={f.startDate ?? ''} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
+          <Input type="date" allowEmpty value={f.startDate ?? ''} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
         </Field>
         <Field label="Monthly salary (₦)">
           <Input inputMode="numeric" value={f.salary ?? ''} onChange={(e) => setF({ ...f, salary: Number(e.target.value.replace(/\D/g, '')) || undefined })} />

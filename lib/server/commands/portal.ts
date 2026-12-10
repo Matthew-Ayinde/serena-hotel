@@ -7,7 +7,7 @@ import { withTaxes } from '../../pricing'
 import { promoValid, quoteStay } from '../../rates'
 import type { Guest, Promo, Reservation, ServiceItem } from '../../types'
 import { emails, sendMail } from '../mailer'
-import { def, fail, findClash, folio, getRes, mustGet, recordPayments, typeLeft } from './context'
+import { def, fail, findClash, folio, getRes, mustGet, recordPayments, typeLeft, isoDate } from './context'
 import { createReservationCore, loadRateBook, newReservationSchema } from './reservations'
 
 export const WEB_EXTRAS = {
@@ -81,7 +81,7 @@ export const portalCommands = {
 
   'portal.changeDates': def({
     roles: ['manager'],
-    schema: z.object({ resId: z.string(), checkIn: z.string(), checkOut: z.string() }),
+    schema: z.object({ resId: z.string(), checkIn: isoDate, checkOut: isoDate }),
     async run(ctx, { resId, checkIn, checkOut }) {
       const res = await getRes(ctx, resId)
       if (res.status !== 'confirmed') fail('This booking can no longer be changed online.')

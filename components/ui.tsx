@@ -177,8 +177,24 @@ const hasH = (c?: string) => !!c && /(^|\s)h-/.test(c)
 const control =
   'rounded-[10px] border border-line-strong bg-surface px-3 text-[13px] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] focus:border-gold focus:outline-none focus:ring-3 focus:ring-gold/20 disabled:bg-sunken disabled:text-ink-3'
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} className={cn(control, !hasW(className) && 'w-full', !hasH(className) && 'h-9', className)} {...props} />
+const DATE_TYPES = new Set(['date', 'month', 'datetime-local'])
+
+/**
+ * Date-type inputs report '' when cleared (the picker's Clear button, or select-all + delete).
+ * Screens do date maths on that value while rendering, and an empty date throws "Invalid time
+ * value" and takes the page down, so a cleared date is ignored and the field keeps its last
+ * valid date. Pass allowEmpty for genuinely optional dates.
+ */
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { allowEmpty?: boolean }>(function Input({ className, allowEmpty, onChange, ...props }, ref) {
+  const guard = !allowEmpty && DATE_TYPES.has(String(props.type)) && onChange
+  return (
+    <input
+      ref={ref}
+      className={cn(control, !hasW(className) && 'w-full', !hasH(className) && 'h-9', className)}
+      onChange={guard ? (e) => { if (e.target.value) onChange(e) } : onChange}
+      {...props}
+    />
+  )
 })
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...props }, ref) {

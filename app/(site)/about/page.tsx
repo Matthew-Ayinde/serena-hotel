@@ -7,7 +7,7 @@ import { ABOUT } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "About Us",
-  description: "The story of Serena Hotel and Suites: a five-star hotel on the Lagos lagoon built around warm Nigerian hospitality, quiet luxury and local pride.",
+  description: "The story of Serena Hotel and Suites: a 3-star hotel in Okota, Lagos, built around warm Nigerian hospitality, quiet comfort and local pride.",
   alternates: { canonical: "/about" },
   openGraph: { images: ["/images/lobby.jpg"] },
 };

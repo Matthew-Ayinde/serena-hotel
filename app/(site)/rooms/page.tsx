@@ -8,7 +8,7 @@ import { siteData } from "@/lib/server/site";
 
 export const metadata: Metadata = {
   title: "Rooms & Suites",
-  description: "Classic rooms, Deluxe and Super Deluxe rooms, Executive Deluxe rooms and Executive Suites on the Lagos lagoon. Compare sizes, views and rates, and book direct.",
+  description: "Classic rooms, Deluxe and Super Deluxe rooms, Executive Deluxe rooms and Executive Suites in Okota, Lagos. Compare sizes, views and rates, and book direct.",
   alternates: { canonical: "/rooms" },
   openGraph: { images: ["/images/rooms/executive-suite.jpg"] },
 };
@@ -22,7 +22,7 @@ export default async function RoomsPage() {
         {roomTypes.map((t, i) => (
           <article key={t.id} className="grid-cols-1 grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
             <Link href={`/rooms/${t.id.toLowerCase()}`} className={`group relative aspect-[5/4] overflow-hidden rounded-[24px] ${i % 2 ? "lg:order-2" : ""}`}>
-              <Image src={t.image} alt={t.name} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+              <Image src={t.image} alt={t.name} fill loading={i === 0 ? "eager" : undefined} sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
             </Link>
             <div>
               <div className="eyebrow text-gold-ink dark:text-gold">0{i + 1} · {t.view}</div>

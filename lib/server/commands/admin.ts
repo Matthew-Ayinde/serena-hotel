@@ -13,7 +13,7 @@ import { hashPassword, revokeSessions } from '../auth'
 import { newId } from '../db'
 import { env } from '../env'
 import { emails, sendMail } from '../mailer'
-import { def, fail, isManager, mustGet, type Ctx } from './context'
+import { def, fail, isManager, mustGet, type Ctx, isoDate } from './context'
 
 const gname = (g: Guest) => `${g.firstName} ${g.lastName}`
 
@@ -265,7 +265,7 @@ export const adminCommands = {
 
   'rates.seasonAdd': def({
     screens: ['rates'],
-    schema: z.object({ name: z.string().min(2).max(60), start: z.string(), end: z.string(), adjust: z.number().min(-0.9).max(3) }),
+    schema: z.object({ name: z.string().min(2).max(60), start: isoDate, end: isoDate, adjust: z.number().min(-0.9).max(3) }),
     async run(ctx, s) {
       if (s.end < s.start) fail('The season must end after it starts.')
       const season: Season = { id: newId('se_'), ...s }
@@ -286,7 +286,7 @@ export const adminCommands = {
 
   'rates.promoAdd': def({
     screens: ['rates'],
-    schema: z.object({ code: z.string(), percent: z.number().int().min(1).max(50), validUntil: z.string(), note: z.string().max(80).optional() }),
+    schema: z.object({ code: z.string(), percent: z.number().int().min(1).max(50), validUntil: isoDate, note: z.string().max(80).optional() }),
     async run(ctx, p) {
       const code = p.code.trim().toUpperCase()
       if (!/^[A-Z0-9]{4,16}$/.test(code)) fail('Use 4–16 letters or numbers, no spaces.')
@@ -399,7 +399,7 @@ export const adminCommands = {
       role: z.enum(ROLES as [Role, ...Role[]]),
       phone: z.string().max(30).optional(),
       department: z.string().max(60).optional(),
-      startDate: z.string().optional(),
+      startDate: isoDate.optional(),
       salary: z.number().int().min(0).optional(),
       bankAccount: z.string().max(60).optional(),
       emergencyContact: z.string().max(120).optional(),

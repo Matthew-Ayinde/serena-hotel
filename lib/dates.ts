@@ -21,15 +21,23 @@ export const nightsBetween = (checkIn: string, checkOut: string) =>
 
 export const dateRange = (start: string, count: number) => Array.from({ length: Math.max(0, count) }, (_, i) => shift(start, i))
 
-export const fmtDate = (iso: string, pattern = 'd MMM') => format(parseISO(iso), pattern)
+const valid = (d: Date) => !Number.isNaN(d.getTime())
 
-/** Formats a timestamp in Lagos time. */
-export function fmtTime(isoDateTime: string) {
-  return lagosTime(new Date(isoDateTime))
+/** Display helpers never throw: a missing or malformed date (old data, a cleared field) shows as a dash instead of crashing the screen. */
+export const fmtDate = (iso: string | null | undefined, pattern = 'd MMM') => {
+  const d = iso ? parseISO(iso) : null
+  return d && valid(d) ? format(d, pattern) : '—'
 }
 
-export function fmtDateTime(isoDateTime: string) {
-  const d = new Date(isoDateTime)
+/** Formats a timestamp in Lagos time. */
+export function fmtTime(isoDateTime: string | null | undefined) {
+  const d = new Date(isoDateTime ?? '')
+  return isoDateTime && valid(d) ? lagosTime(d) : '—'
+}
+
+export function fmtDateTime(isoDateTime: string | null | undefined) {
+  const d = new Date(isoDateTime ?? '')
+  if (!isoDateTime || !valid(d)) return '—'
   return `${format(parseISO(todayISO(d)), 'd MMM')}, ${lagosTime(d)}`
 }
 

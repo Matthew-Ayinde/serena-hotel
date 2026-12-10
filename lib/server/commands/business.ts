@@ -6,7 +6,7 @@ import type { Screen } from '../../permissions'
 import type { HotelEvent, LeaveRequest, Module, PayrollRun, PurchaseOrder, ServiceBooking, ServiceItem, StaffUser, StockItem, StockMovement, StoreName } from '../../types'
 import { STORES } from '../../types'
 import { newId } from '../db'
-import { def, fail, getRes, mustGet, type Ctx } from './context'
+import { def, fail, getRes, mustGet, type Ctx, isoDate } from './context'
 
 const storeEnum = z.enum(STORES as [StoreName, ...StoreName[]])
 
@@ -34,11 +34,11 @@ const ENTITIES: Record<string, { coll: string; screens: Screen[]; module: Module
   },
   event: {
     coll: 'events', screens: ['events'], module: 'Events', label: 'Event', name: (d) => String(d.name),
-    schema: z.object({ name: z.string().min(2).max(100), client: z.string().min(2).max(100), email: z.string().max(120).optional(), phone: z.string().max(30).optional(), hallId: z.string(), start: z.string(), days: z.number().int().min(1).max(14), pax: z.number().int().min(1).max(5000), status: z.enum(['Enquiry', 'Quote sent', 'Tentative', 'Contract signed', 'Confirmed', 'Cancelled']), value: z.number().int().min(0), paid: z.number().int().min(0), times: z.string().max(40), menu: z.string().max(300), setup: z.string().max(300), av: z.string().max(300), notes: z.string().max(1000).optional() }),
+    schema: z.object({ name: z.string().min(2).max(100), client: z.string().min(2).max(100), email: z.string().max(120).optional(), phone: z.string().max(30).optional(), hallId: z.string(), start: isoDate, days: z.number().int().min(1).max(14), pax: z.number().int().min(1).max(5000), status: z.enum(['Enquiry', 'Quote sent', 'Tentative', 'Contract signed', 'Confirmed', 'Cancelled']), value: z.number().int().min(0), paid: z.number().int().min(0), times: z.string().max(40), menu: z.string().max(300), setup: z.string().max(300), av: z.string().max(300), notes: z.string().max(1000).optional() }),
   },
   expense: {
     coll: 'expenses', screens: ['accounting'], module: 'Accounting', label: 'Expense', name: (d) => `${d.description} ${naira(Number(d.amount))}`,
-    schema: z.object({ date: z.string(), category: z.string().max(60), description: z.string().min(2).max(160), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack', 'City ledger']), supplier: z.string().max(80).optional(), ref: z.string().max(60).optional() }),
+    schema: z.object({ date: isoDate, category: z.string().max(60), description: z.string().min(2).max(160), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack', 'City ledger']), supplier: z.string().max(80).optional(), ref: z.string().max(60).optional() }),
   },
   request: {
     coll: 'requests', screens: ['front-desk', 'housekeeping', 'maintenance', 'guests'], module: 'Front desk', label: 'Guest request', name: (d) => `${d.kind}: ${d.text}`,
@@ -54,15 +54,15 @@ const ENTITIES: Record<string, { coll: string; screens: Screen[]; module: Module
   },
   preventive: {
     coll: 'preventive', screens: ['maintenance'], module: 'Maintenance', label: 'Preventive job', name: (d) => String(d.title),
-    schema: z.object({ title: z.string().min(2).max(100), area: z.string().max(80), everyDays: z.number().int().min(1).max(730), lastDone: z.string(), assignee: z.string().optional() }),
+    schema: z.object({ title: z.string().min(2).max(100), area: z.string().max(80), everyDays: z.number().int().min(1).max(730), lastDone: isoDate, assignee: z.string().optional() }),
   },
   waitlist: {
     coll: 'waitlist', screens: ['reservations', 'front-desk'], module: 'Reservations', label: 'Waitlist entry', name: (d) => `${d.name} · ${d.checkIn}`,
-    schema: z.object({ name: z.string().min(2).max(80), phone: z.string().max(30), email: z.string().max(120).optional(), typeId: z.string(), checkIn: z.string(), checkOut: z.string(), adults: z.number().int().min(1).max(8), note: z.string().max(300).optional(), status: z.enum(['waiting', 'offered', 'booked', 'closed']) }),
+    schema: z.object({ name: z.string().min(2).max(80), phone: z.string().max(30), email: z.string().max(120).optional(), typeId: z.string(), checkIn: isoDate, checkOut: isoDate, adults: z.number().int().min(1).max(8), note: z.string().max(300).optional(), status: z.enum(['waiting', 'offered', 'booked', 'closed']) }),
   },
   incident: {
     coll: 'incidents', screens: ['hr'], module: 'HR', label: 'Staff log entry', name: (d) => `${d.kind}`,
-    schema: z.object({ staffId: z.string().optional(), date: z.string(), kind: z.enum(['Commendation', 'Warning', 'Incident']), note: z.string().min(3).max(1000) }),
+    schema: z.object({ staffId: z.string().optional(), date: isoDate, kind: z.enum(['Commendation', 'Warning', 'Incident']), note: z.string().min(3).max(1000) }),
   },
 }
 
@@ -186,7 +186,7 @@ export const businessCommands = {
   /* ── Accounting ── */
   'ledger.settle': def({
     screens: ['accounting'],
-    schema: z.object({ company: z.string().min(2), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']), ref: z.string().max(60).optional(), date: z.string() }),
+    schema: z.object({ company: z.string().min(2), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']), ref: z.string().max(60).optional(), date: isoDate }),
     async run(ctx, p) {
       await ctx.tx.insert('ledgerPayments', { id: newId('lp_'), ...p, at: nowISO(), by: ctx.user.id })
       ctx.log('Accounting', 'City ledger payment', `${p.company} paid ${naira(p.amount)} by ${p.method}${p.ref ? ` (${p.ref})` : ''}`)
@@ -196,7 +196,7 @@ export const businessCommands = {
   /* ── Services ── */
   'service.book': def({
     screens: ['services', 'front-desk'],
-    schema: z.object({ serviceId: z.string(), resId: z.string().optional(), guestName: z.string().min(2).max(80), date: z.string(), time: z.string(), price: z.number().int().min(0).optional() }),
+    schema: z.object({ serviceId: z.string(), resId: z.string().optional(), guestName: z.string().min(2).max(80), date: isoDate, time: z.string(), price: z.number().int().min(0).optional() }),
     async run(ctx, p) {
       const s = await mustGet<ServiceItem>(ctx, 'services', p.serviceId, 'Service')
       const booking: ServiceBooking = { id: newId('sb_'), serviceId: s.id, name: s.name, resId: p.resId, guestName: p.guestName, date: p.date, time: p.time, price: p.price ?? s.price, status: 'booked', createdAt: nowISO(), by: ctx.user.id }
@@ -240,7 +240,7 @@ export const businessCommands = {
   /* ── HR ── */
   'roster.set': def({
     screens: ['hr'],
-    schema: z.object({ staffId: z.string(), date: z.string(), shift: z.enum(['Morning', 'Afternoon', 'Night', 'Off']) }),
+    schema: z.object({ staffId: z.string(), date: isoDate, shift: z.enum(['Morning', 'Afternoon', 'Night', 'Off']) }),
     async run(ctx, p) {
       const id = `ro-${p.staffId}-${p.date}`
       const existing = await ctx.tx.get('roster', id)
@@ -252,7 +252,7 @@ export const businessCommands = {
   }),
 
   'leave.request': def({
-    schema: z.object({ staffId: z.string().optional(), kind: z.enum(['Annual', 'Sick', 'Compassionate', 'Unpaid']), start: z.string(), end: z.string(), reason: z.string().max(300).optional() }),
+    schema: z.object({ staffId: z.string().optional(), kind: z.enum(['Annual', 'Sick', 'Compassionate', 'Unpaid']), start: isoDate, end: isoDate, reason: z.string().max(300).optional() }),
     async run(ctx, p) {
       const staffId = ctx.user.role === 'manager' && p.staffId ? p.staffId : ctx.user.id
       if (p.end < p.start) fail('Leave must end after it starts.')

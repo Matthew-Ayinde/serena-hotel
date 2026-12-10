@@ -42,7 +42,7 @@ This document is the **single source of truth**. It covers the stack and config,
 
 ## 1. Product overview
 
-- **What it is:** a front-end-only prototype of a proposed hotel management system (proposal **HMS-2026-014**) for **Serena Hotel and Suites**, Victoria Island, Lagos, Nigeria. It is shown to the hotel's owners in a live demo. All data is fake and stored in the browser.
+- **What it is:** a front-end-only prototype of a proposed hotel management system (proposal **HMS-2026-014**) for **Serena Hotel and Suites**, Okota, Lagos, Nigeria. It is shown to the hotel's owners in a live demo. All data is fake and stored in the browser.
 - **Currency and locale:** Nigerian naira (₦), `en-NG` number formatting, no decimals. Dates are `YYYY-MM-DD` strings. UI language is British English ("colour", "cancelled", "licence").
 - **Taxes:** 10% service charge on the net amount, then 7.5% VAT on (net + service). Charges are stored **net**; taxes are always computed at folio or quote level.
 - **Property:** 24 rooms on 3 floors, 3 room types (Standard, Deluxe King, Executive Suite).
@@ -679,10 +679,10 @@ export const HOTEL = {
   name: 'Serena Hotel and Suites',
   shortName: 'Serena',
   // Placeholders below: replace with the hotel's real location and contact details.
-  tagline: 'Victoria Island, Lagos',
-  address: '14 Ozumba Mbadiwe Avenue, Victoria Island, Lagos',
-  phone: '+234 802 555 0147',
-  email: 'reservations@serenahotelandsuites.ng',
+  tagline: 'Okota, Lagos',
+  address: '48 Asoge Street, Cele Okota, Lagos',
+  phone: '+234 810 419 0004',
+  email: 'serenahotelandsuites@gmail.com',
   website: 'serenahotelandsuites.ng',
   tin: '21874563-0001',
   rcNumber: 'RC 1482297',

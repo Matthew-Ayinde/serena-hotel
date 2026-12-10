@@ -12,6 +12,9 @@ export const fail = (message: string): never => {
   throw new CommandError(message)
 }
 
+/** A calendar date (YYYY-MM-DD) that actually exists. Date maths on anything else throws, so reject it up front. */
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a valid date.').refine((s) => !Number.isNaN(Date.parse(s)), 'Choose a valid date.')
+
 export type Actor = StaffUser & { sessionId?: string }
 
 export interface Ctx {
