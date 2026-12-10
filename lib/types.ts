@@ -636,8 +636,32 @@ export interface HotelProfile {
   social: { instagram?: string; facebook?: string; x?: string; tripadvisor?: string }
 }
 
+/** A photo in the website's homepage gallery. */
+export interface GalleryImage {
+  id: string
+  url: string
+  alt: string
+  caption?: string
+}
+
+/** A guest review shown on the homepage. */
+export interface Testimonial {
+  id: string
+  name: string
+  quote: string
+  /** Where it came from, e.g. "Google review". */
+  source?: string
+  /** Photo URL; initials are shown when missing. */
+  photo?: string
+  rating?: number
+}
+
 export interface Settings {
   hotel: HotelProfile
+  /** Homepage gallery, in display order. Missing means "use the defaults". */
+  gallery?: GalleryImage[]
+  /** Homepage guest reviews, in display order. Missing means "use the defaults". */
+  testimonials?: Testimonial[]
   serviceRate: number
   vatRate: number
   /** Optional consumption / tourism levy, fraction of net. */

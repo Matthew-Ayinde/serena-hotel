@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PageHero, SectionHeading } from "@/components/site/bits";
+import { Facilities } from "@/components/site/facilities";
 import { FAQ, SERVICES, SMALL_SERVICES } from "@/lib/content";
 import { HALLS_DEFAULT } from "@/lib/defaults";
 
 export const metadata: Metadata = {
   title: "Our Services",
-  description: "Restaurants and bars, Serena Spa, a 24-hour fitness centre, pool, wedding and conference venues, airport transfers, concierge, laundry and more at Serena Hotel and Suites, Lagos.",
+  description: "Pick-up and drop-off, ample parking, room service, laundry, fast Wi-Fi and breakfast, plus restaurants and bars, Serena Spa, a 24-hour fitness centre, pool, wedding and conference venues, airport transfers, concierge, laundry and more at Serena Hotel and Suites, Lagos.",
   alternates: { canonical: "/services" },
   openGraph: { images: ["/images/spa.jpg"] },
 };
@@ -17,6 +18,10 @@ export default function ServicesPage() {
   return (
     <>
       <PageHero eyebrow="Our services" title="Everything you need, nothing you don't." body="From the first airport pickup to the last cocktail on the terrace, every detail of your stay is taken care of." image="/images/pool.jpg" />
+      <section id="facilities" className="mx-auto max-w-7xl scroll-mt-24 px-5 pt-24 sm:px-8">
+        <SectionHeading center eyebrow="Hotel facilities" title="The essentials, done well." body="Pick-up and drop-off, ample parking, room service, laundry, fast internet and breakfast, ready from the moment you arrive." />
+        <Facilities />
+      </section>
       <section className="mx-auto max-w-7xl space-y-24 px-5 py-24 sm:px-8">
         {SERVICES.map((s, i) => (
           <article key={s.id} id={s.id} className="grid-cols-1 grid scroll-mt-24 items-center gap-10 lg:grid-cols-2 lg:gap-16">

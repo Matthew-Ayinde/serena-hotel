@@ -331,6 +331,44 @@ export const adminCommands = {
     },
   }),
 
+  'settings.gallery': def({
+    screens: ['settings'],
+    roles: ['manager'],
+    schema: z.object({
+      images: z.array(z.object({
+        id: z.string().min(1).max(40),
+        url: z.string().trim().min(1).max(500).refine((u) => u.startsWith('/') || u.startsWith('https://'), 'Image URL must be https:// or a site path.'),
+        alt: z.string().trim().max(160),
+        caption: z.string().trim().max(80).optional(),
+      })).max(24),
+    }),
+    async run(ctx, { images }) {
+      if (new Set(images.map((i) => i.id)).size !== images.length) fail('Each gallery photo needs a unique id.')
+      await setSettings(ctx, { gallery: images.map((i) => ({ ...i, alt: i.alt || i.caption || 'Photo of Serena Hotel and Suites', caption: i.caption || undefined })) })
+      ctx.log('Settings', 'Website gallery updated', `${images.length} photo${images.length === 1 ? '' : 's'}`)
+    },
+  }),
+
+  'settings.testimonials': def({
+    screens: ['settings'],
+    roles: ['manager'],
+    schema: z.object({
+      items: z.array(z.object({
+        id: z.string().min(1).max(40),
+        name: z.string().trim().min(1, 'Every review needs a name.').max(80),
+        quote: z.string().trim().min(1, 'Every review needs the guest’s words.').max(600),
+        source: z.string().trim().max(60).optional(),
+        photo: z.string().trim().max(500).refine((u) => !u || u.startsWith('/') || u.startsWith('https://'), 'Photo URL must be https:// or a site path.').optional(),
+        rating: z.number().int().min(1).max(5).optional(),
+      })).max(24),
+    }),
+    async run(ctx, { items }) {
+      if (new Set(items.map((i) => i.id)).size !== items.length) fail('Each review needs a unique id.')
+      await setSettings(ctx, { testimonials: items.map((i) => ({ ...i, source: i.source || undefined, photo: i.photo || undefined })) })
+      ctx.log('Settings', 'Guest reviews updated', `${items.length} review${items.length === 1 ? '' : 's'}`)
+    },
+  }),
+
   'settings.policies': def({
     screens: ['settings'],
     roles: ['manager'],

@@ -1,10 +1,14 @@
-import { ArrowRight, BedDouble, Car, Clock, Maximize2, ShieldCheck, Sparkles, Star, Tag } from "lucide-react";
+import { ArrowRight, BedDouble, Car, Clock, Maximize2, ShieldCheck, Sparkles, Tag } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { BookingBar } from "@/components/site/booking-bar";
 import { Eyebrow, SectionHeading } from "@/components/site/bits";
-import { DINING, HIGHLIGHTS, TESTIMONIALS } from "@/lib/content";
+import { Facilities } from "@/components/site/facilities";
+import { Gallery } from "@/components/site/gallery";
+import { Metrics } from "@/components/site/metrics";
+import { ReviewSummary, Testimonials } from "@/components/site/testimonials";
+import { DINING, HIGHLIGHTS } from "@/lib/content";
 import { naira } from "@/lib/format";
 import { siteData } from "@/lib/server/site";
 
@@ -17,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const { hotel, roomTypes } = await siteData();
+  const { hotel, roomTypes, gallery, testimonials } = await siteData();
   const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const jsonLd = {
     "@context": "https://schema.org",
@@ -34,7 +38,7 @@ export default async function HomePage() {
     numberOfRooms: 150,
     starRating: { "@type": "Rating", ratingValue: "3" },
     priceRange: `${naira(Math.min(...roomTypes.map((t) => t.rate)))} – ${naira(Math.max(...roomTypes.map((t) => t.rate)))}`,
-    amenityFeature: ["Free Wi-Fi", "Outdoor pool", "Spa", "Fitness centre", "Restaurant", "Bar", "Airport shuttle", "Free parking"].map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })),
+    amenityFeature: ["Free Wi-Fi", "Free parking", "Airport shuttle", "Room service", "Laundry service", "Breakfast", "Outdoor pool", "Spa", "Fitness centre", "Restaurant", "Bar"].map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })),
   };
 
   return (
@@ -92,6 +96,29 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <section id="facilities" className="mx-auto max-w-7xl px-5 pb-24 sm:px-8 sm:pb-32">
+        <div className="flex flex-wrap items-end justify-between gap-6 border-t border-line pt-20 sm:pt-24">
+          <SectionHeading eyebrow="Hotel facilities" title={<>Everything you need, <em className="text-gold-ink dark:text-gold">close at hand.</em></>} body="The essentials that make a stay easy, included and ready the moment you arrive." />
+          <Link href="/services" className="group inline-flex items-center gap-2 rounded-full border border-ink/15 px-5 py-3 text-[13px] font-semibold hover:border-gold">
+            All services <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </div>
+        <Facilities />
+      </section>
+
+      <section aria-label="Serena in numbers" className="relative isolate overflow-hidden bg-noir py-20 text-cream sm:py-28">
+        <Image src="/images/lobby.jpg" alt="" fill sizes="100vw" className="-z-10 object-cover opacity-25" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-noir/70 via-noir/40 to-noir/80" />
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="mb-14 flex items-center justify-center gap-4 sm:mb-16">
+            <span className="h-px w-10 bg-gold/50" />
+            <span className="eyebrow text-gold">Serena in numbers</span>
+            <span className="h-px w-10 bg-gold/50" />
+          </div>
+          <Metrics />
+        </div>
+      </section>
+
       <section className="bg-sunken py-24 sm:py-32">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-6">
@@ -142,6 +169,18 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {gallery.length > 0 && (
+        <section id="gallery" className="bg-sunken py-24 sm:py-32">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <SectionHeading eyebrow="Gallery" title={<>A look <em className="text-gold-ink dark:text-gold">around.</em></>} body="The rooms, the pool, the food and the small moments in between. Tap any photo to see it full size." />
+              <span className="num text-[12px] tracking-[0.2em] text-ink-3">{String(gallery.length).padStart(2, "0")} PHOTOS</span>
+            </div>
+            <Gallery images={gallery} />
+          </div>
+        </section>
+      )}
+
       <section className="relative isolate overflow-hidden bg-noir py-24 text-cream sm:py-32">
         <Image src="/images/ballroom.jpg" alt="" fill sizes="100vw" className="-z-10 object-cover opacity-30" />
         <div className="grid-cols-1 mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:items-end">
@@ -157,22 +196,15 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8 sm:py-32">
-        <SectionHeading center eyebrow="Guest stories" title="In their words." />
-        <div className="grid-cols-1 mt-14 grid gap-6 md:grid-cols-3">
-          {TESTIMONIALS.map((t) => (
-            <figure key={t.name} className="flex flex-col rounded-2xl border border-line bg-surface p-7">
-              <div className="flex gap-0.5 text-gold">
-                {Array.from({ length: 5 }, (_, i) => <Star key={i} className="size-4 fill-current" />)}
-              </div>
-              <blockquote className="mt-5 flex-1 font-display text-[21px] leading-snug">“{t.quote}”</blockquote>
-              <figcaption className="mt-6 text-[13px]">
-                <span className="font-semibold">{t.name}</span> <span className="text-ink-3">· {t.from}</span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
+      {testimonials.length > 0 && (
+        <section id="reviews" className="mx-auto max-w-7xl px-5 py-24 sm:px-8 sm:py-32">
+          <div className="flex flex-wrap items-end justify-between gap-8">
+            <SectionHeading eyebrow="Guest experiences" title={<>In their <em className="text-gold-ink dark:text-gold">own words.</em></>} body="What guests say after staying with us, in their own words." />
+            <ReviewSummary items={testimonials} />
+          </div>
+          <Testimonials items={testimonials} />
+        </section>
+      )}
 
       <section className="px-5 pb-24 sm:px-8 sm:pb-32">
         <div className="grid-cols-1 mx-auto grid max-w-7xl overflow-hidden rounded-[28px] bg-gold text-on-gold lg:grid-cols-2">

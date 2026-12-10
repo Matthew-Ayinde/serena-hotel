@@ -16,10 +16,12 @@ export const HIGHLIGHTS = [
   { value: '450', label: 'Guests in the Lagoon Ballroom' },
 ]
 
-export const TESTIMONIALS = [
-  { quote: 'The calmest night’s sleep I have had in Lagos. The team remembered how I take my coffee by the second morning.', name: 'Adaeze N.', from: 'Business traveller, Abuja' },
-  { quote: 'We hosted our wedding reception in the Lagoon Ballroom. Every detail was handled, and our guests are still talking about the food.', name: 'Tolu & Femi', from: 'Wedding, December' },
-  { quote: 'A proper welcome. Airport pickup was waiting, the suite was spotless, and check-out took one minute.', name: 'Michael B.', from: 'Boston, USA' },
+/** Headline figures for the homepage metrics band. `value` counts up; `suffix` follows it. */
+export const METRICS = [
+  { value: 250, suffix: '+', label: 'Bookings every month' },
+  { value: 50, suffix: '+', label: 'Guests welcomed daily' },
+  { value: 95, suffix: '%', label: 'Positive guest feedback' },
+  { value: 10, suffix: '+', label: 'Awards & honours' },
 ]
 
 export const DINING = [
@@ -37,13 +39,22 @@ export const SERVICES = [
   { id: 'transport', title: 'Airport transfers & chauffeurs', body: 'Meet-and-greet at Murtala Muhammed International, and chauffeured cars by the hour or day.', image: '/images/exterior.jpg' },
 ]
 
+/** The hotel's core facilities, shown on the homepage and the services page. */
+export const FACILITIES = [
+  { icon: 'pickup', title: 'Pick-up & drop-off', body: 'Hassle-free airport and city transfers. Tell us when you land and we’ll take care of the journey.' },
+  { icon: 'parking', title: 'Ample parking', body: 'Plenty of secure parking on site, so arriving by car is easy for you and your guests.' },
+  { icon: 'roomService', title: 'Room service', body: 'Prompt, reliable room service, with meals and essentials brought right to your door.' },
+  { icon: 'laundry', title: 'Laundry service', body: 'Clothes washed, pressed and returned quickly, so you can focus on enjoying your stay.' },
+  { icon: 'wifi', title: 'Fast internet', body: 'Fast, reliable Wi-Fi throughout the hotel, for work calls, streaming and staying in touch.' },
+  { icon: 'breakfast', title: 'Breakfast', body: 'Start the day well with a fresh breakfast and plenty of choice to suit every taste.' },
+] as const
+
 export const SMALL_SERVICES = [
   { title: '24-hour concierge', body: 'Restaurant tables, tickets, tours and anything else Lagos has to offer.' },
   { title: 'Executive lounge', body: 'Breakfast, all-day refreshments and evening drinks for Executive guests.' },
-  { title: 'Laundry & pressing', body: 'Same-day service, and a 3-hour express option.' },
-  { title: 'Business centre', body: 'Printing, private workspaces and fast, reliable Wi-Fi throughout.' },
+  { title: 'Business centre', body: 'Printing, private workspaces and a quiet place to work.' },
   { title: 'Tours & experiences', body: 'Lekki Conservation Centre, Nike Art Gallery, Tarkwa Bay and Lagos food walks.' },
-  { title: 'Secure parking', body: 'Valet parking with 24-hour security and backup power across the hotel.' },
+  { title: 'Backup power', body: 'Uninterrupted power across the hotel, day and night.' },
   { title: 'Babysitting', body: 'Vetted childminders on request, with 24 hours’ notice.' },
   { title: 'Currency & payments', body: 'Pay in naira by card, transfer or cash. International cards accepted.' },
 ]

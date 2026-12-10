@@ -1,5 +1,5 @@
 import { DEFAULT_PERMISSIONS } from './permissions'
-import type { Hall, MenuItem, RatePlanDef, RoomType, ServiceItem, Settings, StockItem } from './types'
+import type { GalleryImage, Testimonial, Hall, MenuItem, RatePlanDef, RoomType, ServiceItem, Settings, StockItem } from './types'
 
 /* Starting configuration written by the seed. Everything here is editable in the app
    afterwards (Settings, Rooms & rates, Menu, Inventory), so these are only defaults. */
@@ -23,6 +23,25 @@ export const DEFAULT_HOTEL: Settings['hotel'] = {
   mapQuery: '48 Asoge Street, Cele Okota, Lagos',
   social: { instagram: 'https://instagram.com/', facebook: 'https://facebook.com/', x: 'https://x.com/', tripadvisor: 'https://tripadvisor.com/' },
 }
+
+/** The five photos the homepage gallery starts with. Managed in Settings → Website gallery. */
+export const DEFAULT_GALLERY: GalleryImage[] = [
+  { id: 'g1', url: '/images/exterior.jpg', alt: 'Serena Hotel and Suites lit up at dusk', caption: 'Arrivals at dusk' },
+  { id: 'g2', url: '/images/pool.jpg', alt: 'The outdoor pool on a sunny afternoon', caption: 'The pool' },
+  { id: 'g3', url: '/images/restaurant.jpg', alt: 'Tables set in The Terrace restaurant', caption: 'The Terrace' },
+  { id: 'g4', url: '/images/rooms/executive-suite.jpg', alt: 'Bedroom of an Executive Suite', caption: 'Executive Suite' },
+  { id: 'g5', url: '/images/bar.jpg', alt: 'The bar in the evening', caption: 'Evenings at the bar' },
+]
+
+/** Guest reviews the homepage starts with. Managed in Settings → Guest reviews. */
+export const DEFAULT_TESTIMONIALS: Testimonial[] = [
+  { id: 't1', name: 'Godson Chibike', source: 'Google review', rating: 5, quote: 'This hotel is nice, with good rooms and the AC in good condition. It’s close to a major road, ideal for anyone who needs to travel or reach the airport route.' },
+  { id: 't2', name: 'Chidinma Ezeuwa', source: 'Google review', rating: 5, quote: 'A nice hotel within reach and very pocket-friendly. Very spacious, with a good reception and well-trained staff, and rooms at different prices to suit your needs.' },
+  { id: 't3', name: 'Fidelis Abiahu', source: 'Google review', rating: 5, quote: 'It was a beautiful experience. I really enjoyed my stay. The room was very neat and so was the bedding. It was a great time, and I will surely return.' },
+  { id: 't4', name: 'Eboh Emmanuel', source: 'Google review', rating: 5, quote: 'Nice hotel with 100% security, nice rooms, gorgeous looks and clever attendants. In fact, if you’re not there, you’re missing a lot.' },
+  { id: 't5', name: 'Samuel Okechukwu', source: 'Google review', rating: 5, quote: 'The place is really good 👍. Considering the amount they charge, I recommend them to anyone around that axis.' },
+  { id: 't6', name: 'Noble Agbaso', source: 'Google review', rating: 5, quote: 'Great outdoor and parking space, and the prices are fair. The rooms are good and well spaced, the bathrooms are very clean, and there’s 24-hour electricity with AC that works all through.' },
+]
 
 export const DEFAULT_RATE_PLANS: RatePlanDef[] = [
   { id: 'RO', name: 'Room only', kind: 'fixed', value: 0, description: 'The room, with free Wi-Fi and gym access.', online: true },
@@ -105,6 +124,8 @@ export const ROOMS_PER_TYPE = 30
 export function defaultSettings(today: string): Settings {
   return {
     hotel: DEFAULT_HOTEL,
+    gallery: DEFAULT_GALLERY,
+    testimonials: DEFAULT_TESTIMONIALS,
     serviceRate: 0.1,
     vatRate: 0.075,
     levyRate: 0,

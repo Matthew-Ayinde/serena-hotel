@@ -7,7 +7,7 @@ export const POST = handle(async (req: Request) => {
   const { dataUrl, folder } = await body<{ dataUrl?: string; folder?: string }>(req)
   if (!dataUrl) return bad('No file.')
   try {
-    const url = await storeImage(dataUrl, ['ids', 'inspections', 'maintenance', 'rooms'].includes(folder ?? '') ? folder! : 'misc')
+    const url = await storeImage(dataUrl, ['ids', 'inspections', 'maintenance', 'rooms', 'gallery', 'testimonials'].includes(folder ?? '') ? folder! : 'misc')
     return json({ ok: true, url })
   } catch (e) {
     return bad((e as Error).message)
