@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description:
     "Comfortable rooms and suites at a 3-star hotel in Okota, Lagos. Fine dining, a spa, a ballroom for 450 guests and airport transfers. Book direct for the best rate.",
   alternates: { canonical: "/" },
-  openGraph: { images: [{ url: "/images/exterior.jpg", width: 1800, height: 1200, alt: "Serena Hotel and Suites at dusk" }] },
+  openGraph: { images: [{ url: "/images/serena/lounge.png", width: 1024, height: 683, alt: "The guest lounge at Serena Hotel and Suites" }] },
 };
 
 export default async function HomePage() {
@@ -31,7 +31,7 @@ export default async function HomePage() {
     url: site,
     telephone: hotel.phone,
     email: hotel.email,
-    image: `${site}/images/exterior.jpg`,
+    image: [`${site}/images/serena/exterior.jpg`, `${site}/images/serena/lounge.png`, `${site}/images/serena/boardroom.jpg`],
     address: { "@type": "PostalAddress", streetAddress: hotel.address, addressLocality: hotel.city, addressCountry: "NG" },
     checkinTime: hotel.checkInTime,
     checkoutTime: hotel.checkOutTime,
@@ -46,10 +46,10 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <section className="relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-noir text-cream">
-        <Image src="/images/exterior.jpg" alt="Serena Hotel and Suites lit up at dusk, with the pool in front of the lobby" fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-10 object-cover" />
+        <Image src="/images/serena/lounge.png" alt="The guest lounge at Serena Hotel and Suites" fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-10 object-cover" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-noir via-noir/35 to-noir/45" />
         <div className="mx-auto w-full max-w-7xl px-5 pt-32 pb-10 sm:px-8 sm:pb-14">
-          <Eyebrow className="text-gold">{hotel.tagline}</Eyebrow>
+          {/* <Eyebrow className="text-gold">{hotel.tagline}</Eyebrow> */}
           <h1 className="animate-fade-up mt-6 max-w-4xl font-display text-[48px] leading-[1.06] font-normal sm:text-[76px] lg:text-[88px]">
             Where comfort <em className="font-normal text-gold">meets</em> the city.
           </h1>
@@ -85,11 +85,11 @@ export default async function HomePage() {
           </div>
           <div className="relative">
             <div className="relative aspect-[4/5] overflow-hidden rounded-[28px]">
-              <Image src="/images/lobby.jpg" alt="The hotel lobby lounge" fill sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
+              <Image src="/images/serena/boardroom.jpg" alt="The meeting room, set for a board meeting" fill sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
             </div>
             <div className="absolute -bottom-8 -left-4 hidden w-56 overflow-hidden rounded-2xl border-8 border-canvas sm:block lg:-left-12">
               <div className="relative aspect-square">
-                <Image src="/images/spa.jpg" alt="A treatment at Serena Spa" fill sizes="224px" className="object-cover" />
+                <Image src="/images/serena/reception.png" alt="The front desk at reception" fill sizes="224px" className="object-cover" />
               </div>
             </div>
           </div>
@@ -107,7 +107,7 @@ export default async function HomePage() {
       </section>
 
       <section aria-label="Serena in numbers" className="relative isolate overflow-hidden bg-noir py-20 text-cream sm:py-28">
-        <Image src="/images/lobby.jpg" alt="" fill sizes="100vw" className="-z-10 object-cover opacity-25" />
+        <Image src="/images/serena/exterior.jpg" alt="" fill sizes="100vw" className="-z-10 scale-110 object-cover opacity-30 blur-[3px]" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-noir/70 via-noir/40 to-noir/80" />
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="mb-14 flex items-center justify-center gap-4 sm:mb-16">
@@ -182,7 +182,7 @@ export default async function HomePage() {
       )}
 
       <section className="relative isolate overflow-hidden bg-noir py-24 text-cream sm:py-32">
-        <Image src="/images/ballroom.jpg" alt="" fill sizes="100vw" className="-z-10 object-cover opacity-30" />
+        <Image src="/images/serena/boardroom.jpg" alt="" fill sizes="100vw" className="-z-10 object-cover opacity-30" />
         <div className="grid-cols-1 mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:items-end">
           <SectionHeading light eyebrow="Weddings & events" title="Celebrations people talk about for years." body="The Lagoon Ballroom seats 300 for dinner and 450 for a ceremony, with a dedicated events team, in-house catering and rooms for the whole party." />
           <div className="flex flex-wrap gap-3 lg:justify-end">
@@ -221,7 +221,7 @@ export default async function HomePage() {
             </Link>
           </div>
           <div className="relative min-h-72">
-            <Image src="/images/rooms/suite-living.jpg" alt="Living room of an Executive Suite" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+            <Image src="/images/serena/lounge.png" alt="The guest lounge" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
           </div>
         </div>
       </section>

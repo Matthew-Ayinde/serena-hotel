@@ -31,11 +31,8 @@ function Frame({ children }: { children: ReactNode }) {
           ))}
         </svg>
         <div className="flex items-center gap-3">
-          <Monogram text={DEFAULT_HOTEL.codePrefix} />
-          <div>
-            <div className="font-display text-xl">{DEFAULT_HOTEL.name}</div>
-            <div className="eyebrow text-[9.5px] text-gold/80">{DEFAULT_HOTEL.tagline}</div>
-          </div>
+          <Monogram className="size-10 rounded-[10px]" />
+          <div className="font-display text-xl">{DEFAULT_HOTEL.name}</div>
         </div>
         <div className="mt-auto max-w-md">
           <div className="gold-rule mb-6" />

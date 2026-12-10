@@ -3,6 +3,7 @@ import nodemailer, { type Transporter } from 'nodemailer'
 import { fmtDate } from '../dates'
 import { naira } from '../format'
 import type { HotelProfile } from '../types'
+import { EMAIL_LOGO_CID, EMAIL_LOGO_PNG } from './email-logo'
 import { env } from './env'
 
 let transport: Transporter | null | undefined
@@ -38,7 +39,11 @@ export async function sendMail(mail: Mail): Promise<{ ok: boolean; simulated?: b
     return { ok: true, simulated: true }
   }
   try {
-    await t.sendMail({ from: env.smtp.from, to: mail.to, subject: mail.subject, html: mail.html, text: mail.text, replyTo: mail.replyTo })
+    // The header logo travels with the email as an inline (cid:) attachment.
+    const attachments = mail.html.includes(`cid:${EMAIL_LOGO_CID}`)
+      ? [{ filename: 'serena-logo.png', content: Buffer.from(EMAIL_LOGO_PNG, 'base64'), contentType: 'image/png', cid: EMAIL_LOGO_CID }]
+      : undefined
+    await t.sendMail({ from: env.smtp.from, to: mail.to, subject: mail.subject, html: mail.html, text: mail.text, replyTo: mail.replyTo, attachments })
     return { ok: true }
   } catch (e) {
     console.error('[mail] send failed', e)
@@ -58,8 +63,8 @@ function layout(hotel: HotelProfile, title: string, body: string, preheader = ''
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #ece7dc">
 <tr><td style="background:#14120e;padding:28px 32px">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="width:40px;height:40px;border:1px solid #efba0a;border-radius:8px;text-align:center;font-family:Georgia,serif;font-style:italic;color:#efba0a;font-size:17px">${esc(hotel.codePrefix)}</td>
-    <td style="padding-left:14px;font-family:Georgia,serif;color:#f6efe0;font-size:20px;letter-spacing:.02em">${esc(hotel.name)}<div style="font-family:Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#efba0a;margin-top:3px">${esc(hotel.tagline)}</div></td>
+    <td style="width:52px;vertical-align:middle"><img src="cid:${EMAIL_LOGO_CID}" width="52" height="52" alt="${esc(hotel.name)}" style="display:block;width:52px;height:52px;border:0;border-radius:10px"></td>
+    <td style="padding-left:16px;vertical-align:middle;font-family:Georgia,serif;color:#f6efe0;font-size:20px;letter-spacing:.02em">${esc(hotel.name)}</td>
   </tr></table>
 </td></tr>
 <tr><td style="padding:32px">

@@ -4,12 +4,12 @@ import { Menu, Phone, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { Monogram } from '@/components/brand'
+import { Logo } from '@/components/site/logo'
 import { ThemeToggle } from '@/components/theme'
 import { cn } from '@/components/ui'
 import { NAV } from '@/lib/content'
 
-export function SiteHeader({ name, prefix, phone }: { name: string; prefix: string; phone: string }) {
+export function SiteHeader({ name, phone }: { name: string; phone: string }) {
   const pathname = usePathname()
   const overlay = pathname === '/'
   const [scrolled, setScrolled] = useState(false)
@@ -25,9 +25,14 @@ export function SiteHeader({ name, prefix, phone }: { name: string; prefix: stri
   return (
     <header className={cn('fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,color] duration-300', light ? 'bg-transparent text-white' : 'bg-canvas/92 text-ink shadow-[0_1px_0_var(--line)] backdrop-blur-md')}>
       <div className="mx-auto flex h-18 max-w-7xl items-center gap-6 px-5 sm:px-8">
-        <Link href="/" className="flex min-w-0 items-center gap-3" aria-label={`${name} home`}>
-          <Monogram text={prefix} tone={light ? 'light' : 'gold'} />
-          <span className="hidden font-display text-[21px] leading-none font-medium tracking-[0.01em] sm:block">{name}</span>
+        <Link href="/" className="group flex min-w-0 items-center gap-3.5" aria-label={`${name} home`}>
+          <Logo
+            size={46}
+            priority
+            alt=""
+            className={cn('transition-[box-shadow,transform] duration-300 group-hover:-translate-y-px', light ? 'shadow-[0_6px_20px_-6px_rgba(0,0,0,0.55)] ring-1 ring-white/25' : 'shadow-[0_4px_14px_-6px_rgba(122,92,0,0.45)] ring-1 ring-gold/30')}
+          />
+          <span className="hidden font-display text-[22px] leading-none font-medium tracking-[0.01em] sm:block">{name}</span>
         </Link>
         <nav className="ml-auto hidden items-center gap-7 lg:flex" aria-label="Main">
           {NAV.slice(1).map((n) => (

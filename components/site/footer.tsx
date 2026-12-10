@@ -1,6 +1,6 @@
 import { Mail, MapPin, Phone } from 'lucide-react'
 import Link from 'next/link'
-import { Monogram } from '@/components/brand'
+import { Logo } from '@/components/site/logo'
 import { NAV } from '@/lib/content'
 import type { HotelProfile } from '@/lib/types'
 
@@ -20,10 +20,10 @@ export function SiteFooter({ hotel }: { hotel: HotelProfile }) {
       <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
         <div className="grid-cols-1 grid gap-12 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
           <div>
-            <div className="flex items-center gap-3">
-              <Monogram text={hotel.codePrefix} />
-              <span className="font-display text-2xl">{hotel.name}</span>
-            </div>
+            <Link href="/" className="group inline-flex items-center gap-4" aria-label={`${hotel.name} home`}>
+              <Logo size={68} alt="" className="rounded-xl shadow-[0_10px_30px_-10px_rgba(239,186,10,0.45)] ring-1 ring-gold/30 transition-transform duration-300 group-hover:-translate-y-0.5" />
+              <span className="font-display text-2xl leading-tight">{hotel.name}</span>
+            </Link>
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-cream/60">Warm Nigerian hospitality in Okota, Lagos. 150 rooms and suites, fine dining, a spa and event spaces for every occasion.</p>
             <div className="mt-6 flex gap-2">
               <Social href={hotel.social.instagram} label="Instagram" d="M12 2.2c3.2 0 3.6 0 4.8.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 3.4a6.4 6.4 0 1 0 0 12.8 6.4 6.4 0 0 0 0-12.8zm0 10.5a4.1 4.1 0 1 1 0-8.2 4.1 4.1 0 0 1 0 8.2zm6.6-10.8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z" />

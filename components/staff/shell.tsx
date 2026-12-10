@@ -48,7 +48,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
   return (
     <div className="flex h-full flex-col">
       <div className={cn('flex items-center gap-3 pt-5 pb-4', collapsed ? 'justify-center px-2' : 'px-5')}>
-        <Monogram text={hotel.codePrefix} className="bg-noir shadow-[0_6px_16px_-6px_rgba(0,0,0,0.5)]" />
+        <Monogram className="size-10 rounded-[10px] shadow-[0_6px_16px_-6px_rgba(122,92,0,0.45)]" />
         {!collapsed && (
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate font-display text-[19px] font-medium">{hotel.shortName}</div>
@@ -384,11 +384,11 @@ function NotAllowed() {
   )
 }
 
-function Splash({ text = 'Loading the hotel' }: { text?: string }) {
+function Splash({ text = 'Loading' }: { text?: string }) {
   const hotel = useHotelProfile()
   return (
     <div className="grain flex min-h-dvh flex-1 flex-col items-center justify-center bg-noir text-cream">
-      <Monogram text={hotel.codePrefix} className="size-12 text-xl" />
+      <Monogram className="size-16 rounded-2xl shadow-[0_10px_30px_-10px_rgba(239,186,10,0.45)]" />
       <div className="mt-5 font-display text-[26px] font-medium">{hotel.name}</div>
       <div className="gold-hairline mt-4 w-24 opacity-60" />
       <div className="eyebrow animate-pulse-soft mt-4 text-[10px] text-gold/80">{text}</div>

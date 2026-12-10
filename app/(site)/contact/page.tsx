@@ -16,7 +16,7 @@ export default async function ContactPage() {
   const wa = hotel.whatsapp.replace(/\D/g, "");
   return (
     <>
-      <PageHero eyebrow="Contact us" title="We'd love to hear from you." body="Reservations, weddings, meetings or a table for dinner: our team replies quickly, every day of the year." image="/images/resort.jpg" />
+      <PageHero eyebrow="Contact us" title="We'd love to hear from you." body="Reservations, weddings, meetings or a table for dinner: our team replies quickly, every day of the year." image="/images/serena/lounge.png" />
       <section className="grid-cols-1 mx-auto grid max-w-7xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.3fr]">
         <div className="space-y-4">
           {[

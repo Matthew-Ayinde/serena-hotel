@@ -11,13 +11,13 @@ export const metadata: Metadata = {
   title: "Our Services",
   description: "Pick-up and drop-off, ample parking, room service, laundry, fast Wi-Fi and breakfast, plus restaurants and bars, Serena Spa, a 24-hour fitness centre, pool, wedding and conference venues, airport transfers, concierge, laundry and more at Serena Hotel and Suites, Lagos.",
   alternates: { canonical: "/services" },
-  openGraph: { images: ["/images/spa.jpg"] },
+  openGraph: { images: ["/images/serena/boardroom.jpg"] },
 };
 
 export default function ServicesPage() {
   return (
     <>
-      <PageHero eyebrow="Our services" title="Everything you need, nothing you don't." body="From the first airport pickup to the last cocktail on the terrace, every detail of your stay is taken care of." image="/images/pool.jpg" />
+      <PageHero eyebrow="Our services" title="Everything you need, nothing you don't." body="From the first airport pickup to the last cocktail on the terrace, every detail of your stay is taken care of." image="/images/serena/boardroom.jpg" />
       <section id="facilities" className="mx-auto max-w-7xl scroll-mt-24 px-5 pt-24 sm:px-8">
         <SectionHeading center eyebrow="Hotel facilities" title="The essentials, done well." body="Pick-up and drop-off, ample parking, room service, laundry, fast internet and breakfast, ready from the moment you arrive." />
         <Facilities />

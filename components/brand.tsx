@@ -1,21 +1,18 @@
 import { cn } from '@/lib/cn'
 
-/** The Serena monogram: an italic serif mark inside a fine gold frame. */
-export function Monogram({ text = 'SH', className, tone = 'gold' }: { text?: string; className?: string; tone?: 'gold' | 'dark' | 'light' }) {
+/** The hotel logo as a small square mark (sidebar, sign-in, lock screen, printed invoices).
+    Size it with a `size-*` class; it defaults to 36px. `text` and `tone` are kept for older
+    call sites and no longer change how it looks. */
+export function Monogram({ className }: { text?: string; className?: string; tone?: 'gold' | 'dark' | 'light' }) {
   return (
-    <span
+    <img
+      src="/images/brand/logo.png"
+      alt=""
       aria-hidden
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-[9px] border font-display text-[17px] leading-none font-medium italic',
-        tone === 'gold' && 'border-gold/70 text-gold',
-        tone === 'dark' && 'border-ink/25 text-ink',
-        tone === 'light' && 'border-cream/40 text-cream',
-        'size-9',
-        className,
-      )}
-    >
-      {text}
-    </span>
+      width={150}
+      height={150}
+      className={cn('size-9 shrink-0 rounded-[9px] object-cover ring-1 ring-gold/30', className)}
+    />
   )
 }
 

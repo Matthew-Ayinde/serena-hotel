@@ -9,13 +9,13 @@ export const metadata: Metadata = {
   title: "About Us",
   description: "The story of Serena Hotel and Suites: a 3-star hotel in Okota, Lagos, built around warm Nigerian hospitality, quiet comfort and local pride.",
   alternates: { canonical: "/about" },
-  openGraph: { images: ["/images/lobby.jpg"] },
+  openGraph: { images: ["/images/serena/lounge.png"] },
 };
 
 export default function AboutPage() {
   return (
     <>
-      <PageHero eyebrow="About us" title={<>Hospitality, <em className="text-gold">done properly.</em></>} body="A Lagos hotel with an international standard and a Nigerian heart." image="/images/lobby.jpg" />
+      <PageHero eyebrow="About us" title={<>Hospitality, <em className="text-gold">done properly.</em></>} body="A Lagos hotel with an international standard and a Nigerian heart." image="/images/serena/lounge.png" />
       <section className="grid-cols-1 mx-auto grid max-w-7xl gap-14 px-5 py-24 sm:px-8 lg:grid-cols-2 lg:items-center">
         <div>
           <SectionHeading eyebrow="Our story" title="Built around how a stay should feel." />
@@ -24,8 +24,8 @@ export default function AboutPage() {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <div className="relative mt-12 aspect-[3/4] overflow-hidden rounded-2xl"><Image src="/images/resort.jpg" alt="Hotel gardens" fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" /></div>
-          <div className="relative aspect-[3/4] overflow-hidden rounded-2xl"><Image src="/images/restaurant.jpg" alt="The Terrace restaurant" fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" /></div>
+          <div className="relative mt-12 aspect-[3/4] overflow-hidden rounded-2xl"><Image src="/images/serena/exterior.jpg" alt="The hotel building on Asoge Street" fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" /></div>
+          <div className="relative aspect-[3/4] overflow-hidden rounded-2xl"><Image src="/images/serena/reception.png" alt="The front desk at reception" fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" /></div>
         </div>
       </section>
       <section className="bg-noir py-24 text-cream">

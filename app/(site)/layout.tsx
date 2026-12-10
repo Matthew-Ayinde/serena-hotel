@@ -11,7 +11,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
         Skip to content
       </a>
       <Suspense fallback={<div className="fixed inset-x-0 top-0 z-40 h-18" />}>
-        <SiteHeader name={hotel.name} prefix={hotel.codePrefix} phone={hotel.phone} />
+        <SiteHeader name={hotel.name} phone={hotel.phone} />
       </Suspense>
       <main id="main" className="flex-1">
         {children}

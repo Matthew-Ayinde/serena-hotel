@@ -25,18 +25,18 @@ export const METRICS = [
 ]
 
 export const DINING = [
-  { name: 'The Terrace', kind: 'All-day dining', hours: '06:30 – 23:00', body: 'A sunlit terrace above the lagoon serving Nigerian classics, grills and a celebrated breakfast buffet. Jollof is cooked over wood, the way it should be.', image: '/images/restaurant.jpg' },
-  { name: 'Lagoon Bar', kind: 'Cocktails & small plates', hours: '12:00 – 01:00', body: 'Zobo spritz, palm-wine sours and a long list of single malts, with suya, peppered snail and live highlife on Friday nights.', image: '/images/bar.jpg' },
-  { name: 'In-room dining', kind: 'Around the clock', hours: '24 hours', body: 'The full Terrace menu, delivered to your door within 30 minutes, day or night.', image: '/images/dining.jpg' },
+  { name: 'The Terrace', kind: 'All-day dining', hours: '06:30 – 23:00', body: 'A sunlit terrace above the lagoon serving Nigerian classics, grills and a celebrated breakfast buffet. Jollof is cooked over wood, the way it should be.', image: '/images/serena/lounge.png' },
+  { name: 'Lagoon Bar', kind: 'Cocktails & small plates', hours: '12:00 – 01:00', body: 'Zobo spritz, palm-wine sours and a long list of single malts, with suya, peppered snail and live highlife on Friday nights.', image: '/images/serena/exterior.jpg' },
+  { name: 'In-room dining', kind: 'Around the clock', hours: '24 hours', body: 'The full Terrace menu, delivered to your door within 30 minutes, day or night.', image: '/images/serena/bedroom.png' },
 ]
 
 export const SERVICES = [
-  { id: 'dining', title: 'Restaurants & bars', body: 'The Terrace for all-day dining, the Lagoon Bar for evenings, and in-room dining around the clock.', image: '/images/restaurant.jpg' },
-  { id: 'spa', title: 'Serena Spa', body: 'Six treatment rooms, a steam room and a menu rooted in West African botanicals: shea, baobab, lemongrass and black soap.', image: '/images/spa.jpg' },
-  { id: 'fitness', title: 'Fitness centre', body: 'Open 24 hours, with Technogym equipment, free weights and personal trainers on request.', image: '/images/gym.jpg' },
-  { id: 'pool', title: 'Pool & sun deck', body: 'A heated infinity pool with cabanas, towel service and light lunches from the Lagoon Bar.', image: '/images/hero.jpg' },
-  { id: 'events', title: 'Weddings, meetings & events', body: 'The Lagoon Ballroom seats 300 for dinner. The Palm Room and the Boardroom suit training days and private meetings.', image: '/images/ballroom.jpg' },
-  { id: 'transport', title: 'Airport transfers & chauffeurs', body: 'Meet-and-greet at Murtala Muhammed International, and chauffeured cars by the hour or day.', image: '/images/exterior.jpg' },
+  { id: 'dining', title: 'Restaurants & bars', body: 'The Terrace for all-day dining, the Lagoon Bar for evenings, and in-room dining around the clock.', image: '/images/serena/lounge.png' },
+  { id: 'spa', title: 'Serena Spa', body: 'Six treatment rooms, a steam room and a menu rooted in West African botanicals: shea, baobab, lemongrass and black soap.', image: '/images/serena/bedroom.png' },
+  { id: 'fitness', title: 'Fitness centre', body: 'Open 24 hours, with Technogym equipment, free weights and personal trainers on request.', image: '/images/serena/reception.png' },
+  { id: 'pool', title: 'Pool & sun deck', body: 'A heated infinity pool with cabanas, towel service and light lunches from the Lagoon Bar.', image: '/images/serena/exterior.jpg' },
+  { id: 'events', title: 'Weddings, meetings & events', body: 'The Lagoon Ballroom seats 300 for dinner. The Palm Room and the Boardroom suit training days and private meetings.', image: '/images/serena/boardroom.jpg' },
+  { id: 'transport', title: 'Airport transfers & chauffeurs', body: 'Meet-and-greet at Murtala Muhammed International, and chauffeured cars by the hour or day.', image: '/images/serena/exterior.jpg' },
 ]
 
 /** The hotel's core facilities, shown on the homepage and the services page. */

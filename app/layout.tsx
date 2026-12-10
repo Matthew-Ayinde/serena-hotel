@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   applicationName: DEFAULT_HOTEL.name,
   appleWebApp: { capable: true, title: DEFAULT_HOTEL.shortName, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: true },
-  openGraph: { type: "website", siteName: DEFAULT_HOTEL.name, locale: "en_NG", images: [{ url: "/images/exterior.jpg", width: 1800, height: 1200 }] },
+  openGraph: { type: "website", siteName: DEFAULT_HOTEL.name, locale: "en_NG", images: [{ url: "/images/serena/lounge.png", width: 1024, height: 683 }] },
   twitter: { card: "summary_large_image" },
 };
 

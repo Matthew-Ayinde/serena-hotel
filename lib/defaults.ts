@@ -26,11 +26,11 @@ export const DEFAULT_HOTEL: Settings['hotel'] = {
 
 /** The five photos the homepage gallery starts with. Managed in Settings → Website gallery. */
 export const DEFAULT_GALLERY: GalleryImage[] = [
-  { id: 'g1', url: '/images/exterior.jpg', alt: 'Serena Hotel and Suites lit up at dusk', caption: 'Arrivals at dusk' },
-  { id: 'g2', url: '/images/pool.jpg', alt: 'The outdoor pool on a sunny afternoon', caption: 'The pool' },
-  { id: 'g3', url: '/images/restaurant.jpg', alt: 'Tables set in The Terrace restaurant', caption: 'The Terrace' },
-  { id: 'g4', url: '/images/rooms/executive-suite.jpg', alt: 'Bedroom of an Executive Suite', caption: 'Executive Suite' },
-  { id: 'g5', url: '/images/bar.jpg', alt: 'The bar in the evening', caption: 'Evenings at the bar' },
+  { id: 'g1', url: '/images/serena/lounge.png', alt: 'The guest lounge, with sofas, artwork and a chandelier', caption: 'The lounge' },
+  { id: 'g2', url: '/images/serena/exterior.jpg', alt: 'The hotel building on Asoge Street, Cele Okota', caption: 'Welcome to Serena' },
+  { id: 'g3', url: '/images/serena/reception.png', alt: 'The front desk at reception', caption: 'Reception' },
+  { id: 'g4', url: '/images/serena/bedroom.png', alt: 'A guest room with a work desk and TV', caption: 'Our rooms' },
+  { id: 'g5', url: '/images/serena/boardroom.jpg', alt: 'The meeting room, set for a board meeting', caption: 'The meeting room' },
 ]
 
 /** Guest reviews the homepage starts with. Managed in Settings → Guest reviews. */
