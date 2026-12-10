@@ -50,15 +50,20 @@ Optional services fall back gracefully when their keys are empty:
 | Ably (live updates) | `ABLY_API_KEY` | Devices check for changes every 5 seconds instead. |
 | Upstash Redis (rate limiting) | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Limits are kept in memory per server instance. |
 | Cloudinary (ID scans, photos) | `CLOUDINARY_*` | Small images (under 900 KB) are stored in MongoDB. |
-| Paystack | `PAYSTACK_*` | Payments are simulated with a `PSK-T…` reference (current behaviour). |
+| Paystack | `PAYSTACK_SECRET_KEY` (`sk_test_…` or `sk_live_…`) | Development: payments are simulated. Production: online payment is switched off and guests are asked to call. |
 
 ## 2. Deploy to Vercel
 
 1. Import the repository in Vercel and add the environment variables above (Production and Preview).
 2. Deploy. `vercel.json` registers two cron jobs, which call `/api/cron/*` with `CRON_SECRET`:
    - **03:00 Lagos** — night audit: posts room charges, releases no-shows, locks the day's figures, emails the daily report, advances the business date and creates stay-over cleaning tasks.
-   - **07:00 Lagos** — pre-arrival emails (online check-in link) two days before arrival, and preventive-maintenance reminders.
+   - **07:00 Lagos** — pre-arrival emails (online check-in link) two days before arrival, preventive-maintenance reminders, and a sweep that completes any Paystack payment left unconfirmed.
 3. Point the domain at Vercel and set `NEXT_PUBLIC_SITE_URL` to it.
+4. Paystack: in the dashboard (Settings → API Keys & Webhooks) set the **Webhook URL** to `https://<your-domain>/api/paystack/webhook` (separately for test and live mode).
+
+### How online payment works
+
+Guests pay in Paystack's popup, with a fallback to Paystack's hosted page. This applies to new website bookings, balances paid in the guest portal (`/manage`) and staff payment links (`/pay/…`). Amounts are always computed on the server. A booking is created, or a payment posted to the folio, only after the server has verified the transaction with Paystack (status, amount in kobo, NGN). The browser callback, the signed webhook and the daily cron can all confirm the same payment, and it is posted exactly once. If a room sells out while the guest is paying, the payment is refunded automatically through Paystack and the hotel is emailed.
 
 ## 3. What the system does
 
@@ -76,7 +81,7 @@ Optional services fall back gracefully when their keys are empty:
 
 ### Simulated for now
 
-Paystack (test-mode screen, `PSK-T…` references), WhatsApp messages, key-card encoding, OTA channel connections, and the kitchen/bar ticket printers (receipts print through the browser on any installed thermal printer).
+WhatsApp messages, key-card encoding, OTA channel connections, and the kitchen/bar ticket printers (receipts print through the browser on any installed thermal printer).
 
 ## 4. Tests
 
@@ -85,7 +90,11 @@ npm test                 # unit tests: taxes, rates, availability, permissions, 
 npm run db:test          # terminal 1: throwaway MongoDB replica set on port 27099
 # terminal 2: build and start against it, with SMTP unset
 MONGODB_URI="mongodb://127.0.0.1:27099/?replicaSet=testset" MONGODB_DB=serena_e2e AUTH_SECRET=test-secret-test-secret-test npm run build && npm start
-BASE=http://localhost:3000 npm run test:e2e   # 32 end-to-end checks across the whole stay
+BASE=http://localhost:3000 npm run test:e2e   # end-to-end checks across the whole stay (Paystack simulated)
+
+# Paystack flow against a mock Paystack API (started by the script on port 4010):
+# start the server as above, adding PAYSTACK_SECRET_KEY=sk_test_e2e PAYSTACK_API_BASE=http://127.0.0.1:4010 NEXT_PUBLIC_SITE_URL=http://localhost:3000, then
+BASE=http://localhost:3000 MONGODB_URI="mongodb://127.0.0.1:27099/?replicaSet=testset" MONGODB_DB=serena_e2e AUTH_SECRET=test-secret-test-secret-test PAYSTACK_SECRET_KEY=sk_test_e2e npm run test:paystack
 ```
 
 ## 5. Project layout
@@ -96,7 +105,7 @@ app/staff/             staff sign-in and the 20 staff screens
 app/api/               auth, staff sync/actions/queries, public booking, portal, cron
 components/            UI kit, staff flows (check-in, folio, drawer…), site components
 lib/                   shared domain logic (pricing, rates, availability, dates, permissions)
-lib/server/            database, auth, email, realtime, seed, night audit
+lib/server/            database, auth, email, realtime, seed, night audit, Paystack (paystack.ts, payments.ts)
 lib/server/commands/   every change to the data: validated, permission-checked, transactional, audited
 lib/client/            device store with delta sync, offline queue, hooks
 ```

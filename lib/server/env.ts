@@ -57,6 +57,11 @@ export const env = {
     get url() { return process.env.UPSTASH_REDIS_REST_URL || '' },
     get token() { return process.env.UPSTASH_REDIS_REST_TOKEN || '' },
   },
+  paystack: {
+    get secretKey() { return (process.env.PAYSTACK_SECRET_KEY || '').trim() },
+    /** Only for tests against a mock server. */
+    get apiBase() { return (process.env.PAYSTACK_API_BASE || 'https://api.paystack.co').replace(/\/$/, '') },
+  },
   cloudinary: {
     get name() { return process.env.CLOUDINARY_CLOUD_NAME || '' },
     get key() { return process.env.CLOUDINARY_API_KEY || '' },

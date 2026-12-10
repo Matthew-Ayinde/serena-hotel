@@ -117,8 +117,12 @@ if (task) {
 // Public booking with a promo code, then guest portal.
 const quote = await call(`/api/public/quote?in=${shift(bd, 3)}&out=${shift(bd, 5)}&promo=DIRECT10`)
 check('public quote with promo', quote.ok && quote.promo?.percent === 10, quote)
-const web = await call('/api/public/book', { guest: { firstName: 'Web', lastName: 'Guest', email: 'web.guest@example.com', phone: '+234 801 234 5678', marketing: true }, typeId: 'DLX', checkIn: shift(bd, 3), checkOut: shift(bd, 5), adults: 2, children: 0, ratePlan: 'BB', eta: '15:00', promoCode: 'DIRECT10', extras: ['pickup'], pay: 'deposit' })
-check('website booking (Paystack simulated)', web.ok && web.paid > 0 && web.total > web.paid, web)
+// Checkout runs in simulated mode here (no PAYSTACK_SECRET_KEY). See scripts/paystack-e2e.mjs for the real flow.
+const checkout = await call('/api/public/book', { guest: { firstName: 'Web', lastName: 'Guest', email: 'web.guest@example.com', phone: '+234 801 234 5678', marketing: true }, typeId: 'DLX', checkIn: shift(bd, 3), checkOut: shift(bd, 5), adults: 2, children: 0, ratePlan: 'BB', eta: '15:00', promoCode: 'DIRECT10', extras: ['pickup'], pay: 'deposit' })
+check('website checkout started', checkout.ok && checkout.reference && checkout.amount > 0, checkout)
+const verified = await call('/api/pay/verify', { reference: checkout.reference })
+const web = { code: verified.result?.code, paid: verified.result?.paid, total: verified.result?.total }
+check('website booking (Paystack simulated)', verified.status === 'done' && web.paid > 0 && web.total > web.paid, verified)
 const savedJar = new Map(jar)
 jar.clear()
 const ps = await call('/api/portal/start', { ref: web.code, email: 'web.guest@example.com' })
@@ -126,7 +130,10 @@ check('portal code', ps.ok && ps.devCode, ps)
 check('portal verify', (await call('/api/portal/verify', { challenge: ps.challenge, code: ps.devCode })).ok)
 const pb = await call('/api/portal/booking')
 check('portal booking view', pb.ok && pb.reservation.code === web.code, pb)
-check('portal pay balance', (await call('/api/portal/action', { type: 'portal.pay', payload: {} })).ok)
+check('portal cannot post a payment directly', !(await call('/api/portal/action', { type: 'portal.pay', payload: {} })).ok)
+const bal = await call('/api/portal/pay', {})
+check('portal balance checkout', bal.ok && bal.amount === pb.totals.balance, bal)
+check('portal pay balance', (await call('/api/pay/verify', { reference: bal.reference })).status === 'done')
 check('portal online check-in', (await call('/api/portal/action', { type: 'portal.precheckin', payload: { eta: '14:00', idType: 'NIN slip', idNumber: '99887766', requests: 'High floor' } })).ok)
 for (const [k, v] of savedJar) jar.set(k, v)
 

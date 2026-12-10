@@ -3,6 +3,7 @@ import { folioTotals, withTaxes } from '@/lib/pricing'
 import { getSettings, portalResId } from '@/lib/server/auth'
 import { getDb, out, outAll } from '@/lib/server/db'
 import { bad, handle, json, ready } from '@/lib/server/http'
+import { paymentInfo } from '@/lib/server/payments'
 import type { Charge, Guest, Payment, Reservation, RoomType, Settings } from '@/lib/types'
 
 export const GET = handle(async () => {
@@ -36,5 +37,6 @@ export const GET = handle(async () => {
     payments: payments.map((p) => ({ time: p.time, method: p.method, amount: p.amount })),
     totals: { total: projected, paid: t.paid, balance: projected - t.paid },
     surveyDone: !!survey,
+    checkout: paymentInfo(),
   })
 })

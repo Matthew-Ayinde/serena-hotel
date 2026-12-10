@@ -9,6 +9,8 @@ import { ID_TYPES } from '@/lib/defaults'
 import { fmtDate, nightsBetween, shift } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
 import type { HotelProfile, Reservation } from '@/lib/types'
+import { SiteLoader } from './loader'
+import { confirmPayment, openCheckout, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
 
 type Booking = {
   hotel: HotelProfile
@@ -20,6 +22,7 @@ type Booking = {
   payments: { time: string; method: string; amount: number }[]
   totals: { total: number; paid: number; balance: number }
   surveyDone: boolean
+  checkout?: { mode: PayMode }
 }
 
 async function post(url: string, body: unknown) {
@@ -44,10 +47,14 @@ export function GuestPortal() {
   const [error, setError] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const [panel, setPanel] = useState<null | 'checkin' | 'dates' | 'cancel'>(null)
+  const [paying, setPaying] = useState<false | 'starting' | 'popup' | 'confirming'>(false)
 
   const load = useCallback(async () => {
     const r = await fetch('/api/portal/booking', { cache: 'no-store' }).then((x) => x.json()).catch(() => ({ ok: false }))
-    if (r.ok) setB(r)
+    if (r.ok) {
+      setB(r)
+      preloadPaystack(r.checkout?.mode)
+    }
     setChecking(false)
     return r.ok
   }, [])
@@ -86,7 +93,39 @@ export function GuestPortal() {
     await load()
   }
 
-  if (checking) return <div className="flex min-h-[70vh] items-center justify-center pt-20"><Spinner className="size-6 text-gold" /></div>
+  const payBalance = async () => {
+    if (paying) return
+    setPaying('starting')
+    setError(undefined)
+    setNotice(undefined)
+    const start = (await post('/api/portal/pay', {})) as CheckoutStart
+    if (!start.ok) {
+      setPaying(false)
+      return setError(start.error)
+    }
+    setPaying('popup')
+    let how: Awaited<ReturnType<typeof openCheckout>>
+    try {
+      how = await openCheckout(start)
+    } catch (e) {
+      setPaying(false)
+      return setError((e as Error).message)
+    }
+    if (how === 'redirected') return
+    if (how === 'cancelled') {
+      setPaying(false)
+      return setNotice('Payment cancelled. You have not been charged.')
+    }
+    setPaying('confirming')
+    const o = await confirmPayment(start.reference)
+    setPaying(false)
+    if (o.status === 'done') setNotice(`Payment of ${naira(o.amount ?? start.amount)} received. Thank you, a receipt is on its way.`)
+    else if (o.status === 'processing' || o.status === 'unpaid') setError(`We are still confirming your payment with Paystack. It will show here shortly, so please don't pay again. Reference: ${start.reference}`)
+    else setError(o.error ?? 'We could not confirm your payment. Please contact the hotel.')
+    await load()
+  }
+
+  if (checking) return <SiteLoader messages={['Opening your booking', 'Gathering your stay details']} />
 
   if (!b)
     return (
@@ -152,9 +191,14 @@ export function GuestPortal() {
               <div className="flex justify-between border-t border-line pt-2 text-[16px] font-semibold"><dt>{b.totals.balance > 0 ? 'Balance due' : 'Balance'}</dt><dd className="num">{naira(Math.max(0, b.totals.balance))}</dd></div>
             </dl>
             {b.totals.balance > 0 && (r.status === 'confirmed' || r.status === 'checked_in') && (
-              <button type="button" disabled={busy} onClick={() => act('portal.pay', {}, 'Payment received. Thank you — a receipt is on its way.')} className={cn(btn, 'mt-5 w-full bg-gold text-on-gold hover:bg-gold-hover')}>
-                {busy ? <Spinner /> : <CreditCard className="size-4" />}Pay {naira(b.totals.balance)} with Paystack
-              </button>
+              <>
+                <button type="button" disabled={busy || !!paying || b.checkout?.mode === 'off'} onClick={payBalance} aria-busy={!!paying} className={cn(btn, 'mt-5 w-full bg-gold text-on-gold hover:bg-gold-hover')}>
+                  {paying ? <><Spinner />{paying === 'confirming' ? 'Confirming payment…' : paying === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><CreditCard className="size-4" />Pay {naira(b.totals.balance)} with Paystack</>}
+                </button>
+                {b.checkout?.mode === 'test' && <p className="mt-2 text-center text-xs text-ink-3">Test mode: card 4084 0840 8408 4081, any future expiry, CVV 408.</p>}
+                {b.checkout?.mode === 'simulated' && <p className="mt-2 text-center text-xs text-ink-3">Demo mode: the payment is simulated.</p>}
+                {b.checkout?.mode === 'off' && <p className="mt-2 text-center text-xs text-ink-3">Online payment is unavailable right now. Please pay at the hotel.</p>}
+              </>
             )}
           </div>
           {upcoming && (

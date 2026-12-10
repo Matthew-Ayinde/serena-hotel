@@ -2,7 +2,7 @@ import { portalResId } from '@/lib/server/auth'
 import { runCommand, WEB_ACTOR } from '@/lib/server/commands'
 import { bad, body, handle, json, ready } from '@/lib/server/http'
 
-const ALLOWED = new Set(['portal.cancel', 'portal.changeDates', 'portal.precheckin', 'portal.pay'])
+const ALLOWED = new Set(['portal.cancel', 'portal.changeDates', 'portal.precheckin'])
 
 export const POST = handle(async (req: Request) => {
   await ready()

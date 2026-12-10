@@ -2,25 +2,47 @@ import { verifyLink } from '@/lib/server/auth'
 import { runCommand, WEB_ACTOR } from '@/lib/server/commands'
 import { getDb, out } from '@/lib/server/db'
 import { bad, body, handle, json, ready } from '@/lib/server/http'
+import { paymentInfo, startBalanceCheckout } from '@/lib/server/payments'
+import { clientIp, rateLimit } from '@/lib/server/ratelimit'
 import type { Reservation } from '@/lib/types'
+
+async function link(token: string) {
+  const data = await verifyLink(token)
+  if (!data || data.kind !== 'pay' || !data.resId) return null
+  const cap = Number(data.amount)
+  return { resId: data.resId, cap: Number.isFinite(cap) && cap > 0 ? Math.round(cap) : undefined }
+}
 
 export const GET = handle(async (req: Request) => {
   await ready()
-  const token = new URL(req.url).searchParams.get('t') ?? ''
-  const data = await verifyLink(token)
-  if (!data || data.kind !== 'pay') return bad('This payment link has expired. Ask the hotel for a new one.', 410)
+  const l = await link(new URL(req.url).searchParams.get('t') ?? '')
+  if (!l) return bad('This payment link has expired. Ask the hotel for a new one.', 410)
   const db = await getDb()
-  const res = out<Reservation>(await db.collection('reservations').findOne({ _id: data.resId as never }))
+  const res = out<Reservation>(await db.collection('reservations').findOne({ _id: l.resId as never }))
   if (!res) return bad('Booking not found.', 404)
   const guest = await db.collection('guests').findOne({ _id: res.guestId as never })
-  return json({ ok: true, code: res.code, amount: Number(data.amount), first: guest?.firstName, checkIn: res.checkIn, checkOut: res.checkOut })
+  const due = await runCommand(WEB_ACTOR, 'portal.balance', { resId: l.resId, cap: l.cap }, { system: true, internal: true })
+  return json({
+    ok: true,
+    code: res.code,
+    amount: due.ok ? (due.amount as number) : 0,
+    settled: !due.ok,
+    note: due.ok ? undefined : due.error,
+    first: guest?.firstName,
+    checkIn: res.checkIn,
+    checkOut: res.checkOut,
+    ...paymentInfo(),
+  })
 })
 
+/** Starts Paystack checkout. The amount is the link amount, capped at what is still owed. */
 export const POST = handle(async (req: Request) => {
   await ready()
+  const rl = await rateLimit(`pay:${clientIp(req)}`, 15, 600)
+  if (!rl.ok) return bad('Too many attempts. Please wait a few minutes.', 429)
   const { t } = await body<{ t?: string }>(req)
-  const data = await verifyLink(t ?? '')
-  if (!data || data.kind !== 'pay') return bad('This payment link has expired.', 410)
-  const result = await runCommand(WEB_ACTOR, 'portal.pay', { resId: data.resId, amount: Number(data.amount) }, { system: true })
-  return json(result, result.ok ? 200 : 422)
+  const l = await link(t ?? '')
+  if (!l) return bad('This payment link has expired. Ask the hotel for a new one.', 410)
+  const r = await startBalanceCheckout(l.resId, 'link', l.cap)
+  return r.ok ? json(r) : bad(r.error, r.status ?? 422)
 })

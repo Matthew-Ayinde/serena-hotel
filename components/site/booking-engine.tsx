@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, BedDouble, Check, CheckCircle2, Lock, Maximize2, MessageCircle, Mountain, Users } from 'lucide-react'
+import { ArrowLeft, BedDouble, Check, CheckCircle2, Lock, Maximize2, Mountain, Users } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -10,8 +10,10 @@ import { fmtDate, nightsBetween, shift, todayISO } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
 import { withTaxes } from '@/lib/pricing'
 import type { HotelProfile, RatePlanDef, RoomType } from '@/lib/types'
+import { SiteLoader } from './loader'
+import { confirmPayment, openCheckout, postJSON, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
 
-type Info = { hotel: HotelProfile; today: string; taxes: { serviceRate: number; vatRate: number; levyRate: number }; cancellation: { freeHours: number }; plans: RatePlanDef[]; roomTypes: RoomType[]; extras: { id: string; label: string; note: string; price: number }[] }
+type Info = { hotel: HotelProfile; today: string; taxes: { serviceRate: number; vatRate: number; levyRate: number }; cancellation: { freeHours: number }; plans: RatePlanDef[]; roomTypes: RoomType[]; extras: { id: string; label: string; note: string; price: number }[]; checkout?: { mode: PayMode } }
 type PlanQuote = { id: string; name: string; description: string; minNights?: number; gross: number; discount: number; net: number; average: number; varies: boolean; nights: { date: string; price: number; season?: string; weekend: boolean }[] }
 type TypeQuote = { id: string; left: number; closed: string[]; minStay: number; minStayViolated: boolean; plans: PlanQuote[] }
 type Quote = { types: TypeQuote[]; promo?: { code: string; percent: number }; promoError?: string }
@@ -34,8 +36,9 @@ export function BookingEngine() {
   const [promo, setPromo] = useState('')
   const [tried, setTried] = useState(false)
   const [pay, setPay] = useState<'full' | 'deposit'>('full')
-  const [paying, setPaying] = useState(false)
+  const [paying, setPaying] = useState<false | 'starting' | 'popup' | 'confirming'>(false)
   const [error, setError] = useState<string>()
+  const [notice, setNotice] = useState<string>()
   const [result, setResult] = useState<{ code: string; total: number; paid: number } | null>(null)
 
   useEffect(() => {
@@ -44,6 +47,7 @@ export function BookingEngine() {
       .then((d) => {
         if (!d.ok) return setError(d.error)
         setInfo(d)
+        preloadPaystack(d.checkout?.mode)
         const t = d.today && d.today > todayISO() ? d.today : todayISO()
         setIn((v) => (v && v >= t ? v : t))
         setOut((v) => (v && v > t ? v : shift(t, 2)))
@@ -85,42 +89,63 @@ export function BookingEngine() {
   const top = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
   const book = async () => {
-    if (!pick || !chosen?.plan) return
-    setPaying(true)
+    if (!pick || !chosen?.plan || paying) return
+    setPaying('starting')
     setError(undefined)
-    await new Promise((r) => setTimeout(r, 1600))
-    const res = await fetch('/api/public/book', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        guest: { firstName: g.firstName.trim(), lastName: g.lastName.trim(), email: g.email.trim(), phone: g.phone.trim(), marketing: g.marketing },
-        typeId: pick.typeId,
-        checkIn,
-        checkOut,
-        adults,
-        children: 0,
-        ratePlan: pick.planId,
-        eta: g.eta,
-        notes: g.requests || undefined,
-        promoCode: quote?.promo?.code,
-        extras,
-        pay,
-      }),
+    setNotice(undefined)
+    const start = await postJSON<CheckoutStart>('/api/public/book', {
+      guest: { firstName: g.firstName.trim(), lastName: g.lastName.trim(), email: g.email.trim(), phone: g.phone.trim(), marketing: g.marketing },
+      typeId: pick.typeId,
+      checkIn,
+      checkOut,
+      adults,
+      children: 0,
+      ratePlan: pick.planId,
+      eta: g.eta,
+      notes: g.requests || undefined,
+      promoCode: quote?.promo?.code,
+      extras,
+      pay,
     })
-      .then((r) => r.json())
-      .catch(() => ({ ok: false, error: 'Network error. Your card was not charged.' }))
+    if (!start.ok) {
+      setPaying(false)
+      return setError(start.error)
+    }
+    setPaying('popup')
+    let how: Awaited<ReturnType<typeof openCheckout>>
+    try {
+      how = await openCheckout(start)
+    } catch (e) {
+      setPaying(false)
+      return setError((e as Error).message)
+    }
+    if (how === 'redirected') return
+    if (how === 'cancelled') {
+      setPaying(false)
+      return setNotice('Payment cancelled. You have not been charged, and you can try again whenever you are ready.')
+    }
+    setPaying('confirming')
+    const o = await confirmPayment(start.reference)
     setPaying(false)
-    if (!res.ok) return setError(res.error)
-    setResult({ code: res.code, total: res.total, paid: res.paid })
-    setStep('done')
-    top()
+    if (o.status === 'done' && o.result) {
+      setResult({ code: String(o.result.code), total: Number(o.result.total), paid: Number(o.result.paid) })
+      setStep('done')
+      top()
+      return
+    }
+    if (o.status === 'unpaid') return setError('Paystack has not confirmed your payment yet. If you were charged, your booking will be confirmed by email shortly. Otherwise, please try again.')
+    if (o.status === 'processing') return setError(`Your payment is still being confirmed. Your booking will be emailed to ${g.email} as soon as it is. Please don't pay again. Reference: ${start.reference}`)
+    setError(o.error ?? 'We could not complete your booking. Please call the hotel.')
+    load()
   }
 
   if (!info)
     return (
-      <div className="flex min-h-[60vh] items-center justify-center pt-24">
-        {error ? <Callout tone="danger">{error}</Callout> : <Spinner className="size-6 text-gold" />}
-      </div>
+      error ? (
+        <div className="flex min-h-[60vh] items-center justify-center px-5 pt-24"><Callout tone="danger">{error}</Callout></div>
+      ) : (
+        <SiteLoader messages={['Checking live availability', 'Finding your best rate', 'Preparing your rooms']} />
+      )
     )
   const hotel = info.hotel
   const plansFor = (id: string) => tq(id)?.plans ?? []
@@ -248,7 +273,7 @@ export function BookingEngine() {
                     <Field label="First name" error={tried && errs.firstName ? 'Required' : undefined}><Input autoComplete="given-name" value={g.firstName} onChange={(e) => setG({ ...g, firstName: e.target.value })} className="h-11" /></Field>
                     <Field label="Last name" error={tried && errs.lastName ? 'Required' : undefined}><Input autoComplete="family-name" value={g.lastName} onChange={(e) => setG({ ...g, lastName: e.target.value })} className="h-11" /></Field>
                     <Field label="Email" hint="Your confirmation is sent here" error={tried && errs.email ? 'Enter a valid email' : undefined}><Input type="email" autoComplete="email" value={g.email} onChange={(e) => setG({ ...g, email: e.target.value })} className="h-11" /></Field>
-                    <Field label="Phone (WhatsApp)" hint="For arrival updates" error={tried && errs.phone ? 'Enter a valid phone number' : undefined}><Input type="tel" autoComplete="tel" value={g.phone} onChange={(e) => setG({ ...g, phone: e.target.value })} className="h-11" placeholder="+234 …" /></Field>
+                    <Field label="Phone" hint="Only used if we need to reach you about your stay" error={tried && errs.phone ? 'Enter a valid phone number' : undefined}><Input type="tel" autoComplete="tel" value={g.phone} onChange={(e) => setG({ ...g, phone: e.target.value })} className="h-11" placeholder="+234 …" /></Field>
                     <Field label="Estimated arrival"><Select value={g.eta} onChange={(e) => setG({ ...g, eta: e.target.value })} className="h-11">{ETAS.map((t) => <option key={t}>{t}</option>)}</Select></Field>
                   </div>
                   <Field label="Special requests" className="mt-4"><Textarea rows={3} value={g.requests} onChange={(e) => setG({ ...g, requests: e.target.value })} placeholder="e.g. high floor, cot for a baby, celebrating an anniversary" /></Field>
@@ -293,24 +318,7 @@ export function BookingEngine() {
                       </button>
                     ))}
                   </div>
-                  <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface">
-                    <div className="flex items-center justify-between border-b border-line bg-sunken px-5 py-3 text-[13px] font-semibold">
-                      <span className="flex items-center gap-2"><Lock className="size-4 text-ok" />Secure card payment · Paystack</span>
-                      <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[10px] font-bold tracking-wide text-warn uppercase">Test mode</span>
-                    </div>
-                    <div className="grid-cols-1 grid gap-4 p-5 sm:grid-cols-[1fr_110px_90px]">
-                      <Field label="Card number"><Input readOnly value="4084 0840 8408 4081" className="h-11 font-mono" /></Field>
-                      <Field label="Expiry"><Input readOnly value="12 / 29" className="h-11 font-mono" /></Field>
-                      <Field label="CVV"><Input readOnly value="408" className="h-11 font-mono" /></Field>
-                    </div>
-                    <div className="px-5 pb-5">
-                      {error && <Callout tone="danger" className="mb-3">{error}</Callout>}
-                      <button type="button" disabled={paying} onClick={book} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold text-[15px] font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-70">
-                        {paying ? <><Spinner />Processing payment…</> : `Pay ${naira(dueNow)}`}
-                      </button>
-                      <p className="mt-3 text-xs text-ink-3">Payments are processed by Paystack in test mode for now, so no money moves yet. Your booking is confirmed straight away.</p>
-                    </div>
-                  </div>
+                  <PayPanel mode={info.checkout?.mode ?? 'simulated'} amount={dueNow} paying={paying} error={error} notice={notice} onPay={book} />
                 </>
               )}
             </div>
@@ -341,17 +349,11 @@ export function BookingEngine() {
           <div className="mx-auto max-w-2xl pt-10 text-center">
             <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-ok-soft text-ok"><CheckCircle2 className="size-8" /></span>
             <h1 className="mt-6 font-display text-[44px] leading-tight">You&apos;re booked, {g.firstName}.</h1>
-            <p className="mt-3 text-[15px] text-ink-2">Booking reference <span className="font-semibold text-ink">{result.code}</span>. We&apos;ve sent the confirmation to {g.email} and to WhatsApp.</p>
+            <p className="mt-3 text-[15px] text-ink-2">Booking reference <span className="font-semibold text-ink">{result.code}</span>. We&apos;ve sent your confirmation to {g.email}.</p>
             <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-left sm:grid-cols-3">
               {[['Room', chosen.type.name], ['Dates', `${fmtDate(checkIn, 'd MMM')} – ${fmtDate(checkOut, 'd MMM')}`], ['Guests', plural(adults, 'adult')], ['Paid now', naira(result.paid)], ['Due at hotel', naira(Math.max(0, result.total - result.paid))], ['Arrival', `from ${hotel.checkInTime}`]].map(([k, v]) => (
                 <div key={k} className="bg-surface px-5 py-4"><div className="text-xs text-ink-3">{k}</div><div className="mt-1 text-[14px] font-medium">{v}</div></div>
               ))}
-            </div>
-            <div className="mt-8 rounded-2xl border border-line bg-surface p-5 text-left">
-              <div className="flex items-center gap-2 text-xs text-ink-3"><MessageCircle className="size-4 text-ok" />WhatsApp message sent to {g.phone}</div>
-              <div className="mt-3 max-w-sm rounded-2xl rounded-tl-sm bg-[#e7f4e4] px-4 py-3 text-[13.5px] leading-relaxed text-[#1f2a1d]">
-                Hello {g.firstName}, your stay at {hotel.name} is confirmed ✓<br />Ref: {result.code}<br />{chosen.type.name}, {fmtDate(checkIn, 'd MMM')} – {fmtDate(checkOut, 'd MMM')}<br />Check-in from {hotel.checkInTime}. Reply to this chat for anything you need before you arrive.
-              </div>
             </div>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link href={`/manage?ref=${result.code}`} className="inline-flex h-12 items-center gap-2 rounded-full bg-gold px-6 text-[14px] font-semibold text-on-gold hover:bg-gold-hover"><Check className="size-4" />Manage booking & check in online</Link>
@@ -359,6 +361,39 @@ export function BookingEngine() {
             </div>
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+const PAY_LABEL = { starting: 'Preparing secure checkout…', popup: 'Waiting for Paystack…', confirming: 'Confirming your payment…' } as const
+
+function PayPanel({ mode, amount, paying, error, notice, onPay }: { mode: PayMode; amount: number; paying: false | keyof typeof PAY_LABEL; error?: string; notice?: string; onPay: () => void }) {
+  return (
+    <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex items-center justify-between border-b border-line bg-sunken px-5 py-3 text-[13px] font-semibold">
+        <span className="flex items-center gap-2"><Lock className="size-4 text-ok" />Secure payment · Paystack</span>
+        {mode === 'test' && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[10px] font-bold tracking-wide text-warn uppercase">Test mode</span>}
+        {mode === 'simulated' && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[10px] font-bold tracking-wide text-warn uppercase">Demo</span>}
+      </div>
+      <div className="p-5">
+        <p className="text-[13.5px] leading-relaxed text-ink-2">Pay by card, bank transfer, USSD or bank app in Paystack&apos;s secure window. We never see or store your card details.</p>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {['Card', 'Bank transfer', 'USSD', 'Bank app'].map((m) => <span key={m} className="rounded-full border border-line px-2.5 py-1 text-[11px] font-medium text-ink-2">{m}</span>)}
+        </div>
+        {mode === 'test' && (
+          <Callout tone="warn" className="mt-4">
+            Test mode: no real money moves. Use Paystack&apos;s test card <span className="num font-semibold">4084 0840 8408 4081</span> with any future expiry and CVV <span className="num font-semibold">408</span>.
+          </Callout>
+        )}
+        {mode === 'simulated' && <Callout tone="warn" className="mt-4">Demo mode: Paystack keys are not set, so the payment is simulated and no money moves.</Callout>}
+        {mode === 'off' && <Callout tone="danger" className="mt-4">Online payment is not available right now. Please call the hotel to book.</Callout>}
+        {notice && <Callout tone="gold" className="mt-4">{notice}</Callout>}
+        {error && <Callout tone="danger" className="mt-4">{error}</Callout>}
+        <button type="button" disabled={!!paying || mode === 'off'} onClick={onPay} aria-busy={!!paying} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold text-[15px] font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-70">
+          {paying ? <><Spinner />{PAY_LABEL[paying]}</> : <><Lock className="size-4" />Pay {naira(amount)} securely</>}
+        </button>
+        <p className="mt-3 text-xs text-ink-3">Your room is confirmed the moment Paystack confirms your payment. If the room sells out while you pay, you get a full automatic refund.</p>
       </div>
     </div>
   )

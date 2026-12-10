@@ -35,6 +35,8 @@ export interface CommandDef<P = unknown> {
   screens?: Screen[]
   /** Restrict to these roles (managers always pass). */
   roles?: Role[]
+  /** Only server code may run it (payment fulfilment), never a browser request. */
+  internal?: boolean
   schema: z.ZodType<P>
   run(ctx: Ctx, payload: P): Promise<Record<string, unknown> | void>
 }

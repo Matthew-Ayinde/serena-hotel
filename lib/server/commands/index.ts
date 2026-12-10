@@ -50,12 +50,13 @@ export const COMMANDS: Record<string, CommandDef> = {
   ...systemCommands,
 }
 
-export type CommandResult = ({ ok: true } & Record<string, unknown>) | { ok: false; error: string }
+/** `server: true` marks an infrastructure failure (not a business rule): safe to retry. */
+export type CommandResult = ({ ok: true } & Record<string, unknown>) | { ok: false; error: string; server?: true }
 
 /** Runs one command in a transaction, writes its audit entries, then notifies devices and sends emails. */
-export async function runCommand(user: Actor, type: string, payload: unknown, opts: { system?: boolean } = {}): Promise<CommandResult> {
+export async function runCommand(user: Actor, type: string, payload: unknown, opts: { system?: boolean; internal?: boolean } = {}): Promise<CommandResult> {
   const d = COMMANDS[type]
-  if (!d) return { ok: false, error: 'Unknown action.' }
+  if (!d || (d.internal && !opts.internal)) return { ok: false, error: 'Unknown action.' }
   const db = await getDb()
   await ensureSeeded(db)
   const parsed = d.schema.safeParse(payload ?? {})
@@ -109,7 +110,7 @@ export async function runCommand(user: Actor, type: string, payload: unknown, op
   } catch (e) {
     if (e instanceof CommandError) return { ok: false, error: e.message }
     console.error(`[command ${type}]`, e)
-    return { ok: false, error: 'Something went wrong on the server. Please try again.' }
+    return { ok: false, error: 'Something went wrong on the server. Please try again.', server: true }
   }
 }
 

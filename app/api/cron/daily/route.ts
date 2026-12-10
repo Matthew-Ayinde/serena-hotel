@@ -4,8 +4,9 @@ import { env } from '@/lib/server/env'
 import { bad, handle, json, ready } from '@/lib/server/http'
 import { emails, sendMail } from '@/lib/server/mailer'
 import { portalUrl } from '@/lib/server/commands/reservations'
+import { reconcilePending } from '@/lib/server/payments'
 
-/** Vercel Cron (07:00 Lagos): pre-arrival emails for guests arriving in two days, and maintenance reminders. */
+/** Vercel Cron (07:00 Lagos): pre-arrival emails, maintenance reminders, and Paystack payments left unconfirmed. */
 export const GET = handle(async (req: Request) => {
   if (!env.cronSecret || req.headers.get('authorization') !== `Bearer ${env.cronSecret}`) return bad('Unauthorized', 401)
   const db = await ready()
@@ -26,5 +27,6 @@ export const GET = handle(async (req: Request) => {
   if (due.length && settings.notifyEmail) {
     await sendMail({ to: settings.notifyEmail, ...emails.hotelAlert(settings.hotel, 'Preventive maintenance due', due.map((j) => [j.title as string, `${j.area} · every ${j.everyDays} days`])) })
   }
-  return json({ ok: true, preArrival: sent, maintenanceDue: due.length })
+  const payments = await reconcilePending().catch((e) => ({ error: String((e as Error).message) }))
+  return json({ ok: true, preArrival: sent, maintenanceDue: due.length, payments })
 })

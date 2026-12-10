@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SiteLoader } from "@/components/site/loader";
 import { BookingEngine } from "@/components/site/booking-engine";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function BookPage() {
   return (
-    <Suspense fallback={<div className="min-h-[70vh]" />}>
+    <Suspense fallback={<SiteLoader messages={['Checking live availability', 'Finding your best rate', 'Preparing your rooms']} />}>
       <BookingEngine />
     </Suspense>
   );

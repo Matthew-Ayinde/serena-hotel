@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SiteLoader } from "@/components/site/loader";
 import { GuestPortal } from "@/components/site/guest-portal";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function ManagePage() {
   return (
-    <Suspense fallback={<div className="min-h-[70vh]" />}>
+    <Suspense fallback={<SiteLoader messages={['Opening your booking']} />}>
       <GuestPortal />
     </Suspense>
   );
