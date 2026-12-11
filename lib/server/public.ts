@@ -39,7 +39,7 @@ export async function publicQuote(checkIn: string, checkOut: string, promoCode?:
   let promoError: string | undefined
   if (promoCode) {
     const doc = await db.collection('promos').findOne({ _id: promoCode.trim().toUpperCase() as never })
-    if (!doc) promoError = "We don't recognise that code."
+    if (!doc) promoError = "This code is invalid."
     else if (!promoValid(doc as unknown as Promo, settings.businessDate)) promoError = (doc as unknown as Promo).active ? 'This code has expired.' : "This code isn't available right now."
     else promo = doc as unknown as Promo
   }

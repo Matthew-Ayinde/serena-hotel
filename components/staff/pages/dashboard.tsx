@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Avatar, Badge, Button, Callout, IconTile, Panel, Segmented, Skeleton, cn, type IconType, type Tone } from '@/components/ui'
 import { occupiedOn, sellableCount } from '@/lib/availability'
-import { fmtDate, fmtTime, lagosHour, shift } from '@/lib/dates'
+import { fmtDate, fmtTime, lagosHour, shift, todayISO } from '@/lib/dates'
 import { naira, nairaCompact, pct, plural } from '@/lib/format'
 import { ROOM_STATE_META, ROOM_STATES, isReady, occupants, roomState, type RoomState } from '@/lib/rooms'
 import type { AuditEntry, DailyStat, Survey } from '@/lib/types'
@@ -50,7 +50,6 @@ export default function Dashboard() {
   const charges = useHotel((s) => s.charges)
   const maintenance = useHotel((s) => s.maintenance)
   const requests = useHotel((s) => s.requests)
-  const settings = useHotel((s) => s.settings)!
   const rooms = useSortedRooms()
   const look = useLookups()
   const balance = useBalances()
@@ -127,7 +126,8 @@ export default function Dashboard() {
 
   const hour = lagosHour()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-  const auditDone = settings.lastAuditDate === today
+  // Closed once the business date has moved past the calendar date (the audit for today has run).
+  const auditDone = !!today && today > todayISO()
   const canAudit = isManager || user.role === 'frontdesk'
   const urgent = attention.filter((a) => a.tone === 'danger').length
 

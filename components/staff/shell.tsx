@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Monogram } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme'
 import { Avatar, Button, PageIconContext, cn, type IconType } from '@/components/ui'
-import { fmtDate, lagosTime } from '@/lib/dates'
+import { fmtDate, lagosTime, todayISO } from '@/lib/dates'
 import { useCan, useFrontDeskLists, useHotelProfile, useLookups, useNow, useToday } from '@/lib/client/hooks'
 import { startLiveSync } from '@/lib/client/realtime'
 import { useHotel } from '@/lib/client/store'
@@ -317,7 +317,8 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
   const online = useHotel((s) => s.online)
   const queue = useHotel((s) => s.queue.length)
   const realtime = useHotel((s) => s.realtime)
-  const auditDone = settings?.lastAuditDate === today
+  // Closed once the business date has moved past the calendar date (the audit for today has run).
+  const auditDone = !!today && today > todayISO()
   const here = navFor(pathname)
   const Icon = here?.item.icon
   return (
