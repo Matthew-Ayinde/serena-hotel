@@ -1,4 +1,5 @@
 import 'server-only'
+import { siteUrl } from '../site'
 
 const isProd = process.env.NODE_ENV === 'production'
 
@@ -14,7 +15,7 @@ function secret() {
 export const env = {
   isProd,
   get siteUrl() {
-    return (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
+    return siteUrl()
   },
   get mongoUri() {
     return process.env.MONGODB_URI || ''

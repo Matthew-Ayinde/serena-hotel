@@ -11,6 +11,7 @@ import { ReviewSummary, Testimonials } from "@/components/site/testimonials";
 import { DINING, HIGHLIGHTS } from "@/lib/content";
 import { naira } from "@/lib/format";
 import { siteData } from "@/lib/server/site";
+import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: "Serena Hotel and Suites · 3-star hotel in Okota, Lagos" },
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const { hotel, roomTypes, gallery, testimonials } = await siteData();
-  const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const site = siteUrl();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Hotel",

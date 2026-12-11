@@ -5,6 +5,7 @@ import { Toaster } from "@/components/toaster";
 import { THEME_SCRIPT } from "@/components/theme";
 import { DEFAULT_HOTEL } from "@/lib/defaults";
 import "./globals.css";
+import { siteUrl } from "@/lib/site";
 
 // Type system: a high-contrast Didone for display, a warm grotesk for the interface,
 // and a mono for codes and receipts.
@@ -18,10 +19,9 @@ const display = Bodoni_Moda({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(siteUrl()),
   title: {
     default: `${DEFAULT_HOTEL.name} · 3-star hotel in Okota, Lagos`,
     template: `%s · ${DEFAULT_HOTEL.name}`,
