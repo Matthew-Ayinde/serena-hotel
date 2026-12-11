@@ -1,5 +1,5 @@
 import {
-  BarChart3, BedDouble, CalendarRange, ConciergeBell, Landmark, LayoutGrid, Network, Package, PartyPopper, Receipt, ScrollText, Settings, Sparkles,
+  BarChart3, BedDouble, CalendarRange, ConciergeBell, Landmark, LayoutGrid, LifeBuoy, Network, Package, PartyPopper, Receipt, ScrollText, Settings, Sparkles,
   Tags, UserCog, UserRound, Users, UtensilsCrossed, Wrench,
 } from 'lucide-react'
 import type { IconType } from '@/components/ui'
@@ -44,6 +44,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 const EXTRA: { prefix: string; group: string; item: NavItem }[] = [
   { prefix: '/staff/folio', group: 'Front desk', item: { href: '/staff/front-desk', label: 'Guest folio', icon: Receipt } },
   { prefix: '/staff/account', group: 'You', item: { href: '/staff/account', label: 'My account', icon: UserRound } },
+  { prefix: '/staff/help', group: 'You', item: { href: '/staff/help', label: 'Help & guides', icon: LifeBuoy } },
 ]
 
 export function isActive(pathname: string, href: string) {

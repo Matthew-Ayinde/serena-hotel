@@ -1,8 +1,8 @@
 'use client'
 
 import {
-  ArrowUpRight, BedDouble, CalendarDays, ChevronRight, CornerDownLeft, LogOut, Menu, MoonStar, PanelLeftClose, PanelLeftOpen, Search, ShieldAlert,
-  WifiOff, X,
+  ArrowUpRight, BedDouble, CalendarDays, ChevronRight, CircleHelp, CornerDownLeft, LifeBuoy, LogOut, Menu, MoonStar, PanelLeftClose, PanelLeftOpen, Search,
+  ShieldAlert, WifiOff, X,
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -15,6 +15,9 @@ import { useCan, useFrontDeskLists, useHotelProfile, useLookups, useNow, useToda
 import { startLiveSync } from '@/lib/client/realtime'
 import { useHotel } from '@/lib/client/store'
 import { homeFor, ROLE_LABEL } from '@/lib/permissions'
+import { searchHelp } from '@/lib/help'
+import { guideIcon } from './help/help-kit'
+import { HelpProvider, helpHref, useHelp } from './help/help-panel'
 import { NAV_GROUPS, isActive, navFor } from './nav'
 
 const NAV_KEY = 'sh-nav-collapsed'
@@ -66,6 +69,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
         <button
           type="button"
           onClick={onSearch}
+          data-tour="search"
           title="Search (Ctrl K)"
           className={cn('flex h-9 w-full items-center gap-2.5 rounded-[10px] bg-surface text-[13px] text-ink-3 shadow-raised transition-colors hover:text-ink', collapsed ? 'justify-center' : 'px-3')}
         >
@@ -79,7 +83,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
         </button>
       </div>
 
-      <nav className={cn('scroll-thin flex-1 overflow-y-auto pb-4', collapsed ? 'px-2.5' : 'px-3')} aria-label="Staff">
+      <nav data-tour="nav" className={cn('scroll-thin flex-1 overflow-y-auto pb-4', collapsed ? 'px-2.5' : 'px-3')} aria-label="Staff">
         {NAV_GROUPS.map((g) => {
           const items = g.items.filter((i) => can(i.href))
           if (!items.length) return null
@@ -115,6 +119,24 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
             </div>
           )
         })}
+        <div className="mt-4">
+          {collapsed ? <div className="mx-auto mb-2 h-px w-6 bg-line-strong" /> : <div className="mb-1.5 px-2.5 text-[10px] font-semibold tracking-[0.16em] text-ink-3 uppercase">Support</div>}
+          <Link
+            href="/staff/help"
+            onClick={onNavigate}
+            title={collapsed ? 'Help & guides' : undefined}
+            aria-current={isActive(pathname, '/staff/help') ? 'page' : undefined}
+            className={cn(
+              'group flex h-9 items-center gap-3 rounded-[10px] text-[13px] transition-[background-color,color,box-shadow]',
+              collapsed ? 'justify-center' : 'px-2.5',
+              isActive(pathname, '/staff/help') ? 'bg-surface font-semibold text-ink shadow-raised' : 'text-ink-2 hover:bg-ink/[0.04] hover:text-ink',
+            )}
+          >
+            <LifeBuoy className={cn('size-[17px] shrink-0', isActive(pathname, '/staff/help') ? 'text-gold-ink' : 'text-ink-3 group-hover:text-ink-2')} strokeWidth={1.8} />
+            {!collapsed && <span className="min-w-0 flex-1 truncate">Help & guides</span>}
+            {!collapsed && <kbd className="rounded-md border border-line px-1.5 font-mono text-[10px] text-ink-3">?</kbd>}
+          </Link>
+        </div>
         {(user?.role === 'manager' || user?.role === 'frontdesk') && !collapsed && (
           <a href="/" target="_blank" rel="noopener" className="mt-4 flex h-9 items-center gap-3 rounded-[10px] px-2.5 text-[13px] text-ink-3 hover:bg-ink/[0.04] hover:text-ink">
             <ArrowUpRight className="size-[17px]" strokeWidth={1.8} />
@@ -145,13 +167,13 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
               >
                 <LogOut className="size-4" />
               </button>
-              <Link href="/staff/account" title={user.name} className="p-1">
+              <Link href="/staff/account" title={user.name} data-tour="account" className="p-1">
                 <Avatar initials={user.initials} tone="gold" />
               </Link>
             </>
           ) : (
             <div className="flex items-center gap-1">
-              <Link href="/staff/account" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] p-1.5 transition-colors hover:bg-ink/[0.04]">
+              <Link href="/staff/account" onClick={onNavigate} data-tour="account" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] p-1.5 transition-colors hover:bg-ink/[0.04]">
                 <Avatar initials={user.initials} tone="gold" />
                 <span className="min-w-0 leading-tight">
                   <span className="block truncate text-[13px] font-semibold">{user.name}</span>
@@ -210,6 +232,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
         if (!can(i.href)) continue
         if (!t || i.label.toLowerCase().includes(t) || i.keywords?.includes(t)) out.push({ key: i.href, label: i.label, sub: g.label, href: i.href, icon: i.icon, section: 'Go to' })
       }
+    if (!t || 'help guides how tutorial'.includes(t) || t.startsWith('how')) out.push({ key: 'help', label: 'Help & guides', sub: 'Support', href: '/staff/help', icon: LifeBuoy, section: 'Go to' })
     if (t.length >= 2) {
       for (const room of rooms) {
         if (!room.number.startsWith(t)) continue
@@ -225,6 +248,9 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
           if (++n >= 8) break
         }
       }
+      if (t.length >= 3)
+        for (const h of searchHelp(t, 4))
+          out.push({ key: `help-${h.kind}-${h.guide}-${h.task ?? h.title}`, label: h.title, sub: h.kind === 'task' ? `How to · ${h.sub}` : h.sub, href: helpHref(h), icon: h.kind === 'task' || h.kind === 'guide' ? guideIcon(h.guide ?? 'basics') : CircleHelp, section: 'Help' })
     }
     return out
   }, [q, reservations, rooms, look, can])
@@ -263,7 +289,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
                 go(hits[index])
               } else if (e.key === 'Escape') onClose()
             }}
-            placeholder="Search guests, booking codes, room numbers or screens"
+            placeholder="Search guests, bookings, rooms, screens or help"
             aria-label="Search"
             className="h-13 flex-1 bg-transparent text-[14px] placeholder:text-ink-3 focus:outline-none"
           />
@@ -311,6 +337,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
 
 function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
   const pathname = usePathname()
+  const { openHelp } = useHelp()
   const today = useToday()
   const now = useNow(20_000)
   const settings = useHotel((s) => s.settings)
@@ -323,7 +350,7 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
   const Icon = here?.item.icon
   return (
     <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line/70 bg-canvas/80 px-4 backdrop-blur-xl sm:px-6 lg:rounded-t-[18px] lg:px-8">
-      <button type="button" aria-label="Open menu" onClick={onMenu} className="-ml-1.5 rounded-lg p-2 text-ink-2 hover:bg-sunken lg:hidden">
+      <button type="button" aria-label="Open menu" data-tour="menu" onClick={onMenu} className="-ml-1.5 rounded-lg p-2 text-ink-2 hover:bg-sunken lg:hidden">
         <Menu className="size-5" />
       </button>
       {here && (
@@ -335,16 +362,16 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
         </nav>
       )}
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-        <button type="button" onClick={onSearch} aria-label="Search" className="rounded-lg p-2 text-ink-2 hover:bg-sunken lg:hidden">
+        <button type="button" onClick={onSearch} aria-label="Search" data-tour="search" className="rounded-lg p-2 text-ink-2 hover:bg-sunken lg:hidden">
           <Search className="size-[18px]" />
         </button>
         {!online || queue ? (
-          <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-warn-soft px-2.5 text-[11.5px] font-medium text-warn">
+          <span data-tour="status" className="inline-flex h-7 items-center gap-1.5 rounded-full bg-warn-soft px-2.5 text-[11.5px] font-medium text-warn">
             <WifiOff className="size-3.5" />
             {queue ? `Offline · ${queue} waiting` : 'Offline'}
           </span>
         ) : (
-          <span className="hidden h-7 items-center gap-2 rounded-full px-2.5 text-[11.5px] font-medium text-ink-2 ring-1 ring-line ring-inset sm:inline-flex" title={realtime ? 'Live updates over Ably' : 'Updating every few seconds'}>
+          <span data-tour="status" className="hidden h-7 items-center gap-2 rounded-full px-2.5 text-[11.5px] font-medium text-ink-2 ring-1 ring-line ring-inset sm:inline-flex" title={realtime ? 'Live updates over Ably' : 'Updating every few seconds'}>
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-50" />
               <span className="relative inline-flex size-2 rounded-full bg-ok" />
@@ -352,7 +379,7 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
             Live
           </span>
         )}
-        <span className="hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium ring-1 ring-line ring-inset md:inline-flex">
+        <span data-tour="date" className="hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium ring-1 ring-line ring-inset md:inline-flex">
           <CalendarDays className="size-3.5 text-ink-3" />
           {today && fmtDate(today, 'EEE d MMM')}
           <span className="text-ink-3">·</span>
@@ -362,6 +389,17 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
           <MoonStar className="size-3.5" />
           Night audit {auditDone ? 'closed' : 'open'}
         </span>
+        <button
+          type="button"
+          onClick={() => openHelp()}
+          data-tour="help"
+          aria-label="Help for this screen"
+          title="Help for this screen (?)"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gold-soft px-2.5 text-[12px] font-semibold text-gold-ink ring-1 ring-gold-line ring-inset transition-colors hover:bg-gold-line/60"
+        >
+          <CircleHelp className="size-4" />
+          <span className="hidden sm:inline">Help</span>
+        </button>
         <ThemeToggle className="text-ink-2 lg:hidden" />
       </div>
     </header>
@@ -493,29 +531,31 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const here = navFor(pathname)
   return (
     <PageIconContext.Provider value={here?.item.icon ?? null}>
-      <div className="flex min-h-dvh flex-1 bg-frame">
-        <aside className={cn('no-print sticky top-0 hidden h-dvh shrink-0 transition-[width] duration-200 lg:block', collapsed ? 'w-[68px]' : 'w-[252px]')}>
-          <Sidebar collapsed={collapsed} onToggle={toggleNav} onSearch={() => setPalette(true)} />
-        </aside>
-        {drawer && (
-          <div className="no-print fixed inset-0 z-50 lg:hidden">
-            <div className="absolute inset-0 bg-noir/40 backdrop-blur-[2px]" onClick={() => setDrawer(false)} aria-hidden />
-            <div className="animate-slide-in absolute inset-y-0 left-0 w-[284px] max-w-[85vw] bg-frame shadow-pop">
-              <Sidebar onNavigate={() => setDrawer(false)} onSearch={() => setPalette(true)} />
-              <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="absolute top-5 right-3 rounded-md p-1.5 text-ink-3 hover:text-ink">
-                <X className="size-5" />
-              </button>
+      <HelpProvider>
+        <div className="flex min-h-dvh flex-1 bg-frame">
+          <aside className={cn('no-print sticky top-0 hidden h-dvh shrink-0 transition-[width] duration-200 lg:block', collapsed ? 'w-[68px]' : 'w-[252px]')}>
+            <Sidebar collapsed={collapsed} onToggle={toggleNav} onSearch={() => setPalette(true)} />
+          </aside>
+          {drawer && (
+            <div className="no-print fixed inset-0 z-50 lg:hidden">
+              <div className="absolute inset-0 bg-noir/40 backdrop-blur-[2px]" onClick={() => setDrawer(false)} aria-hidden />
+              <div className="animate-slide-in absolute inset-y-0 left-0 w-[284px] max-w-[85vw] bg-frame shadow-pop">
+                <Sidebar onNavigate={() => setDrawer(false)} onSearch={() => setPalette(true)} />
+                <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="absolute top-5 right-3 rounded-md p-1.5 text-ink-3 hover:text-ink">
+                  <X className="size-5" />
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
+            <div className="flex min-h-full flex-1 flex-col bg-canvas lg:rounded-[18px] lg:shadow-sheet">
+              <Topbar onMenu={() => setDrawer(true)} onSearch={() => setPalette(true)} />
+              <main className="w-full flex-1 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">{can(pathname) ? children : <NotAllowed />}</main>
             </div>
           </div>
-        )}
-        <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
-          <div className="flex min-h-full flex-1 flex-col bg-canvas lg:rounded-[18px] lg:shadow-sheet">
-            <Topbar onMenu={() => setDrawer(true)} onSearch={() => setPalette(true)} />
-            <main className="w-full flex-1 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">{can(pathname) ? children : <NotAllowed />}</main>
-          </div>
         </div>
-      </div>
-      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+        <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      </HelpProvider>
     </PageIconContext.Provider>
   )
 }
