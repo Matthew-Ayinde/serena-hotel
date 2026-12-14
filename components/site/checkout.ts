@@ -111,6 +111,11 @@ export async function openCheckout(c: Extract<CheckoutStart, { ok: true }>): Pro
   })
 }
 
+/** Tells our server the guest closed Paystack without paying, so the room held for them is released. */
+export function abandonPayment(reference: string) {
+  return postJSON<{ ok: boolean }>('/api/pay/abandon', { reference }).catch(() => undefined)
+}
+
 /**
  * Asks our server to confirm the payment with Paystack. Retries for up to ~40s while Paystack
  * is still settling or the booking is being created. 'unpaid' right after a popup success is retried too.

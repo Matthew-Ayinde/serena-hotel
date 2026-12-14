@@ -208,6 +208,7 @@ export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<{ result: T
       const msg = String((e as Error)?.message ?? '')
       if (/Transaction numbers are only allowed|replica set|IllegalOperation/i.test(msg)) {
         cache.txOk = false
+        noTransactions()
       } else {
         throw e
       }
@@ -215,7 +216,25 @@ export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<{ result: T
       await session.endSession()
     }
   }
+  noTransactions()
   const tx = makeTx(db)
   const result = await fn(tx)
   return { result, touched: tx.touched }
+}
+
+/**
+ * A standalone MongoDB server has no transactions, so `tx.lock` cannot stop two guests booking the
+ * last room at the same moment. Production refuses to run like that; locally it warns once.
+ * MONGODB_ALLOW_STANDALONE=1 opts out (a single-user demo, for example).
+ */
+let warned = false
+function noTransactions() {
+  const why = 'MongoDB is running without transactions (a standalone server, not a replica set or Atlas), so double bookings cannot be prevented.'
+  if (env.isProd && process.env.MONGODB_ALLOW_STANDALONE !== '1') {
+    throw new ConfigError(`${why} Use MongoDB Atlas or a replica set, or set MONGODB_ALLOW_STANDALONE=1 to accept the risk.`)
+  }
+  if (!warned) {
+    warned = true
+    console.warn(`[db] ${why} Fine for local development only.`)
+  }
 }

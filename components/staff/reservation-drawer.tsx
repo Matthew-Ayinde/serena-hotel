@@ -7,6 +7,7 @@ import { Modal } from '@/components/modal'
 import { Button, Field, Input, KeyValue, Select, Textarea } from '@/components/ui'
 import { fmtDate, fmtDateTime, nightsBetween } from '@/lib/dates'
 import { maskId, naira, plural } from '@/lib/format'
+import { fmtDeadline, holdActive, timeLeft } from '@/lib/holds'
 import { stayQuote } from '@/lib/pricing'
 import { useFolio, useLookups, useTaxes, useToday, useUser } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
@@ -53,6 +54,7 @@ function Drawer({ resId, onClose }: { resId: string; onClose: () => void }) {
         description={
           <span className="flex items-center gap-2">
             {res.code} · <ResStatusBadge status={res.status} />
+            {holdActive(res) && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">{res.hold!.checkout ? 'Paying online' : 'Awaiting payment'}</span>}
           </span>
         }
         footer={
@@ -102,6 +104,12 @@ function Drawer({ resId, onClose }: { resId: string; onClose: () => void }) {
             </KeyValue>
             {res.checkedInAt && <KeyValue label="Checked in">{fmtDateTime(res.checkedInAt)}</KeyValue>}
             {res.checkedOutAt && <KeyValue label="Checked out">{fmtDateTime(res.checkedOutAt)}</KeyValue>}
+            {holdActive(res) && (
+              <KeyValue label="Payment deadline">
+                <span className="text-warn">{fmtDeadline(res.hold!.until)} · {timeLeft(res.hold!.until)} left</span>
+                <span className="block text-xs text-ink-3">{res.hold!.checkout ? `The guest is paying ${naira(res.hold!.deposit)} on Paystack now. The room is held for them, and released automatically if the payment does not complete.` : `Reserved online without payment. Released automatically unless at least ${naira(res.hold!.deposit)} is paid.`}</span>
+              </KeyValue>
+            )}
             {res.cancelReason && <KeyValue label="Cancellation">{res.cancelReason}</KeyValue>}
             {res.promoCode && <KeyValue label="Promo">{res.promoCode}</KeyValue>}
           </dl>

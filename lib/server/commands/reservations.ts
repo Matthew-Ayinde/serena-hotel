@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { fmtDate, nightsBetween, nowISO, shift } from '../../dates'
 import { naira, plural } from '../../format'
 import { phoneKey } from '../../guests'
+import { fmtDeadline } from '../../holds'
 import { stayQuote, withTaxes } from '../../pricing'
 import { promoValid, quoteStay, type RateBook } from '../../rates'
 import type { DayRule, Dept, Group, Guest, Promo, Reservation, Room, RoomType, Season, Source } from '../../types'
@@ -22,6 +23,7 @@ import {
   mustGet,
   paymentSchema,
   planLabel,
+  portalUrl,
   recordPayments,
   roomNo,
   roomType,
@@ -44,7 +46,7 @@ export async function loadRateBook(ctx: Pick<Ctx, 'tx' | 'settings'>): Promise<R
   }
 }
 
-export const portalUrl = (code: string) => `${env.siteUrl}/manage?ref=${encodeURIComponent(code)}`
+export { portalUrl } from './context'
 
 const guestInput = z.object({
   id: z.string().optional(),
@@ -79,7 +81,10 @@ export const newReservationSchema = z.object({
 export type NewReservationInput = z.infer<typeof newReservationSchema>
 
 /** Shared by the staff app and the public booking engine (`web: true`). */
-export async function createReservationCore(ctx: Ctx, input: NewReservationInput, opts: { web?: boolean } = {}) {
+/** Signed link that lets the guest pay without signing in. Valid a little beyond the hold itself. */
+export const holdPayUrl = async (resId: string) => `${env.siteUrl}/pay/${await signLink({ kind: 'pay', resId }, '5d')}`
+
+export async function createReservationCore(ctx: Ctx, input: NewReservationInput, opts: { web?: boolean; hold?: { until: string; deposit: number; checkout?: boolean } } = {}) {
   const nights = nightsBetween(input.checkIn, input.checkOut)
   if (nights < 1) fail('Check-out must be at least one night after check-in.')
   if (input.checkIn < ctx.today && !opts.web) fail('Check-in cannot be in the past.')
@@ -168,15 +173,21 @@ export async function createReservationCore(ctx: Ctx, input: NewReservationInput
     promoCode: promo?.code,
     groupId: input.groupId,
     agent: input.agent,
+    ...(opts.hold
+      ? { hold: { until: opts.hold.until, deposit: opts.hold.deposit, ...(opts.hold.checkout ? { checkout: true, ...(input.guest.id ? {} : { newGuest: true }) } : {}) } }
+      : {}),
   }
   await ctx.tx.insert('reservations', res)
   if (promo) await ctx.tx.update('promos', { _id: promo.code as never }, { $inc: { uses: 1 } })
 
   const name = `${guest.firstName} ${guest.lastName}`
-  ctx.log(
+  // A "pay now" checkout hold stays silent (no log, emails or alert) until the payment lands:
+  // see secureHold. Abandoned checkouts leave no trace.
+  const quiet = !!opts.hold?.checkout
+  if (!quiet) ctx.log(
     'Reservations',
-    opts.web ? 'Online booking' : 'Reservation created',
-    `${name} · ${type.name}${input.roomId ? ` · Room ${await roomNo(ctx, input.roomId)}` : ''} · ${fmtDate(res.checkIn)} – ${fmtDate(res.checkOut)} (${plural(nights, 'night')}) · ${res.source}`,
+    opts.hold ? 'Online reservation (unpaid)' : opts.web ? 'Online booking' : 'Reservation created',
+    `${name} · ${type.name}${input.roomId ? ` · Room ${await roomNo(ctx, input.roomId)}` : ''} · ${fmtDate(res.checkIn)} – ${fmtDate(res.checkOut)} (${plural(nights, 'night')}) · ${res.source}${opts.hold ? ` · held until ${fmtDeadline(opts.hold.until)}` : ''}`,
     code,
     createdBy,
   )
@@ -189,7 +200,29 @@ export async function createReservationCore(ctx: Ctx, input: NewReservationInput
 
   const extrasNet = (input.extras ?? []).reduce((s, e) => s + e.amount, 0)
   const total = withTaxes(rate * nights + extrasNet, taxes(ctx.settings)).total
-  if (guest.email && /@/.test(guest.email)) {
+  const payUrl = opts.hold && !quiet ? await holdPayUrl(res.id) : undefined
+  if (quiet) {
+    // nothing to send yet
+  } else if (guest.email && /@/.test(guest.email) && opts.hold && payUrl) {
+    const mail = emails.reservationHeld(ctx.settings.hotel, {
+      first: guest.firstName,
+      code,
+      typeName: type.name,
+      checkIn: res.checkIn,
+      checkOut: res.checkOut,
+      nights,
+      adults: res.adults,
+      plan: planLabel(ctx, res.ratePlan),
+      total,
+      deposit: opts.hold.deposit,
+      until: opts.hold.until,
+      payUrl,
+      portalUrl: portalUrl(code),
+      extras: input.extras?.map((e) => e.desc),
+    })
+    const to = guest.email
+    ctx.after(() => sendMail({ to, ...mail }))
+  } else if (guest.email && /@/.test(guest.email)) {
     const mail = emails.bookingConfirmation(ctx.settings.hotel, {
       first: guest.firstName,
       code,
@@ -207,19 +240,20 @@ export async function createReservationCore(ctx: Ctx, input: NewReservationInput
     const to = guest.email
     ctx.after(() => sendMail({ to, ...mail }))
   }
-  if (opts.web && ctx.settings.notifyEmail) {
-    const alert = emails.hotelAlert(ctx.settings.hotel, 'New online booking', [
+  if (opts.web && !quiet && ctx.settings.notifyEmail) {
+    const alert = emails.hotelAlert(ctx.settings.hotel, opts.hold ? 'New online reservation (awaiting payment)' : 'New online booking', [
       ['Booking', code],
       ['Guest', name],
       ['Room type', type.name],
       ['Dates', `${fmtDate(res.checkIn, 'd MMM yyyy')} – ${fmtDate(res.checkOut, 'd MMM yyyy')}`],
       ['Total', naira(total)],
       ['Paid online', naira(paid)],
-    ], 'The booking is waiting in the Unassigned lane of the reservations calendar.')
+      ...(opts.hold ? ([['Pay by', fmtDeadline(opts.hold.until)]] as [string, string][]) : []),
+    ], opts.hold ? 'The guest reserved without paying. The room is held until the deadline above and is released automatically if no payment arrives.' : 'The booking is waiting in the Unassigned lane of the reservations calendar.')
     const to = ctx.settings.notifyEmail
     ctx.after(() => sendMail({ to, ...alert }))
   }
-  return { reservation: res, total, paid }
+  return { reservation: res, total, paid, payUrl }
 }
 
 export const reservationCommands = {

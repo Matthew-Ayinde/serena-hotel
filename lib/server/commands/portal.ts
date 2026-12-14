@@ -2,12 +2,14 @@ import 'server-only'
 import { z } from 'zod'
 import { fmtDate, nightsBetween, nowISO, shift } from '../../dates'
 import { naira } from '../../format'
+import { arrivalAt, CHECKOUT_HOLD_MS, fmtDeadline, holdActive, holdDeadline, holdExpired, PAYMENT_GRACE_MS } from '../../holds'
 import { withTaxes } from '../../pricing'
 import { promoValid, quoteStay } from '../../rates'
 import type { Guest, Payment, Promo, Reservation, RoomType, ServiceItem } from '../../types'
 import { emails, sendMail } from '../mailer'
-import { def, fail, type Ctx, findClash, folio, getRes, mustGet, recordPayments, typeLeft, isoDate } from './context'
-import { createReservationCore, loadRateBook, newReservationSchema } from './reservations'
+import { def, fail, type Ctx, findClash, folio, getRes, mustGet, portalUrl, projectedTotal, recordPayments, typeLeft, isoDate } from './context'
+import { createReservationCore, holdPayUrl, loadRateBook, newReservationSchema } from './reservations'
+import { env } from '../env'
 
 export const WEB_EXTRAS = {
   pickup: { label: 'Airport pickup (MMIA)', note: 'Driver meets you at arrivals with a name board', dept: 'Transport' as const },
@@ -41,9 +43,31 @@ async function priceWebBooking(ctx: Ctx, p: WebBookInput) {
   const extrasNet = extras.reduce((s, e) => s + e.amount, 0)
   const tax = { serviceRate: ctx.settings.serviceRate, vatRate: ctx.settings.vatRate, levyRate: ctx.settings.levyRate }
   const total = withTaxes(quote.net + extrasNet, tax).total
-  const dueNow = p.pay === 'full' ? total : withTaxes(quote.average + extrasNet, tax).total
+  const deposit = withTaxes(quote.average + extrasNet, tax).total
+  const dueNow = p.pay === 'full' ? total : deposit
   const notes = [p.notes, promo ? `Promo ${promo.code} (−${promo.percent}%)` : ''].filter(Boolean).join(' · ')
-  return { quote, promo, extras, total, dueNow, notes }
+  return { quote, promo, extras, total, deposit, dueNow, notes }
+}
+
+/** Everything a website booking must pass before money is taken or a room is held. */
+async function validateWebBooking(ctx: Ctx, p: WebBookInput) {
+  const type = await mustGet<RoomType>(ctx, 'roomTypes', p.typeId, 'Room type')
+  if (nightsBetween(p.checkIn, p.checkOut) < 1) fail('Check-out must be at least one night after check-in.')
+  if (p.adults + p.children > type.capacity + 1) fail(`${type.name} sleeps up to ${type.capacity} guests.`)
+  if (!ctx.settings.ratePlans.find((r) => r.id === p.ratePlan)?.online) fail('That rate is not available online.')
+  const priced = await priceWebBooking(ctx, p)
+  if (priced.quote.closed.length) fail(`${type.name} is not available on ${priced.quote.closed.map((d) => fmtDate(d)).join(', ')}.`)
+  if (priced.quote.minStayViolated) fail(`A minimum stay of ${priced.quote.minStay} nights applies to these dates.`)
+  if ((await typeLeft(ctx, p.typeId, p.checkIn, p.checkOut)) < 1) fail(`Sorry, ${type.name} has just sold out for those dates.`)
+  return { type, ...priced }
+}
+
+/** Unpaid holds one email address may have open at once. Stops one person blocking the hotel. */
+const MAX_HOLDS_PER_EMAIL = 2
+
+async function guestIdsByEmail(ctx: Ctx, email: string) {
+  const list = await ctx.tx.find<Guest>('guests', { email: email.trim().toLowerCase() }, { projection: { _id: 1 } })
+  return list.map((g) => g.id)
 }
 
 /** What a guest still owes on a booking (projected for upcoming stays). */
@@ -61,37 +85,154 @@ async function postedPayment(ctx: Ctx, ref: string) {
   return p
 }
 
+/**
+ * Throws away a "pay now" checkout hold that was never paid: the booking, its extras, the guest
+ * profile made for it and the promo use. It was never a real booking, so it leaves no trace.
+ */
+async function dropCheckoutHold(ctx: Ctx, res: Reservation) {
+  for (const c of await ctx.tx.find<{ id: string }>('charges', { resId: res.id }, { projection: { _id: 1 } })) await ctx.tx.remove('charges', c.id)
+  await ctx.tx.remove('reservations', res.id)
+  if (res.promoCode) await ctx.tx.update('promos', { _id: res.promoCode as never }, { $inc: { uses: -1 } })
+  if (res.hold?.newGuest && !(await ctx.tx.count('reservations', { guestId: res.guestId }))) await ctx.tx.remove('guests', res.guestId)
+}
+
 const paystackPayment = z.object({ ref: z.string().min(6).max(80), amount: z.number().int().positive() })
 
 export const portalCommands = {
-  /** Checkout step 1 (read-only): validates a website booking and returns what Paystack must charge. */
+  /**
+   * Checkout step 1: validates a website booking and holds the room while the guest pays, so two
+   * guests can never pay for the same last room. The hold is silent and short (CHECKOUT_HOLD_MS);
+   * it becomes the real booking when the payment lands, or is thrown away if it never does.
+   */
   'web.checkout': def({
     internal: true,
     schema: webBookSchema,
     async run(ctx, p) {
-      const type = await mustGet<RoomType>(ctx, 'roomTypes', p.typeId, 'Room type')
-      if (nightsBetween(p.checkIn, p.checkOut) < 1) fail('Check-out must be at least one night after check-in.')
-      if (p.adults + p.children > type.capacity + 1) fail(`${type.name} sleeps up to ${type.capacity} guests.`)
-      if (!ctx.settings.ratePlans.find((r) => r.id === p.ratePlan)?.online) fail('That rate is not available online.')
-      const { quote, total, dueNow } = await priceWebBooking(ctx, p)
-      if (quote.closed.length) fail(`${type.name} is not available on ${quote.closed.map((d) => fmtDate(d)).join(', ')}.`)
-      if (quote.minStayViolated) fail(`A minimum stay of ${quote.minStay} nights applies to these dates.`)
-      if ((await typeLeft(ctx, p.typeId, p.checkIn, p.checkOut)) < 1) fail(`Sorry, ${type.name} has just sold out for those dates.`)
+      // Serialises every booking of this room type: a concurrent checkout conflicts, retries and re-counts.
+      await ctx.tx.lock('roomTypes', p.typeId)
+      // A guest who abandoned an earlier checkout and is trying again must not be blocked by their own hold.
+      const ids = await guestIdsByEmail(ctx, p.guest.email)
+      if (ids.length) {
+        for (const old of await ctx.tx.find<Reservation>('reservations', { guestId: { $in: ids }, status: 'confirmed', 'hold.checkout': true })) {
+          await ctx.tx.lock('reservations', old.id)
+          if (!(await ctx.tx.count('payments', { resId: old.id }))) await dropCheckoutHold(ctx, old)
+        }
+      }
+      const { type, total, dueNow, notes, extras } = await validateWebBooking(ctx, p)
       if (dueNow <= 0) fail('This booking has nothing to pay online. Please call the hotel.')
-      return { total, dueNow, typeName: type.name }
+      const { reservation } = await createReservationCore(
+        ctx,
+        { ...p, source: 'Website', roomId: null, notes, extras },
+        { web: true, hold: { until: new Date(Date.now() + CHECKOUT_HOLD_MS).toISOString(), deposit: dueNow, checkout: true } },
+      )
+      return { total, dueNow, typeName: type.name, resId: reservation.id, code: reservation.code }
+    },
+  }),
+
+  /** "Reserve now, pay later": holds the room without payment until a deadline. Server-only. */
+  'web.reserve': def({
+    internal: true,
+    schema: webBookSchema,
+    async run(ctx, p) {
+      const until = holdDeadline(Date.now(), p.checkIn, ctx.settings.hotel.checkInTime)
+      if (!until) fail('Your arrival is too soon to reserve without paying. Please pay now to secure the room.')
+      const ids = await guestIdsByEmail(ctx, p.guest.email)
+      if (ids.length) {
+        const open = await ctx.tx.count('reservations', { guestId: { $in: ids }, status: 'confirmed', 'hold.until': { $gt: new Date().toISOString() }, 'hold.checkout': { $ne: true } })
+        if (open >= MAX_HOLDS_PER_EMAIL) fail(`You already have ${open} unpaid reservations. Please complete payment on one of them, or pay now for this booking.`)
+      }
+      await ctx.tx.lock('roomTypes', p.typeId)
+      const { type, extras, total, deposit, notes } = await validateWebBooking(ctx, p)
+      if (deposit <= 0) fail('This booking cannot be reserved online. Please call the hotel.')
+      const { reservation, payUrl } = await createReservationCore(
+        ctx,
+        { ...p, source: 'Website', roomId: null, notes, extras },
+        { web: true, hold: { until: until!.toISOString(), deposit } },
+      )
+      return { code: reservation.code, resId: reservation.id, typeName: type.name, total, deposit, until: until!.toISOString(), payUrl }
+    },
+  }),
+
+  /**
+   * Releases an unpaid hold whose deadline has passed. Idempotent; server-only (sweep, and an
+   * abandoned checkout with `now`, which skips the deadline).
+   */
+  'hold.release': def({
+    internal: true,
+    schema: z.object({ resId: z.string(), now: z.boolean().optional() }),
+    async run(ctx, { resId, now }) {
+      await ctx.tx.lock('reservations', resId)
+      const res = await ctx.tx.get<Reservation>('reservations', resId)
+      if (!res?.hold || res.status !== 'confirmed') return { released: false }
+      if (!now && new Date(res.hold.until).getTime() > Date.now()) return { released: false }
+      // A guest who is in the middle of paying keeps the room until Paystack answers.
+      const inFlight = await ctx.tx.count('payIntents', { resId, status: { $in: ['pending', 'processing'] }, abandonedAt: { $exists: false }, createdAt: { $gt: new Date(Date.now() - PAYMENT_GRACE_MS) } })
+      if (inFlight) return { released: false, waiting: true }
+      const paid = (await folio(ctx, resId)).totals.paid
+      if (res.hold.checkout && paid === 0) {
+        await dropCheckoutHold(ctx, res)
+        return { released: true, dropped: true }
+      }
+      if (paid > 0) {
+        // Something was paid (just not enough to secure it): never cancel paid money silently.
+        await ctx.tx.set('reservations', resId, {}, ['hold'])
+        ctx.log('Reservations', 'Reservation hold ended', 'Deadline passed with a part payment on file · kept as a normal booking for staff to follow up', res.code, 'web')
+        return { released: false, kept: true }
+      }
+      const expiredAt = new Date().toISOString()
+      await ctx.tx.set('reservations', resId, { status: 'cancelled', cancelReason: 'Reservation expired: no payment received', hold: { ...res.hold, expiredAt } })
+      const g = await ctx.tx.get<Guest>('guests', res.guestId)
+      ctx.log('Reservations', 'Reservation expired', `${g ? `${g.firstName} ${g.lastName}` : 'Guest'} · not paid by ${fmtDeadline(res.hold.until)} · room released`, res.code, 'web')
+      if (g?.email && /@/.test(g.email)) {
+        const type = await ctx.tx.get<RoomType>('roomTypes', res.typeId)
+        const mail = emails.holdExpired(ctx.settings.hotel, { first: g.firstName, code: res.code, typeName: type?.name ?? 'room', checkIn: res.checkIn, checkOut: res.checkOut, bookUrl: `${env.siteUrl}/book?in=${res.checkIn}&out=${res.checkOut}&type=${res.typeId}` })
+        const to = g.email
+        ctx.after(() => sendMail({ to, ...mail }))
+      }
+      return { released: true }
+    },
+  }),
+
+  /** Sends the one "time is running out" reminder for a hold. Server-only (sweep). */
+  'hold.remind': def({
+    internal: true,
+    schema: z.object({ resId: z.string() }),
+    async run(ctx, { resId }) {
+      const res = await getRes(ctx, resId)
+      if (!res.hold || res.hold.reminded || !holdActive(res)) return { sent: false }
+      await ctx.tx.set('reservations', resId, { 'hold.reminded': true })
+      const g = await ctx.tx.get<Guest>('guests', res.guestId)
+      if (!g?.email || !/@/.test(g.email)) return { sent: false }
+      const type = await ctx.tx.get<RoomType>('roomTypes', res.typeId)
+      const mail = emails.holdReminder(ctx.settings.hotel, { first: g.firstName, code: res.code, typeName: type?.name ?? 'room', checkIn: res.checkIn, until: res.hold.until, total: await projectedTotal(ctx, res), deposit: res.hold.deposit, payUrl: await holdPayUrl(res.id) })
+      const to = g.email
+      ctx.after(() => sendMail({ to, ...mail }))
+      return { sent: true }
     },
   }),
 
   /** Checkout step 2: creates the booking once Paystack has confirmed the payment. Server-only. */
   'web.book': def({
     internal: true,
-    schema: webBookSchema.extend({ payment: paystackPayment }),
-    async run(ctx, { payment, ...p }) {
+    schema: webBookSchema.extend({ payment: paystackPayment, resId: z.string().optional() }),
+    async run(ctx, { payment, resId, ...p }) {
       const dup = await postedPayment(ctx, payment.ref)
       if (dup) {
         const res = await getRes(ctx, dup.resId)
         const { totals } = await folio(ctx, res.id)
         return { code: res.code, resId: res.id, paid: dup.amount, total: (await balanceDue(ctx, res)) + totals.paid, duplicate: true }
+      }
+      // The usual case: the room was held for this checkout, so the payment turns the hold into the booking.
+      if (resId) {
+        await ctx.tx.lock('reservations', resId)
+        const held = await ctx.tx.get<Reservation>('reservations', resId)
+        if (held && held.status === 'confirmed') {
+          await recordPayments(ctx, held, [{ method: 'Paystack', amount: payment.amount, ref: payment.ref }], 'web')
+          const { totals } = await folio(ctx, held.id)
+          return { code: held.code, resId: held.id, paid: payment.amount, total: (await balanceDue(ctx, held)) + totals.paid }
+        }
+        // The hold was released before the money arrived: book afresh if the room is still free,
+        // otherwise this fails and the payment is refunded.
       }
       const { extras, total, notes } = await priceWebBooking(ctx, p)
       const { reservation } = await createReservationCore(
@@ -106,15 +247,20 @@ export const portalCommands = {
   /** Read-only: how much a guest can pay now (optionally capped, e.g. by a payment link). */
   'portal.balance': def({
     internal: true,
-    schema: z.object({ resId: z.string(), cap: z.number().int().positive().optional() }),
-    async run(ctx, { resId, cap }) {
+    schema: z.object({ resId: z.string(), cap: z.number().int().positive().optional(), option: z.enum(['full', 'deposit']).optional() }),
+    async run(ctx, { resId, cap, option }) {
       const res = await getRes(ctx, resId)
+      if (holdExpired(res)) fail('This reservation expired because payment was not received in time, and the room has been released. Please make a new booking.')
       if (res.status === 'cancelled' || res.status === 'no_show') fail('This booking is closed. Please contact the hotel.')
       const due = await balanceDue(ctx, res)
-      const amount = Math.min(cap ?? due, due)
+      let amount = Math.min(cap ?? due, due)
+      // On an unpaid hold the guest may secure it with just the first night. A hold whose deadline
+      // has just passed but has not been released yet still counts: the room is still theirs.
+      const held = !!res.hold && res.status === 'confirmed'
+      if (held && option === 'deposit') amount = Math.min(amount, Math.max(0, res.hold!.deposit - (await folio(ctx, res.id)).totals.paid))
       if (amount <= 0) fail('Nothing to pay. This booking is fully paid.')
       const g = await mustGet<Guest>(ctx, 'guests', res.guestId, 'Guest')
-      return { amount, code: res.code, first: g.firstName, email: g.email }
+      return { amount, due, code: res.code, first: g.firstName, email: g.email, hold: held ? { until: res.hold!.until, deposit: res.hold!.deposit } : undefined }
     },
   }),
 
@@ -126,15 +272,32 @@ export const portalCommands = {
       const res = await getRes(ctx, resId)
       const dup = await postedPayment(ctx, payment.ref)
       if (dup) return { code: res.code, paid: dup.amount, balance: await balanceDue(ctx, res), duplicate: true }
+      if (holdExpired(res)) {
+        // Paid just after the deadline: give the guest the room back if it is still free, otherwise
+        // fail so the payment is refunded automatically.
+        await ctx.tx.lock('roomTypes', res.typeId)
+        if (res.checkIn < ctx.today || (await typeLeft(ctx, res.typeId, res.checkIn, res.checkOut, res.id)) < 1) fail('Your reservation expired before the payment arrived and the room has since been taken.')
+        let roomId = res.roomId
+        if (roomId && (await findClash(ctx, roomId, res.checkIn, res.checkOut, res.id))) roomId = null
+        await ctx.tx.set('reservations', res.id, { status: 'confirmed', roomId, 'hold.until': new Date(Date.now() + 60_000).toISOString() }, ['cancelReason', 'hold.expiredAt'])
+        res.status = 'confirmed'
+        res.roomId = roomId
+        res.cancelReason = undefined
+        res.hold = { until: new Date(Date.now() + 60_000).toISOString(), deposit: res.hold!.deposit }
+        ctx.log('Reservations', 'Reservation reinstated', 'Payment arrived just after the deadline and the room was still free', res.code, 'web')
+      }
       // The money has left the guest's account: always post it, even if the booking changed meanwhile.
+      const wasHeld = !!res.hold
       await recordPayments(ctx, res, [{ method: 'Paystack', amount: payment.amount, ref: payment.ref }], 'web')
+      const secured = wasHeld && !res.hold
       const balance = await balanceDue(ctx, res)
       const g = await mustGet<Guest>(ctx, 'guests', res.guestId, 'Guest')
-      if (g.email) {
+      // Securing a hold sends the full booking confirmation (which shows the payment), so skip the receipt.
+      if (g.email && !secured) {
         const mail = emails.paymentReceipt(ctx.settings.hotel, { first: g.firstName, code: res.code, amount: payment.amount, method: 'Paystack', ref: payment.ref, balance })
         ctx.after(() => sendMail({ to: g.email, ...mail }))
       }
-      return { code: res.code, paid: payment.amount, balance }
+      return { code: res.code, paid: payment.amount, balance, total: balance + (await folio(ctx, res.id)).totals.paid, secured }
     },
   }),
 
@@ -145,9 +308,11 @@ export const portalCommands = {
       const res = await getRes(ctx, resId)
       if (res.status !== 'confirmed') fail('This booking can no longer be cancelled online. Please call the hotel.')
       const hoursUntil = (new Date(`${res.checkIn}T${ctx.settings.hotel.checkInTime}:00+01:00`).getTime() - Date.now()) / 3_600_000
-      const fee = hoursUntil < ctx.settings.cancellation.freeHours ? res.rate * ctx.settings.cancellation.feeNights : 0
+      // An unpaid hold was never guaranteed, so walking away from it is always free.
+      const unpaidHold = !!res.hold
+      const fee = !unpaidHold && hoursUntil < ctx.settings.cancellation.freeHours ? res.rate * ctx.settings.cancellation.feeNights : 0
       if (fee > 0) await ctx.tx.insert('charges', { id: `c_${Date.now()}`, resId, date: ctx.today, time: nowISO(), dept: 'Cancellation', desc: 'Late cancellation fee', amount: fee, by: 'web' })
-      await ctx.tx.set('reservations', resId, { status: 'cancelled', cancelReason: 'Cancelled by guest online' })
+      await ctx.tx.set('reservations', resId, { status: 'cancelled', cancelReason: unpaidHold ? 'Unpaid reservation cancelled by guest online' : 'Cancelled by guest online' })
       const g = await mustGet<Guest>(ctx, 'guests', res.guestId, 'Guest')
       ctx.log('Reservations', 'Booking cancelled', `${g.firstName} ${g.lastName} · cancelled online · ${fee ? `fee ${naira(fee)}` : 'no fee'}`, res.code, 'web')
       if (g.email) {
@@ -180,7 +345,9 @@ export const portalCommands = {
       const q = quoteStay(book, res.typeId, checkIn, checkOut, res.ratePlan, promo)
       if (q.closed.length) fail(`Not available on ${q.closed.map((d) => fmtDate(d)).join(', ')}.`)
       if (q.minStayViolated) fail(`A minimum stay of ${q.minStay} nights applies.`)
-      await ctx.tx.set('reservations', resId, { checkIn, checkOut, roomId, rate: q.average })
+      const hold = res.hold && holdActive(res) ? { ...res.hold, until: new Date(Math.min(new Date(res.hold.until).getTime(), arrivalAt(checkIn, ctx.settings.hotel.checkInTime).getTime())).toISOString() } : undefined
+      if (hold && new Date(hold.until).getTime() <= Date.now()) fail('Those dates start before your payment deadline. Please complete your payment first, then change your dates.')
+      await ctx.tx.set('reservations', resId, { checkIn, checkOut, roomId, rate: q.average, ...(hold ? { hold } : {}) })
       ctx.log('Reservations', 'Reservation amended', `Guest changed dates online: ${fmtDate(res.checkIn)} – ${fmtDate(res.checkOut)} → ${fmtDate(checkIn)} – ${fmtDate(checkOut)} · ${naira(q.average)}/night${roomId ? '' : ' · room unassigned'}`, res.code, 'web')
       return { rate: q.average }
     },
@@ -193,6 +360,7 @@ export const portalCommands = {
       const res = await getRes(ctx, p.resId)
       if (res.status !== 'confirmed') fail('Online check-in is only for upcoming stays.')
       if (res.checkIn > shift(ctx.today, 7)) fail('Online check-in opens 7 days before arrival.')
+      if (holdActive(res)) fail('Please complete your payment first. Online check-in opens once your reservation is secured.')
       await ctx.tx.set('reservations', p.resId, { eta: p.eta, preCheckIn: { at: nowISO(), eta: p.eta, idType: p.idType, idNumber: p.idNumber, requests: p.requests } })
       await ctx.tx.set('guests', res.guestId, { idType: p.idType, idNumber: p.idNumber })
       if (p.pickup) {

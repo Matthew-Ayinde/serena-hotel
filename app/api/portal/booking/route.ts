@@ -3,13 +3,16 @@ import { folioTotals, withTaxes } from '@/lib/pricing'
 import { getSettings, portalResId } from '@/lib/server/auth'
 import { getDb, out, outAll } from '@/lib/server/db'
 import { bad, handle, json, ready } from '@/lib/server/http'
+import { sweepHolds } from '@/lib/server/holds'
 import { paymentInfo } from '@/lib/server/payments'
+import { holdActive, holdExpired } from '@/lib/holds'
 import type { Charge, Guest, Payment, Reservation, RoomType, Settings } from '@/lib/types'
 
 export const GET = handle(async () => {
   await ready()
   const resId = await portalResId()
   if (!resId) return bad('Please verify your booking first.', 401)
+  await sweepHolds()
   const db = await getDb()
   const settings = (await getSettings()) as Settings
   const res = out<Reservation>(await db.collection('reservations').findOne({ _id: resId as never }, { projection: { signature: 0, idFile: 0 } }))
@@ -36,6 +39,7 @@ export const GET = handle(async () => {
     charges: charges.filter((c) => !c.void).map((c) => ({ date: c.date, desc: c.desc, amount: c.amount })),
     payments: payments.map((p) => ({ time: p.time, method: p.method, amount: p.amount })),
     totals: { total: projected, paid: t.paid, balance: projected - t.paid },
+    hold: res.hold ? { until: res.hold.until, deposit: res.hold.deposit, depositDue: Math.max(0, res.hold.deposit - t.paid), active: holdActive(res), expired: holdExpired(res) } : undefined,
     surveyDone: !!survey,
     checkout: paymentInfo(),
   })

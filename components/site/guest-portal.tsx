@@ -9,6 +9,7 @@ import { ID_TYPES } from '@/lib/defaults'
 import { fmtDate, nightsBetween, shift } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
 import type { HotelProfile, Reservation } from '@/lib/types'
+import { HoldBanner, HoldExpired, PayChoice } from './hold'
 import { SiteLoader } from './loader'
 import { confirmPayment, openCheckout, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
 
@@ -23,6 +24,7 @@ type Booking = {
   totals: { total: number; paid: number; balance: number }
   surveyDone: boolean
   checkout?: { mode: PayMode }
+  hold?: { until: string; deposit: number; depositDue: number; active: boolean; expired: boolean }
 }
 
 async function post(url: string, body: unknown) {
@@ -48,6 +50,7 @@ export function GuestPortal() {
   const [notice, setNotice] = useState<string>()
   const [panel, setPanel] = useState<null | 'checkin' | 'dates' | 'cancel'>(null)
   const [paying, setPaying] = useState<false | 'starting' | 'popup' | 'confirming'>(false)
+  const [option, setOption] = useState<'full' | 'deposit'>('full')
 
   const load = useCallback(async () => {
     const r = await fetch('/api/portal/booking', { cache: 'no-store' }).then((x) => x.json()).catch(() => ({ ok: false }))
@@ -98,7 +101,7 @@ export function GuestPortal() {
     setPaying('starting')
     setError(undefined)
     setNotice(undefined)
-    const start = (await post('/api/portal/pay', {})) as CheckoutStart
+    const start = (await post('/api/portal/pay', { option: b?.hold?.active ? option : 'full' })) as CheckoutStart
     if (!start.ok) {
       setPaying(false)
       return setError(start.error)
@@ -119,7 +122,7 @@ export function GuestPortal() {
     setPaying('confirming')
     const o = await confirmPayment(start.reference)
     setPaying(false)
-    if (o.status === 'done') setNotice(`Payment of ${naira(o.amount ?? start.amount)} received. Thank you, a receipt is on its way.`)
+    if (o.status === 'done') setNotice(b?.hold?.active ? `Payment of ${naira(o.amount ?? start.amount)} received. Your reservation is secured and your booking is confirmed. A confirmation is on its way by email.` : `Payment of ${naira(o.amount ?? start.amount)} received. Thank you, a receipt is on its way.`)
     else if (o.status === 'processing' || o.status === 'unpaid') setError(`We are still confirming your payment with Paystack. It will show here shortly, so please don't pay again. Reference: ${start.reference}`)
     else setError(o.error ?? 'We could not confirm your payment. Please contact the hotel.')
     await load()
@@ -156,7 +159,9 @@ export function GuestPortal() {
   const canCheckIn = upcoming && r.checkIn <= shift(b.today, 7) && !r.preCheckIn
   const hoursUntil = (new Date(`${r.checkIn}T${b.hotel.checkInTime}:00+01:00`).getTime() - Date.now()) / 3_600_000
   const fee = hoursUntil < b.cancellation.freeHours ? r.rate * b.cancellation.feeNights : 0
-  const statusLabel = { confirmed: 'Confirmed', checked_in: 'In house', checked_out: 'Completed', cancelled: 'Cancelled', no_show: 'No-show' }[r.status]
+  const held = !!b.hold?.active
+  const statusLabel = held ? 'Reserved · awaiting payment' : b.hold?.expired ? 'Expired' : { confirmed: 'Confirmed', checked_in: 'In house', checked_out: 'Completed', cancelled: 'Cancelled', no_show: 'No-show' }[r.status]
+  const payAmount = held && option === 'deposit' ? b.hold!.depositDue : b.totals.balance
 
   return (
     <section className="mx-auto max-w-5xl px-5 pt-32 pb-24 sm:px-8">
@@ -167,6 +172,8 @@ export function GuestPortal() {
         </div>
         <button type="button" onClick={async () => { await post('/api/portal/logout', {}); setB(null); setChallenge(''); setCode('') }} className="text-[13px] text-ink-3 hover:text-ink">Not you? Sign out</button>
       </div>
+      {held && <HoldBanner until={b.hold!.until} onExpire={load} className="mt-6" />}
+      {b.hold?.expired && <HoldExpired rebookUrl={`/book?in=${r.checkIn}&out=${r.checkOut}&type=${r.typeId}`} className="mt-6" />}
       {notice && <Callout tone="ok" icon={<CheckCircle2 className="size-4" />} className="mt-5">{notice}</Callout>}
       {error && <Callout tone="danger" className="mt-5">{error}</Callout>}
       <div className="grid-cols-1 mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -192,8 +199,9 @@ export function GuestPortal() {
             </dl>
             {b.totals.balance > 0 && (r.status === 'confirmed' || r.status === 'checked_in') && (
               <>
+                {held && <div className="mt-5"><PayChoice full={b.totals.balance} deposit={b.hold!.depositDue} value={option} onChange={setOption} /></div>}
                 <button type="button" disabled={busy || !!paying || b.checkout?.mode === 'off'} onClick={payBalance} aria-busy={!!paying} className={cn(btn, 'mt-5 w-full bg-gold text-on-gold hover:bg-gold-hover')}>
-                  {paying ? <><Spinner />{paying === 'confirming' ? 'Confirming payment…' : paying === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><CreditCard className="size-4" />Pay {naira(b.totals.balance)} with Paystack</>}
+                  {paying ? <><Spinner />{paying === 'confirming' ? 'Confirming payment…' : paying === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><CreditCard className="size-4" />{held ? `Pay ${naira(payAmount)} to secure your room` : `Pay ${naira(b.totals.balance)} with Paystack`}</>}
                 </button>
                 {b.checkout?.mode === 'test' && <p className="mt-2 text-center text-xs text-ink-3">Test mode: card 4084 0840 8408 4081, any future expiry, CVV 408.</p>}
                 {b.checkout?.mode === 'simulated' && <p className="mt-2 text-center text-xs text-ink-3">Demo mode: the payment is simulated.</p>}
@@ -203,7 +211,7 @@ export function GuestPortal() {
           </div>
           {upcoming && (
             <div className="grid gap-2">
-              {canCheckIn && <button type="button" onClick={() => setPanel('checkin')} className={cn(btn, 'bg-ink text-canvas')}><CheckCircle2 className="size-4" />Check in online</button>}
+              {canCheckIn && !held && <button type="button" onClick={() => setPanel('checkin')} className={cn(btn, 'bg-ink text-canvas')}><CheckCircle2 className="size-4" />Check in online</button>}
               <button type="button" onClick={() => setPanel('dates')} className={cn(btn, 'border border-line-strong hover:bg-sunken')}><CalendarClock className="size-4" />Change dates</button>
               <button type="button" onClick={() => setPanel('cancel')} className={cn(btn, 'text-danger hover:bg-danger-soft')}><XCircle className="size-4" />Cancel booking</button>
             </div>
@@ -216,9 +224,9 @@ export function GuestPortal() {
       {panel === 'cancel' && (
         <div className="mt-6 rounded-[22px] border border-danger/30 bg-danger-soft p-6 text-danger">
           <h3 className="font-display text-[26px]">Cancel this booking?</h3>
-          <p className="mt-1 text-[14px]">{fee > 0 ? `You are within ${b.cancellation.freeHours} hours of arrival, so a fee of ${naira(fee)} applies.` : 'Free cancellation applies. Any payment will be refunded within 5 working days.'}</p>
+          <p className="mt-1 text-[14px]">{held ? 'Nothing has been paid on this reservation, so there is no fee. The room will be released straight away.' : fee > 0 ? `You are within ${b.cancellation.freeHours} hours of arrival, so a fee of ${naira(fee)} applies.` : 'Free cancellation applies. Any payment will be refunded within 5 working days.'}</p>
           <div className="mt-4 flex gap-2">
-            <button type="button" disabled={busy} onClick={() => act('portal.cancel', {}, 'Your booking has been cancelled. A confirmation is on its way.')} className={cn(btn, 'bg-danger text-white')}>{busy && <Spinner />}Cancel booking</button>
+            <button type="button" disabled={busy} onClick={() => act('portal.cancel', {}, held ? 'Your reservation has been cancelled and the room released. A confirmation is on its way.' : 'Your booking has been cancelled. A confirmation is on its way.')} className={cn(btn, 'bg-danger text-white')}>{busy && <Spinner />}Cancel booking</button>
             <button type="button" onClick={() => setPanel(null)} className={cn(btn, 'border border-danger/30')}>Keep it</button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { quoteStay, promoValid } from '../rates'
 import type { DayRule, Promo, Reservation, RoomType, Season, Settings } from '../types'
 import { getSettings } from './auth'
 import { outAll } from './db'
+import { sweepHolds } from './holds'
 import { ready } from './http'
 import { WEB_EXTRAS, webExtraPrices } from './commands/portal'
 
@@ -27,6 +28,7 @@ export async function publicInfo() {
 /** Live availability and prices for every room type over a stay. */
 export async function publicQuote(checkIn: string, checkOut: string, promoCode?: string) {
   const db = await ready()
+  await sweepHolds()
   const settings = (await getSettings()) as Settings
   const [types, seasons, rules, rooms, overlapping] = await Promise.all([
     db.collection('roomTypes').find({}).sort({ sort: 1 }).toArray().then((d) => outAll<RoomType>(d)),

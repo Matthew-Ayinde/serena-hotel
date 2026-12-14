@@ -37,6 +37,7 @@ All are documented in `.env.example`. Only these are required:
 | Key | What |
 |---|---|
 | `MONGODB_URI` | Atlas connection string. In Atlas → Network Access, allow your server (on Vercel: `0.0.0.0/0`). |
+| `MONGODB_ALLOW_STANDALONE` | Leave unset. Production refuses to start on a standalone MongoDB (no transactions, so double bookings could slip through). Set to `1` only to accept that risk. |
 | `AUTH_SECRET` | Long random string. `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first general manager account. |
 | `NEXT_PUBLIC_SITE_URL` | Public URL, used in emails, links and the sitemap. |
@@ -91,6 +92,8 @@ npm run db:test          # terminal 1: throwaway MongoDB replica set on port 270
 # terminal 2: build and start against it, with SMTP unset
 MONGODB_URI="mongodb://127.0.0.1:27099/?replicaSet=testset" MONGODB_DB=serena_e2e AUTH_SECRET=test-secret-test-secret-test npm run build && npm start
 BASE=http://localhost:3000 npm run test:e2e   # end-to-end checks across the whole stay (Paystack simulated)
+# double booking: many guests race for the last room of a type at once; exactly one may win
+BASE=http://localhost:3000 MONGODB_URI="mongodb://127.0.0.1:27099/?replicaSet=testset" MONGODB_DB=serena_e2e npm run test:concurrency
 
 # Paystack flow against a mock Paystack API (started by the script on port 4010):
 # start the server as above, adding PAYSTACK_SECRET_KEY=sk_test_e2e PAYSTACK_API_BASE=http://127.0.0.1:4010 NEXT_PUBLIC_SITE_URL=http://localhost:3000, then

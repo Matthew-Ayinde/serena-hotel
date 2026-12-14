@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, BedDouble, Check, CheckCircle2, Lock, Maximize2, Mountain, Users } from 'lucide-react'
+import { ArrowLeft, BedDouble, BookmarkCheck, Check, CheckCircle2, CreditCard, Lock, Maximize2, Mountain, Users } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -8,10 +8,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Callout, Checkbox, Field, Input, Select, Spinner, Textarea, cn } from '@/components/ui'
 import { fmtDate, nightsBetween, shift, todayISO } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
+import { HOLD_HOURS, fmtDeadline, holdDeadline } from '@/lib/holds'
 import { withTaxes } from '@/lib/pricing'
 import type { HotelProfile, RatePlanDef, RoomType } from '@/lib/types'
+import { HoldBanner } from './hold'
 import { SiteLoader } from './loader'
-import { confirmPayment, openCheckout, postJSON, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
+import { abandonPayment, confirmPayment, openCheckout, postJSON, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
 
 type Info = { hotel: HotelProfile; today: string; taxes: { serviceRate: number; vatRate: number; levyRate: number }; cancellation: { freeHours: number }; plans: RatePlanDef[]; roomTypes: RoomType[]; extras: { id: string; label: string; note: string; price: number }[]; checkout?: { mode: PayMode } }
 type PlanQuote = { id: string; name: string; description: string; minNights?: number; gross: number; discount: number; net: number; average: number; varies: boolean; nights: { date: string; price: number; season?: string; weekend: boolean }[] }
@@ -35,11 +37,13 @@ export function BookingEngine() {
   const [promoInput, setPromoInput] = useState('')
   const [promo, setPromo] = useState('')
   const [tried, setTried] = useState(false)
-  const [pay, setPay] = useState<'full' | 'deposit'>('full')
+  const [pay, setPay] = useState<'full' | 'deposit' | 'reserve'>('full')
   const [paying, setPaying] = useState<false | 'starting' | 'popup' | 'confirming'>(false)
   const [error, setError] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const [result, setResult] = useState<{ code: string; total: number; paid: number } | null>(null)
+  const [reserved, setReserved] = useState<{ code: string; total: number; deposit: number; until: string; payUrl: string } | null>(null)
+  const [reserving, setReserving] = useState(false)
 
   useEffect(() => {
     fetch('/api/public/info')
@@ -78,7 +82,13 @@ export function BookingEngine() {
   const extrasNet = (info?.extras ?? []).filter((e) => extras.includes(e.id)).reduce((s, e) => s + e.price, 0)
   const totals = chosen?.plan && info ? withTaxes(chosen.plan.net + extrasNet, info.taxes) : null
   const deposit = chosen?.plan && info ? withTaxes(chosen.plan.average + extrasNet, info.taxes).total : 0
-  const dueNow = pay === 'full' ? (totals?.total ?? 0) : deposit
+  const dueNow = pay === 'full' ? (totals?.total ?? 0) : pay === 'deposit' ? deposit : 0
+  // Shown before the guest commits; the server sets the real deadline when the room is held.
+  const holdUntil = info && checkIn && info.checkout?.mode !== 'off' ? holdDeadline(Date.now(), checkIn, info.hotel.checkInTime) : null
+
+  useEffect(() => {
+    if (pay === 'reserve' && !holdUntil) setPay('full')
+  }, [pay, holdUntil])
 
   const errs = {
     firstName: !g.firstName.trim(),
@@ -121,6 +131,7 @@ export function BookingEngine() {
     }
     if (how === 'redirected') return
     if (how === 'cancelled') {
+      await abandonPayment(start.reference)
       setPaying(false)
       return setNotice('Payment cancelled. You have not been charged, and you can try again whenever you are ready.')
     }
@@ -137,6 +148,35 @@ export function BookingEngine() {
     if (o.status === 'processing') return setError(`Your payment is still being confirmed. Your booking will be emailed to ${g.email} as soon as it is. Please don't pay again. Reference: ${start.reference}`)
     setError(o.error ?? 'We could not complete your booking. Please call the hotel.')
     load()
+  }
+
+  const reserve = async () => {
+    if (!pick || !chosen?.plan || reserving || paying) return
+    setReserving(true)
+    setError(undefined)
+    setNotice(undefined)
+    const r = await postJSON<{ ok: true; code: string; total: number; deposit: number; until: string; payUrl: string } | { ok: false; error: string }>('/api/public/reserve', {
+      guest: { firstName: g.firstName.trim(), lastName: g.lastName.trim(), email: g.email.trim(), phone: g.phone.trim(), marketing: g.marketing },
+      typeId: pick.typeId,
+      checkIn,
+      checkOut,
+      adults,
+      children: 0,
+      ratePlan: pick.planId,
+      eta: g.eta,
+      notes: g.requests || undefined,
+      promoCode: quote?.promo?.code,
+      extras,
+    })
+    setReserving(false)
+    if (!r.ok) {
+      setError(r.error)
+      load()
+      return
+    }
+    setReserved({ code: r.code, total: r.total, deposit: r.deposit, until: r.until, payUrl: r.payUrl })
+    setStep('done')
+    top()
   }
 
   if (!info)
@@ -309,16 +349,27 @@ export function BookingEngine() {
                 <>
                   <button type="button" onClick={() => setStep('details')} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="size-4" />Back to your details</button>
                   <h2 className="mt-4 font-display text-[32px]">How would you like to pay?</h2>
-                  <div className="grid-cols-1 mt-5 grid gap-3 sm:grid-cols-2">
-                    {([['full', 'Pay in full now', totals.total, 'Nothing to pay at the hotel'], ['deposit', 'Pay first night now', deposit, `Balance of ${naira(totals.total - deposit)} at check-in`]] as const).map(([v, label, amt, note]) => (
-                      <button key={v} type="button" onClick={() => setPay(v)} className={cn('rounded-xl border p-5 text-left', pay === v ? 'border-gold bg-gold-soft/50 ring-2 ring-gold/30' : 'border-line bg-surface')}>
-                        <div className="text-[14px] font-semibold">{label}</div>
-                        <div className="num mt-1 font-display text-[26px]">{naira(amt)}</div>
-                        <div className="text-xs text-ink-3">{note}</div>
-                      </button>
-                    ))}
+                  <div className="grid-cols-1 mt-5 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Payment option">
+                    {([
+                      ['full', 'Pay in full now', totals.total, 'Nothing to pay at the hotel'],
+                      ['deposit', 'Pay first night now', deposit, `Balance of ${naira(totals.total - deposit)} at check-in`],
+                      ['reserve', 'Reserve now, pay later', 0, holdUntil ? `Held free until ${fmtDeadline(holdUntil)}` : info.checkout?.mode === 'off' ? 'Not available right now' : 'Not available: arrival is too soon'],
+                    ] as const).map(([v, label, amt, note]) => {
+                      const off = v === 'reserve' && !holdUntil
+                      return (
+                        <button key={v} type="button" role="radio" aria-checked={pay === v} disabled={off || !!paying || reserving} onClick={() => { setPay(v); setError(undefined); setNotice(undefined) }} className={cn('rounded-xl border p-5 text-left disabled:cursor-not-allowed disabled:opacity-50', pay === v ? 'border-gold bg-gold-soft/50 ring-2 ring-gold/30' : 'border-line bg-surface')}>
+                          <div className="text-[14px] font-semibold">{label}</div>
+                          <div className="num mt-1 font-display text-[26px]">{naira(amt)}{v === 'reserve' && <span className="ml-1 font-sans text-xs font-normal text-ink-3">today</span>}</div>
+                          <div className="text-xs text-ink-3">{note}</div>
+                        </button>
+                      )
+                    })}
                   </div>
-                  <PayPanel mode={info.checkout?.mode ?? 'simulated'} amount={dueNow} paying={paying} error={error} notice={notice} onPay={book} />
+                  {pay === 'reserve' && holdUntil ? (
+                    <ReservePanel until={holdUntil} total={totals.total} deposit={deposit} email={g.email} busy={reserving} error={error} onReserve={reserve} />
+                  ) : (
+                    <PayPanel mode={info.checkout?.mode ?? 'simulated'} amount={dueNow} paying={paying} error={error} notice={notice} onPay={book} />
+                  )}
                 </>
               )}
             </div>
@@ -345,6 +396,31 @@ export function BookingEngine() {
           </div>
         )}
 
+        {step === 'done' && reserved && chosen && (
+          <div className="mx-auto max-w-2xl pt-10">
+            <div className="text-center">
+              <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-gold-soft text-gold-ink"><BookmarkCheck className="size-8" /></span>
+              <h1 className="mt-6 font-display text-[44px] leading-tight">Your room is reserved, {g.firstName}.</h1>
+              <p className="mt-3 text-[15px] text-ink-2">Reservation <span className="font-semibold text-ink">{reserved.code}</span>. We&apos;ve emailed the details and a secure payment link to {g.email}.</p>
+            </div>
+            <HoldBanner until={reserved.until} className="mt-8 text-left" />
+            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-left sm:grid-cols-3">
+              {[['Room', chosen.type.name], ['Dates', `${fmtDate(checkIn, 'd MMM')} – ${fmtDate(checkOut, 'd MMM')}`], ['Guests', plural(adults, 'adult')], ['Stay total', naira(reserved.total)], ['Minimum to secure', naira(reserved.deposit)], ['Paid so far', naira(0)]].map(([k, v]) => (
+                <div key={k} className="bg-surface px-5 py-4"><div className="text-xs text-ink-3">{k}</div><div className="mt-1 text-[14px] font-medium">{v}</div></div>
+              ))}
+            </div>
+            <ol className="mt-6 space-y-2 rounded-2xl border border-line bg-surface p-5 text-[13.5px] text-ink-2">
+              <li><span className="font-semibold text-ink">1. Pay before the deadline</span>, in full or just the first night ({naira(reserved.deposit)}), using the button below, the link in your email, or Manage booking.</li>
+              <li><span className="font-semibold text-ink">2. Your booking is confirmed</span> the moment payment arrives, and we email your confirmation.</li>
+              <li><span className="font-semibold text-ink">3. Not paid in time?</span> The reservation is cancelled automatically at no cost, and the room is released.</li>
+            </ol>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <a href={reserved.payUrl} className="inline-flex h-12 items-center gap-2 rounded-full bg-gold px-6 text-[14px] font-semibold text-on-gold hover:bg-gold-hover"><CreditCard className="size-4" />Complete payment now</a>
+              <Link href={`/manage?ref=${reserved.code}`} className="inline-flex h-12 items-center rounded-full border border-line-strong px-6 text-[14px] font-semibold hover:bg-sunken">Manage reservation</Link>
+            </div>
+          </div>
+        )}
+
         {step === 'done' && result && chosen && (
           <div className="mx-auto max-w-2xl pt-10 text-center">
             <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-ok-soft text-ok"><CheckCircle2 className="size-8" /></span>
@@ -361,6 +437,31 @@ export function BookingEngine() {
             </div>
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+function ReservePanel({ until, total, deposit, email, busy, error, onReserve }: { until: Date; total: number; deposit: number; email: string; busy: boolean; error?: string; onReserve: () => void }) {
+  return (
+    <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex items-center gap-2 border-b border-line bg-sunken px-5 py-3 text-[13px] font-semibold"><BookmarkCheck className="size-4 text-gold-ink" />Reserve now, pay later</div>
+      <div className="p-5">
+        <div className="rounded-xl border border-gold-line bg-gold-soft px-4 py-3">
+          <div className="text-xs text-gold-ink">Your room is held free until</div>
+          <div className="mt-0.5 text-[17px] font-semibold">{fmtDeadline(until)}</div>
+        </div>
+        <ul className="mt-4 space-y-2 text-[13.5px] leading-relaxed text-ink-2">
+          <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" />Nothing is charged today. We hold this room for you for up to {HOLD_HOURS} hours{until.getTime() < Date.now() + HOLD_HOURS * 3_600_000 - 60_000 ? ', until your arrival' : ''}.</li>
+          <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" />Pay any time before the deadline: in full ({naira(total)}) or just the first night ({naira(deposit)}). We email a secure payment link to {email || 'you'}.</li>
+          <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" />Your booking is confirmed the moment your payment arrives.</li>
+          <li className="flex gap-2"><span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-warn">!</span><span><span className="font-semibold text-ink">If we haven&apos;t received payment by the deadline, the reservation is cancelled automatically</span> and the room goes back on sale. There is no fee.</span></li>
+        </ul>
+        {error && <Callout tone="danger" className="mt-4">{error}</Callout>}
+        <button type="button" disabled={busy} onClick={onReserve} aria-busy={busy} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-canvas hover:opacity-90 disabled:opacity-70">
+          {busy ? <><Spinner />Reserving your room…</> : <><BookmarkCheck className="size-4" />Reserve without paying</>}
+        </button>
+        <p className="mt-3 text-xs text-ink-3">Prices are locked for this reservation. You can cancel it free of charge from Manage booking at any time.</p>
       </div>
     </div>
   )

@@ -137,6 +137,15 @@ export interface Reservation {
   keyCards?: number
   preCheckIn?: { at: string; eta?: string; idType?: string; idNumber?: string; requests?: string }
   surveySent?: boolean
+  /**
+   * "Reserve now, pay later": present while the booking is held without payment.
+   * Removed once at least `deposit` is paid; on expiry the booking is cancelled and `expiredAt` set.
+   */
+  /**
+   * An unpaid booking that holds a room until `until`. `checkout` marks the short hold taken while
+   * a guest is paying on Paystack ("pay now"); otherwise it is "reserve now, pay later".
+   */
+  hold?: { until: string; deposit: number; reminded?: boolean; expiredAt?: string; checkout?: boolean; newGuest?: boolean }
 }
 
 export type Dept =

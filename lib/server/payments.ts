@@ -5,6 +5,7 @@ import { getSettings } from './auth'
 import { runCommand, WEB_ACTOR, type CommandResult } from './commands'
 import type { WebBookInput } from './commands/portal'
 import { getDb } from './db'
+import { sweepHolds } from './holds'
 import { env } from './env'
 import { emails, sendMail } from './mailer'
 import { initialize, newReference, payMode, PaystackError, refund, toKobo, verify, type PayMode, type VerifyData } from './paystack'
@@ -29,6 +30,8 @@ export interface PayIntent {
   booking?: WebBookInput
   createdAt: Date
   claimedAt?: Date
+  /** The guest closed Paystack without paying; the room held for this checkout was released. */
+  abandonedAt?: Date
   paidAt?: string
   channel?: string
   result?: Record<string, unknown>
@@ -52,7 +55,7 @@ const intents = async () => {
   const col = db.collection<PayIntent>('payIntents')
   if (!indexed) {
     indexed = true
-    Promise.all([col.createIndex({ status: 1, createdAt: 1 }), db.collection('payments').createIndex({ ref: 1 })]).catch(() => (indexed = false))
+    Promise.all([col.createIndex({ status: 1, createdAt: 1 }), col.createIndex({ resId: 1, status: 1 }), db.collection('payments').createIndex({ ref: 1 })]).catch(() => (indexed = false))
   }
   return col
 }
@@ -90,18 +93,62 @@ const validEmail = (e?: string) => !!e && /^\S+@\S+\.\S+$/.test(e)
 
 /** Starts checkout for a new website booking. The amount comes from the server's own quote. */
 export async function startBookingCheckout(booking: unknown): Promise<CheckoutStart> {
+  if (payMode() === 'off') return { ok: false, error: UNAVAILABLE, status: 503 }
+  await sweepHolds()
+  // Holds the room for the length of the payment, so a second guest is told it is sold out before
+  // paying, instead of paying and being refunded.
   const check = await runCommand(WEB_ACTOR, 'web.checkout', booking, { system: true, internal: true })
   if (!check.ok) return { ok: false, error: check.error, status: check.server ? 500 : 422 }
   const b = booking as WebBookInput
-  return begin(
-    { kind: 'booking', source: 'web', amount: check.dueNow as number, email: b.guest.email.trim().toLowerCase(), booking: b },
+  const resId = check.resId as string
+  const start = await begin(
+    { kind: 'booking', source: 'web', amount: check.dueNow as number, email: b.guest.email.trim().toLowerCase(), booking: b, resId },
     { guest: `${b.guest.firstName} ${b.guest.lastName}`, room_type: check.typeName, check_in: b.checkIn, check_out: b.checkOut },
   )
+  if (!start.ok) await releaseNow(resId)
+  return start
+}
+
+const releaseNow = (resId: string) =>
+  runCommand(WEB_ACTOR, 'hold.release', { resId, now: true }, { system: true, internal: true }).catch((e) => console.error('[paystack] release hold', resId, (e as Error).message))
+
+/**
+ * The guest closed Paystack without paying: release the room at once instead of after the grace
+ * period. Paystack is asked first, so a payment that did go through is posted, never dropped.
+ */
+export async function abandonCheckout(reference: string): Promise<PayOutcome> {
+  const col = await intents()
+  const intent = await col.findOne({ _id: reference })
+  if (!intent) return { status: 'unknown' }
+  if (intent.kind !== 'booking' || !intent.resId || intent.status !== 'pending') return outcome(intent)
+  if (intent.mode !== 'simulated') {
+    const tx = await verify(reference).catch(() => null)
+    if (tx?.status === 'success') return fulfil(reference)
+  }
+  // Stays pending, so a payment that still lands later is posted (re-booked, or refunded if sold out).
+  const marked = await col.updateOne({ _id: reference, status: 'pending' }, { $set: { abandonedAt: new Date() } })
+  if (marked.modifiedCount) await releaseNow(intent.resId)
+  return { status: 'unpaid', kind: intent.kind }
+}
+
+export type ReserveResult =
+  | { ok: true; code: string; typeName: string; total: number; deposit: number; until: string; payUrl: string }
+  | { ok: false; error: string; status?: number }
+
+/** "Reserve now, pay later": holds the room without taking money. Pricing is the server's own. */
+export async function startReservation(booking: unknown): Promise<ReserveResult> {
+  // A guest who cannot pay online could never secure the hold.
+  if (payMode() === 'off') return { ok: false, error: UNAVAILABLE, status: 503 }
+  await sweepHolds()
+  const r = await runCommand(WEB_ACTOR, 'web.reserve', booking, { system: true, internal: true })
+  if (!r.ok) return { ok: false, error: r.error, status: r.server ? 500 : 422 }
+  return { ok: true, code: r.code as string, typeName: r.typeName as string, total: r.total as number, deposit: r.deposit as number, until: r.until as string, payUrl: r.payUrl as string }
 }
 
 /** Starts checkout for a balance on an existing booking (guest portal or a staff payment link). */
-export async function startBalanceCheckout(resId: string, source: 'portal' | 'link', cap?: number): Promise<CheckoutStart> {
-  const due = await runCommand(WEB_ACTOR, 'portal.balance', { resId, cap }, { system: true, internal: true })
+export async function startBalanceCheckout(resId: string, source: 'portal' | 'link', cap?: number, option?: 'full' | 'deposit'): Promise<CheckoutStart> {
+  await sweepHolds()
+  const due = await runCommand(WEB_ACTOR, 'portal.balance', { resId, cap, option }, { system: true, internal: true })
   if (!due.ok) return { ok: false, error: due.error, status: due.server ? 500 : 422 }
   const settings = (await getSettings()) as Settings
   const email = validEmail(due.email as string) ? (due.email as string) : settings.hotel.email
@@ -173,7 +220,7 @@ export async function fulfil(reference: string): Promise<PayOutcome> {
   try {
     r =
       intent.kind === 'booking'
-        ? await runCommand(WEB_ACTOR, 'web.book', { ...intent.booking, payment: { ref: reference, amount: paid } }, { system: true, internal: true })
+        ? await runCommand(WEB_ACTOR, 'web.book', { ...intent.booking, resId: intent.resId, payment: { ref: reference, amount: paid } }, { system: true, internal: true })
         : await runCommand(WEB_ACTOR, 'portal.recordPayment', { resId: intent.resId, payment: { ref: reference, amount: paid } }, { system: true, internal: true })
   } catch (e) {
     r = { ok: false, error: String((e as Error).message), server: true }
