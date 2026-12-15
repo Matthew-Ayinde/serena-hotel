@@ -76,7 +76,7 @@ async function sellable(typeId) {
 
 async function race(name, kinds) {
   const { base, type } = await lastRoomWindow()
-  const go = (kind) => (kind === 'pay' ? call('/api/public/book', { ...base, guest: guest(), pay: 'deposit' }) : call('/api/public/reserve', { ...base, guest: guest() }))
+  const go = (kind) => (kind === 'pay' ? call('/api/public/book', { ...base, guest: guest() }) : call('/api/public/reserve', { ...base, guest: guest() }))
   const out = await Promise.all(kinds.map(go))
   const won = out.filter((r) => r.ok)
   const lost = out.filter((r) => !r.ok)
@@ -101,7 +101,7 @@ await race('pay now × reserve', Array.from({ length: RACERS }, (_, i) => (i % 2
   const ab = await call('/api/pay/abandon', { reference: won.reference })
   const q = await call(`/api/public/quote?in=${base.checkIn}&out=${base.checkOut}`)
   check('closing Paystack puts the room straight back on sale', ab.ok && q.types.find((t) => t.id === base.typeId).left === 1, { ab, left: q.types.find((t) => t.id === base.typeId).left })
-  const again = await Promise.all(Array.from({ length: RACERS }, () => call('/api/public/book', { ...base, guest: guest(), pay: 'deposit' })))
+  const again = await Promise.all(Array.from({ length: RACERS }, () => call('/api/public/book', { ...base, guest: guest() })))
   check('and the next race still has exactly one winner', again.filter((r) => r.ok).length === 1, again.map((r) => (r.ok ? 'ok' : r.error)))
 }
 

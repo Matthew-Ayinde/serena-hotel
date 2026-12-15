@@ -4,6 +4,7 @@ import { fmtDate, nightsBetween, nowISO, shift } from '../../dates'
 import { naira, plural } from '../../format'
 import { phoneKey } from '../../guests'
 import { fmtDeadline } from '../../holds'
+import { stayTerms } from '../../policies'
 import { stayQuote, withTaxes } from '../../pricing'
 import { promoValid, quoteStay, type RateBook } from '../../rates'
 import type { DayRule, Dept, Group, Guest, Promo, Reservation, Room, RoomType, Season, Source } from '../../types'
@@ -17,6 +18,7 @@ import {
   def,
   fail,
   findClash,
+  folio,
   getRes,
   guestName,
   isManager,
@@ -214,7 +216,6 @@ export async function createReservationCore(ctx: Ctx, input: NewReservationInput
       adults: res.adults,
       plan: planLabel(ctx, res.ratePlan),
       total,
-      deposit: opts.hold.deposit,
       until: opts.hold.until,
       payUrl,
       portalUrl: portalUrl(code),
@@ -376,30 +377,24 @@ export const reservationCommands = {
     },
   }),
 
+  /** Payments are non-refundable (see lib/policies.ts): cancelling keeps whatever was paid on the folio. */
   'reservation.cancel': def({
     screens: ['reservations', 'front-desk'],
-    schema: z.object({ id: z.string(), reason: z.string().min(2).max(200), waiveFee: z.boolean().optional() }),
-    async run(ctx, { id, reason, waiveFee }) {
+    schema: z.object({ id: z.string(), reason: z.string().min(2).max(200) }),
+    async run(ctx, { id, reason }) {
       const res = await getRes(ctx, id)
       if (res.status !== 'confirmed') fail('Only confirmed bookings can be cancelled.')
-      const hoursUntil = (new Date(`${res.checkIn}T${ctx.settings.hotel.checkInTime}:00+01:00`).getTime() - Date.now()) / 3_600_000
-      let fee = hoursUntil < ctx.settings.cancellation.freeHours ? res.rate * ctx.settings.cancellation.feeNights : 0
-      if (waiveFee && fee > 0) {
-        if (!isManager(ctx)) fail('Only a manager can waive the cancellation fee.')
-        fee = 0
-      }
-      if (fee > 0) {
-        await ctx.tx.insert('charges', { id: newId('c_'), resId: id, date: ctx.today, time: nowISO(), dept: 'Cancellation', desc: `Late cancellation fee (${plural(ctx.settings.cancellation.feeNights, 'night')})`, amount: fee, by: ctx.user.id })
-      }
+      const noShow = stayTerms(res, ctx.settings.hotel.checkInTime).stage === 'closed'
+      const retained = (await folio(ctx, id)).totals.paid
       await ctx.tx.set('reservations', id, { status: 'cancelled', cancelReason: reason })
       const g = await ctx.tx.get<Guest>('guests', res.guestId)
-      ctx.log('Reservations', 'Booking cancelled', `${g ? `${g.firstName} ${g.lastName}` : 'Guest'} · ${reason} · ${fee > 0 ? `fee ${naira(fee)}` : waiveFee ? 'fee waived by manager' : 'no fee'}`, res.code)
+      ctx.log('Reservations', 'Booking cancelled', `${g ? `${g.firstName} ${g.lastName}` : 'Guest'} · ${reason} · ${retained > 0 ? `${naira(retained)} paid, non-refundable` : 'nothing paid'}${noShow ? ' · after check-in time' : ''}`, res.code)
       if (g?.email && /@/.test(g.email)) {
-        const mail = emails.cancellation(ctx.settings.hotel, { first: g.firstName, code: res.code, fee })
+        const mail = emails.cancellation(ctx.settings.hotel, { first: g.firstName, code: res.code, retained, noShow })
         const to = g.email
         ctx.after(() => sendMail({ to, ...mail }))
       }
-      return { fee }
+      return { retained, noShow }
     },
   }),
 

@@ -92,7 +92,7 @@ let day = 20
 const booking = (over = {}) => {
   const checkIn = shift(bd, day)
   day += 3
-  return { guest: { firstName: 'Ada', lastName: 'Eze', email: `ada.${day}@example.com`, phone: '+234 801 234 5678', marketing: false }, typeId: 'DLX', checkIn, checkOut: shift(checkIn, 2), adults: 2, children: 0, ratePlan: 'BB', eta: '15:00', extras: ['pickup'], pay: 'deposit', ...over }
+  return { guest: { firstName: 'Ada', lastName: 'Eze', email: `ada.${day}@example.com`, phone: '+234 801 234 5678', marketing: false }, typeId: 'DLX', checkIn, checkOut: shift(checkIn, 2), adults: 2, children: 0, ratePlan: 'RO', eta: '15:00', extras: ['pickup'], ...over }
 }
 
 /* ── 1. Happy path: checkout → unpaid → paid → booked once ─────────────────── */
@@ -114,7 +114,7 @@ check('reservation is confirmed and from the website', r1?.status === 'confirmed
 check('the held booking became the booking (hold lifted)', r1?._id === held1?.resId && !r1?.hold, r1?.hold)
 const p1 = await db.collection('payments').findOne({ ref: s1.reference })
 check('payment posted with the Paystack reference and real amount', p1?.method === 'Paystack' && p1?.amount === s1.amount && p1?.resId === r1?._id, p1)
-check('deposit leaves a balance', v1.result.total > v1.result.paid, v1.result)
+check('pay now charges the full stay total', v1.result.total === v1.result.paid, v1.result)
 
 /* ── 2. Idempotency: verify again, webhook, and a burst in parallel ────────── */
 const v1b = await call('/api/pay/verify', { reference: s1.reference })
@@ -123,7 +123,7 @@ const wh1 = await webhook({ event: 'charge.success', data: { reference: s1.refer
 check('webhook after verify → 200', wh1.http === 200, wh1)
 check('still exactly one payment', (await paymentsFor(s1.reference)) === 1)
 
-const s2 = await call('/api/public/book', booking({ pay: 'full' }))
+const s2 = await call('/api/public/book', booking())
 payOnPaystack(s2.reference)
 const resCount = await db.collection('reservations').countDocuments({})
 const burst = await Promise.all([

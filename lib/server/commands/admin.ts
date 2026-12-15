@@ -344,7 +344,7 @@ export const adminCommands = {
     }),
     async run(ctx, { images }) {
       if (new Set(images.map((i) => i.id)).size !== images.length) fail('Each gallery photo needs a unique id.')
-      await setSettings(ctx, { gallery: images.map((i) => ({ ...i, alt: i.alt || i.caption || 'Photo of Serena Hotel and Suites', caption: i.caption || undefined })) })
+      await setSettings(ctx, { gallery: images.map((i) => ({ ...i, alt: i.alt || i.caption || 'Photo of Serena Hotel & Suites', caption: i.caption || undefined })) })
       ctx.log('Settings', 'Website gallery updated', `${images.length} photo${images.length === 1 ? '' : 's'}`)
     },
   }),
@@ -376,7 +376,6 @@ export const adminCommands = {
       serviceRate: z.number().min(0).max(0.3).optional(),
       vatRate: z.number().min(0).max(0.3).optional(),
       levyRate: z.number().min(0).max(0.2).optional(),
-      cancellation: z.object({ freeHours: z.number().int().min(0).max(720), feeNights: z.number().int().min(0).max(5) }).optional(),
       fees: z.object({ lateCheckout: z.number().int().min(0), earlyCheckin: z.number().int().min(0) }).optional(),
       loyalty: z.object({ pointsPerThousand: z.number().min(0).max(100), nairaPerPoint: z.number().min(0).max(10000) }).optional(),
       pos: z.object({ happyHour: z.object({ enabled: z.boolean(), start: z.string(), end: z.string(), percent: z.number().int().min(0).max(80) }) }).optional(),

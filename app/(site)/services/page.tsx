@@ -9,7 +9,7 @@ import { HALLS_DEFAULT } from "@/lib/defaults";
 
 export const metadata: Metadata = {
   title: "Our Services",
-  description: "Pick-up and drop-off, ample parking, room service, laundry, fast Wi-Fi and breakfast, plus restaurants and bars, Serena Spa, a 24-hour fitness centre, pool, wedding and conference venues, airport transfers, concierge, laundry and more at Serena Hotel and Suites, Lagos.",
+  description: "Complimentary breakfast, 24-hour electricity, free Wi-Fi, CCTV security and free parking, plus a restaurant, VIP restaurant and bar, outdoor bar, 24-hour laundry, boardroom, spa and airport pickup and drop-off at Serena Hotel & Suites, Lagos.",
   alternates: { canonical: "/services" },
   openGraph: { images: ["/images/serena/boardroom.jpg"] },
 };
@@ -17,9 +17,9 @@ export const metadata: Metadata = {
 export default function ServicesPage() {
   return (
     <>
-      <PageHero eyebrow="Our services" title="Everything you need, nothing you don't." body="From the first airport pickup to the last cocktail on the terrace, every detail of your stay is taken care of." image="/images/serena/boardroom.jpg" />
+      <PageHero eyebrow="Our services" title="Everything you need, nothing you don't." body="From the airport pickup to breakfast on the morning you leave, every detail of your stay is taken care of." image="/images/serena/boardroom.jpg" />
       <section id="facilities" className="mx-auto max-w-7xl scroll-mt-24 px-5 pt-24 sm:px-8">
-        <SectionHeading center eyebrow="Hotel facilities" title="The essentials, done well." body="Pick-up and drop-off, ample parking, room service, laundry, fast internet and breakfast, ready from the moment you arrive." />
+        <SectionHeading center eyebrow="Hotel facilities" title="The essentials, done well." body="Free: breakfast, Wi-Fi, parking, CCTV security and 24-hour electricity. Paid: restaurant and bars, 24-hour laundry, boardroom, spa, and airport pickup and drop-off." />
         <Facilities />
       </section>
       <section className="mx-auto max-w-7xl space-y-24 px-5 py-24 sm:px-8">
@@ -39,8 +39,8 @@ export default function ServicesPage() {
                   ))}
                 </ul>
               )}
-              <Link href={s.id === "events" ? "/contact?subject=Event%20enquiry" : s.id === "transport" ? "/book" : "/contact"} className="group mt-7 inline-flex items-center gap-2 text-[14px] font-semibold">
-                {s.id === "events" ? "Request a quote" : s.id === "transport" ? "Add to your booking" : "Ask our concierge"} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+              <Link href={s.id === "events" ? "/contact?subject=Boardroom%20enquiry" : s.id === "transport" ? "/book" : "/contact"} className="group mt-7 inline-flex items-center gap-2 text-[14px] font-semibold">
+                {s.id === "events" ? "Request a quote" : s.id === "transport" ? "Add to your booking" : "Ask reception"} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
           </article>
@@ -48,7 +48,7 @@ export default function ServicesPage() {
       </section>
       <section className="bg-sunken py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <SectionHeading eyebrow="Also at your service" title="The little things, handled." />
+          <SectionHeading eyebrow="Good to know" title="The little things, handled." />
           <div className="grid-cols-1 mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {SMALL_SERVICES.map((s) => (
               <div key={s.title} className="rounded-2xl border border-line bg-surface p-6">
@@ -61,7 +61,7 @@ export default function ServicesPage() {
         </div>
       </section>
       <section className="mx-auto max-w-3xl px-5 py-24 sm:px-8">
-        <SectionHeading center eyebrow="Good to know" title="Frequently asked questions." />
+        <SectionHeading center eyebrow="Questions" title="Frequently asked questions." />
         <div className="mt-12 divide-y divide-line border-y border-line">
           {FAQ.map((f) => (
             <details key={f.q} className="group py-5">

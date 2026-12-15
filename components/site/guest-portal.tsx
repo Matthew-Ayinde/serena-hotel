@@ -8,15 +8,15 @@ import { Callout, Checkbox, Field, Input, Select, Spinner, Textarea, cn } from '
 import { ID_TYPES } from '@/lib/defaults'
 import { fmtDate, nightsBetween, shift } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
+import { clock, stayTerms } from '@/lib/policies'
 import type { HotelProfile, Reservation } from '@/lib/types'
-import { HoldBanner, HoldExpired, PayChoice } from './hold'
+import { HoldBanner, HoldExpired } from './hold'
 import { SiteLoader } from './loader'
 import { confirmPayment, openCheckout, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
 
 type Booking = {
   hotel: HotelProfile
   today: string
-  cancellation: { freeHours: number; feeNights: number }
   reservation: Reservation & { plan: string; nights: number; typeName?: string; image?: string }
   guest: { firstName: string; lastName: string; email: string; phone: string }
   charges: { date: string; desc: string; amount: number }[]
@@ -24,7 +24,7 @@ type Booking = {
   totals: { total: number; paid: number; balance: number }
   surveyDone: boolean
   checkout?: { mode: PayMode }
-  hold?: { until: string; deposit: number; depositDue: number; active: boolean; expired: boolean }
+  hold?: { until: string; active: boolean; expired: boolean }
 }
 
 async function post(url: string, body: unknown) {
@@ -50,7 +50,6 @@ export function GuestPortal() {
   const [notice, setNotice] = useState<string>()
   const [panel, setPanel] = useState<null | 'checkin' | 'dates' | 'cancel'>(null)
   const [paying, setPaying] = useState<false | 'starting' | 'popup' | 'confirming'>(false)
-  const [option, setOption] = useState<'full' | 'deposit'>('full')
 
   const load = useCallback(async () => {
     const r = await fetch('/api/portal/booking', { cache: 'no-store' }).then((x) => x.json()).catch(() => ({ ok: false }))
@@ -101,7 +100,7 @@ export function GuestPortal() {
     setPaying('starting')
     setError(undefined)
     setNotice(undefined)
-    const start = (await post('/api/portal/pay', { option: b?.hold?.active ? option : 'full' })) as CheckoutStart
+    const start = (await post('/api/portal/pay', {})) as CheckoutStart
     if (!start.ok) {
       setPaying(false)
       return setError(start.error)
@@ -157,11 +156,10 @@ export function GuestPortal() {
   const r = b.reservation
   const upcoming = r.status === 'confirmed'
   const canCheckIn = upcoming && r.checkIn <= shift(b.today, 7) && !r.preCheckIn
-  const hoursUntil = (new Date(`${r.checkIn}T${b.hotel.checkInTime}:00+01:00`).getTime() - Date.now()) / 3_600_000
-  const fee = hoursUntil < b.cancellation.freeHours ? r.rate * b.cancellation.feeNights : 0
+  const terms = stayTerms(r, b.hotel.checkInTime)
   const held = !!b.hold?.active
+  const unpaid = held && b.totals.paid <= 0
   const statusLabel = held ? 'Reserved · awaiting payment' : b.hold?.expired ? 'Expired' : { confirmed: 'Confirmed', checked_in: 'In house', checked_out: 'Completed', cancelled: 'Cancelled', no_show: 'No-show' }[r.status]
-  const payAmount = held && option === 'deposit' ? b.hold!.depositDue : b.totals.balance
 
   return (
     <section className="mx-auto max-w-5xl px-5 pt-32 pb-24 sm:px-8">
@@ -183,8 +181,8 @@ export function GuestPortal() {
             <h2 className="font-display text-[28px]">{r.typeName}</h2>
             <p className="text-[13px] text-ink-2">{r.plan} · {plural(r.adults, 'adult')}{r.children ? `, ${plural(r.children, 'child', 'children')}` : ''}</p>
             <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-5 text-[14px] sm:grid-cols-3">
-              <div><div className="text-xs text-ink-3">Check-in</div><div className="font-medium">{fmtDate(r.checkIn, 'EEE d MMM yyyy')}</div><div className="text-xs text-ink-3">from {b.hotel.checkInTime}</div></div>
-              <div><div className="text-xs text-ink-3">Check-out</div><div className="font-medium">{fmtDate(r.checkOut, 'EEE d MMM yyyy')}</div><div className="text-xs text-ink-3">by {b.hotel.checkOutTime}</div></div>
+              <div><div className="text-xs text-ink-3">Check-in</div><div className="font-medium">{fmtDate(r.checkIn, 'EEE d MMM yyyy')}</div><div className="text-xs text-ink-3">from {clock(b.hotel.checkInTime)}</div></div>
+              <div><div className="text-xs text-ink-3">Check-out</div><div className="font-medium">{fmtDate(r.checkOut, 'EEE d MMM yyyy')}</div><div className="text-xs text-ink-3">by {clock(b.hotel.checkOutTime)}</div></div>
               <div><div className="text-xs text-ink-3">Nights</div><div className="font-medium">{r.nights}</div></div>
             </div>
             {r.preCheckIn && <Callout tone="ok" className="mt-5">Online check-in done. Arrival around {r.preCheckIn.eta}. Your key will be ready at the desk.</Callout>}
@@ -199,9 +197,8 @@ export function GuestPortal() {
             </dl>
             {b.totals.balance > 0 && (r.status === 'confirmed' || r.status === 'checked_in') && (
               <>
-                {held && <div className="mt-5"><PayChoice full={b.totals.balance} deposit={b.hold!.depositDue} value={option} onChange={setOption} /></div>}
                 <button type="button" disabled={busy || !!paying || b.checkout?.mode === 'off'} onClick={payBalance} aria-busy={!!paying} className={cn(btn, 'mt-5 w-full bg-gold text-on-gold hover:bg-gold-hover')}>
-                  {paying ? <><Spinner />{paying === 'confirming' ? 'Confirming payment…' : paying === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><CreditCard className="size-4" />{held ? `Pay ${naira(payAmount)} to secure your room` : `Pay ${naira(b.totals.balance)} with Paystack`}</>}
+                  {paying ? <><Spinner />{paying === 'confirming' ? 'Confirming payment…' : paying === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><CreditCard className="size-4" />{held ? `Pay ${naira(b.totals.balance)} to secure your room` : `Pay ${naira(b.totals.balance)} with Paystack`}</>}
                 </button>
                 {b.checkout?.mode === 'test' && <p className="mt-2 text-center text-xs text-ink-3">Test mode: card 4084 0840 8408 4081, any future expiry, CVV 408.</p>}
                 {b.checkout?.mode === 'simulated' && <p className="mt-2 text-center text-xs text-ink-3">Demo mode: the payment is simulated.</p>}
@@ -212,7 +209,7 @@ export function GuestPortal() {
           {upcoming && (
             <div className="grid gap-2">
               {canCheckIn && !held && <button type="button" onClick={() => setPanel('checkin')} className={cn(btn, 'bg-ink text-canvas')}><CheckCircle2 className="size-4" />Check in online</button>}
-              <button type="button" onClick={() => setPanel('dates')} className={cn(btn, 'border border-line-strong hover:bg-sunken')}><CalendarClock className="size-4" />Change dates</button>
+              {terms.canMove && <button type="button" onClick={() => setPanel('dates')} className={cn(btn, 'border border-line-strong hover:bg-sunken')}><CalendarClock className="size-4" />Change dates</button>}
               <button type="button" onClick={() => setPanel('cancel')} className={cn(btn, 'text-danger hover:bg-danger-soft')}><XCircle className="size-4" />Cancel booking</button>
             </div>
           )}
@@ -224,11 +221,21 @@ export function GuestPortal() {
       {panel === 'cancel' && (
         <div className="mt-6 rounded-[22px] border border-danger/30 bg-danger-soft p-6 text-danger">
           <h3 className="font-display text-[26px]">Cancel this booking?</h3>
-          <p className="mt-1 text-[14px]">{held ? 'Nothing has been paid on this reservation, so there is no fee. The room will be released straight away.' : fee > 0 ? `You are within ${b.cancellation.freeHours} hours of arrival, so a fee of ${naira(fee)} applies.` : 'Free cancellation applies. Any payment will be refunded within 5 working days.'}</p>
-          <div className="mt-4 flex gap-2">
-            <button type="button" disabled={busy} onClick={() => act('portal.cancel', {}, held ? 'Your reservation has been cancelled and the room released. A confirmation is on its way.' : 'Your booking has been cancelled. A confirmation is on its way.')} className={cn(btn, 'bg-danger text-white')}>{busy && <Spinner />}Cancel booking</button>
+          <p className="mt-1 text-[14px]">
+            {unpaid
+              ? 'Nothing has been paid on this reservation, so there is nothing to lose. The room will be released straight away.'
+              : terms.stage === 'closed'
+                ? `The check-in time of ${clock(b.hotel.checkInTime)} on your arrival day has passed, so cancelling now is treated as a no-show. The ${naira(b.totals.paid)} paid is not refundable.`
+                : terms.canMove
+                  ? `Payments are non-refundable, so cancelling forfeits the ${naira(b.totals.paid)} paid. Instead, you can move your stay to another date, subject to availability.`
+                  : `${terms.reason} Cancelling forfeits the ${naira(b.totals.paid)} paid.`}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {!unpaid && terms.canMove && <button type="button" onClick={() => setPanel('dates')} className={cn(btn, 'bg-ink text-canvas')}><CalendarClock className="size-4" />Move my dates instead</button>}
+            <button type="button" disabled={busy} onClick={() => act('portal.cancel', {}, unpaid ? 'Your reservation has been cancelled and the room released. A confirmation is on its way.' : 'Your booking has been cancelled. A confirmation is on its way.')} className={cn(btn, 'bg-danger text-white')}>{busy && <Spinner />}{unpaid ? 'Cancel reservation' : 'Cancel without refund'}</button>
             <button type="button" onClick={() => setPanel(null)} className={cn(btn, 'border border-danger/30')}>Keep it</button>
           </div>
+          <p className="mt-3 text-xs">See our <a href="/policies#cancellation" className="underline">cancellation policy</a>.</p>
         </div>
       )}
     </section>
@@ -236,13 +243,13 @@ export function GuestPortal() {
 }
 
 function CheckinPanel({ busy, onClose, onSubmit }: { busy: boolean; onClose: () => void; onSubmit: (p: Record<string, unknown>) => void }) {
-  const [f, setF] = useState({ eta: '15:00', idType: ID_TYPES[0]!, idNumber: '', requests: '', pickup: false })
+  const [f, setF] = useState({ eta: '14:00', idType: ID_TYPES[0]!, idNumber: '', requests: '', pickup: false })
   return (
     <div className="mt-6 rounded-[22px] border border-line bg-surface p-6">
       <h3 className="font-display text-[28px]">Check in online</h3>
       <p className="mt-1 text-[14px] text-ink-2">Save time at the desk. Bring the same ID with you.</p>
       <div className="grid-cols-1 mt-5 grid gap-4 sm:grid-cols-3">
-        <Field label="Arrival time"><Select value={f.eta} onChange={(e) => setF({ ...f, eta: e.target.value })} className="h-11">{['10:00', '12:00', '14:00', '15:00', '17:00', '19:00', '21:00', '23:00'].map((t) => <option key={t}>{t}</option>)}</Select></Field>
+        <Field label="Arrival time"><Select value={f.eta} onChange={(e) => setF({ ...f, eta: e.target.value })} className="h-11">{['13:00', '14:00', '15:00', '17:00', '19:00', '21:00', '23:00'].map((t) => <option key={t}>{t}</option>)}</Select></Field>
         <Field label="ID document"><Select value={f.idType} onChange={(e) => setF({ ...f, idType: e.target.value })} className="h-11">{ID_TYPES.map((t) => <option key={t}>{t}</option>)}</Select></Field>
         <Field label="ID number"><Input value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: e.target.value })} className="h-11" /></Field>
       </div>
@@ -262,7 +269,7 @@ function DatesPanel({ r, today, busy, onClose, onSubmit }: { r: Reservation; tod
   return (
     <div className="mt-6 rounded-[22px] border border-line bg-surface p-6">
       <h3 className="font-display text-[28px]">Change your dates</h3>
-      <p className="mt-1 text-[14px] text-ink-2">We check availability and reprice the stay at today&apos;s rates.</p>
+      <p className="mt-1 text-[14px] text-ink-2">Subject to availability. The stay is repriced for your new dates. If they cost more, the difference is added to your balance; payments already made are not refunded.</p>
       <div className="grid-cols-1 mt-5 grid gap-4 sm:grid-cols-2">
         <Field label="Check-in"><Input type="date" min={today} value={checkIn} onChange={(e) => { setIn(e.target.value); if (checkOut <= e.target.value) setOut(shift(e.target.value, 1)) }} className="h-11" /></Field>
         <Field label="Check-out" hint={`${plural(Math.max(0, nightsBetween(checkIn, checkOut)), 'night')}`}><Input type="date" min={shift(checkIn, 1)} value={checkOut} onChange={(e) => setOut(e.target.value)} className="h-11" /></Field>

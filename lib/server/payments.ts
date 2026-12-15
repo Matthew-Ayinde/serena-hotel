@@ -132,23 +132,23 @@ export async function abandonCheckout(reference: string): Promise<PayOutcome> {
 }
 
 export type ReserveResult =
-  | { ok: true; code: string; typeName: string; total: number; deposit: number; until: string; payUrl: string }
+  | { ok: true; code: string; typeName: string; total: number; until: string; payUrl: string }
   | { ok: false; error: string; status?: number }
 
-/** "Reserve now, pay later": holds the room without taking money. Pricing is the server's own. */
+/** "Reserve": holds the room without taking money until it is paid in full. Pricing is the server's own. */
 export async function startReservation(booking: unknown): Promise<ReserveResult> {
   // A guest who cannot pay online could never secure the hold.
   if (payMode() === 'off') return { ok: false, error: UNAVAILABLE, status: 503 }
   await sweepHolds()
   const r = await runCommand(WEB_ACTOR, 'web.reserve', booking, { system: true, internal: true })
   if (!r.ok) return { ok: false, error: r.error, status: r.server ? 500 : 422 }
-  return { ok: true, code: r.code as string, typeName: r.typeName as string, total: r.total as number, deposit: r.deposit as number, until: r.until as string, payUrl: r.payUrl as string }
+  return { ok: true, code: r.code as string, typeName: r.typeName as string, total: r.total as number, until: r.until as string, payUrl: r.payUrl as string }
 }
 
 /** Starts checkout for a balance on an existing booking (guest portal or a staff payment link). */
-export async function startBalanceCheckout(resId: string, source: 'portal' | 'link', cap?: number, option?: 'full' | 'deposit'): Promise<CheckoutStart> {
+export async function startBalanceCheckout(resId: string, source: 'portal' | 'link', cap?: number): Promise<CheckoutStart> {
   await sweepHolds()
-  const due = await runCommand(WEB_ACTOR, 'portal.balance', { resId, cap, option }, { system: true, internal: true })
+  const due = await runCommand(WEB_ACTOR, 'portal.balance', { resId, cap }, { system: true, internal: true })
   if (!due.ok) return { ok: false, error: due.error, status: due.server ? 500 : 422 }
   const settings = (await getSettings()) as Settings
   const email = validEmail(due.email as string) ? (due.email as string) : settings.hotel.email

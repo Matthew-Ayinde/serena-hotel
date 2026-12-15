@@ -9,7 +9,8 @@ import { fmtDate, fmtDateTime, nightsBetween } from '@/lib/dates'
 import { maskId, naira, plural } from '@/lib/format'
 import { fmtDeadline, holdActive, timeLeft } from '@/lib/holds'
 import { stayQuote } from '@/lib/pricing'
-import { useFolio, useLookups, useTaxes, useToday, useUser } from '@/lib/client/hooks'
+import { cancellationSummary, GROUP_MIN_ROOMS, GROUP_PENALTY_PERCENT, stayTerms } from '@/lib/policies'
+import { useFolio, useLookups, useTaxes, useToday } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
 import { CheckInModal } from './check-in'
@@ -107,7 +108,7 @@ function Drawer({ resId, onClose }: { resId: string; onClose: () => void }) {
             {holdActive(res) && (
               <KeyValue label="Payment deadline">
                 <span className="text-warn">{fmtDeadline(res.hold!.until)} · {timeLeft(res.hold!.until)} left</span>
-                <span className="block text-xs text-ink-3">{res.hold!.checkout ? `The guest is paying ${naira(res.hold!.deposit)} on Paystack now. The room is held for them, and released automatically if the payment does not complete.` : `Reserved online without payment. Released automatically unless at least ${naira(res.hold!.deposit)} is paid.`}</span>
+                <span className="block text-xs text-ink-3">{res.hold!.checkout ? `The guest is paying ${naira(res.hold!.deposit)} on Paystack now. The room is held for them, and released automatically if the payment does not complete.` : `Reserved online without payment. Guaranteed only once ${naira(res.hold!.deposit)} (the full total) is paid; released automatically otherwise.`}</span>
               </KeyValue>
             )}
             {res.cancelReason && <KeyValue label="Cancellation">{res.cancelReason}</KeyValue>}
@@ -230,16 +231,13 @@ const REASONS = ['Guest changed travel plans', 'Duplicate booking', 'Found cheap
 
 function CancelModal({ resId, onClose, onDone }: { resId: string; onClose: () => void; onDone: () => void }) {
   const res = useHotel((s) => s.reservations.find((r) => r.id === resId))!
-  const policy = useHotel((s) => s.settings!.cancellation)
   const checkInTime = useHotel((s) => s.settings!.hotel.checkInTime)
-  const user = useUser()!
+  const paid = useHotel((s) => s.payments.filter((p) => p.resId === resId).reduce((sum, p) => sum + p.amount, 0))
   const run = useHotel((s) => s.run)
   const look = useLookups()
   const [reason, setReason] = useState(REASONS[0]!)
-  const [waive, setWaive] = useState(false)
   const [busy, setBusy] = useState(false)
-  const hoursUntil = (new Date(`${res.checkIn}T${checkInTime}:00+01:00`).getTime() - Date.now()) / 3_600_000
-  const fee = hoursUntil < policy.freeHours ? res.rate * policy.feeNights : 0
+  const terms = stayTerms(res, checkInTime)
   return (
     <Modal
       open
@@ -255,10 +253,10 @@ function CancelModal({ resId, onClose, onDone }: { resId: string; onClose: () =>
             loading={busy}
             onClick={async () => {
               setBusy(true)
-              const r = await run<{ fee: number }>('reservation.cancel', { id: resId, reason, waiveFee: waive })
+              const r = await run<{ retained: number }>('reservation.cancel', { id: resId, reason })
               setBusy(false)
               if (!r.ok) return toast.error('Not cancelled', r.error)
-              toast.success(`${res.code} cancelled`, r.fee > 0 ? `Late cancellation fee of ${naira(r.fee)} posted to the folio.` : 'No cancellation fee. The room is back on sale.')
+              toast.success(`${res.code} cancelled`, r.retained > 0 ? `${naira(r.retained)} paid stays on the folio (non-refundable). The room is back on sale.` : 'Nothing was paid. The room is back on sale.')
               onDone()
             }}
           >
@@ -276,15 +274,10 @@ function CancelModal({ resId, onClose, onDone }: { resId: string; onClose: () =>
       </Field>
       <div className="mt-4 rounded-lg border border-line bg-sunken px-3 py-2.5 text-[13px]">
         <div className="font-medium">Cancellation policy</div>
-        <div className="text-ink-2">
-          Free until {policy.freeHours} hours before arrival. After that, {plural(policy.feeNights, 'night')} ({naira(res.rate * policy.feeNights)}) is charged.
-        </div>
-        <div className={fee && !waive ? 'mt-1 font-medium text-danger' : 'mt-1 font-medium text-ok'}>{fee && !waive ? `Fee applies: ${naira(fee)}` : fee ? 'Fee waived by manager' : 'No fee applies.'}</div>
-        {fee > 0 && user.role === 'manager' && (
-          <label className="mt-2 flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={waive} onChange={(e) => setWaive(e.target.checked)} className="accent-[var(--gold)]" /> Waive the fee (manager)
-          </label>
-        )}
+        <div className="text-ink-2">{cancellationSummary(checkInTime)}</div>
+        {terms.stage === 'open' && terms.canMove && paid > 0 && <div className="mt-1 text-ink-2">Offer the guest a date change (Amend) before cancelling.</div>}
+        {terms.stage === 'closed' && <div className="mt-1 text-ink-2">Check-in time has passed: this counts as a no-show. Groups of {GROUP_MIN_ROOMS}+ rooms: {GROUP_PENALTY_PERCENT}% penalty on the total paid.</div>}
+        <div className={paid > 0 ? 'mt-1 font-medium text-danger' : 'mt-1 font-medium text-ok'}>{paid > 0 ? `${naira(paid)} paid is not refunded.` : 'Nothing paid. No charge applies.'}</div>
       </div>
     </Modal>
   )

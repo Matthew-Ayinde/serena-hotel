@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { cn } from '@/components/ui'
 import { fmtDeadline, timeLeft } from '@/lib/holds'
-import { naira } from '@/lib/format'
 
 /** Re-renders every `ms` so countdowns stay live. */
 export function useNow(ms = 30_000) {
@@ -35,7 +34,7 @@ export function HoldBanner({ until, onExpire, className, children }: { until: st
             <div className={cn('text-[13px] font-semibold', urgent ? 'text-warn' : 'text-gold-ink')}>{over ? 'Payment deadline reached' : 'Reserved: awaiting payment'}</div>
             <div className="mt-0.5 text-[15px] font-semibold text-ink">Pay by {fmtDeadline(until)}</div>
             <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
-              {over ? 'We are releasing this reservation now. Refresh in a moment for its status.' : 'Your room is held, and nothing has been charged. If payment is not received by the deadline, the reservation is cancelled automatically at no cost and the room is released.'}
+              {over ? 'We are releasing this reservation now. Refresh in a moment for its status.' : 'Your room is held, and nothing has been charged. Your reservation is guaranteed once it is paid in full. If payment is not received by the deadline, it is cancelled automatically at no cost and the room is released.'}
             </p>
           </div>
         </div>
@@ -63,26 +62,6 @@ export function HoldExpired({ rebookUrl, className }: { rebookUrl: string; class
           <Link href={rebookUrl} className="mt-4 inline-flex h-10 items-center rounded-full bg-gold px-5 text-[13px] font-semibold text-on-gold hover:bg-gold-hover">Book again</Link>
         </div>
       </div>
-    </div>
-  )
-}
-
-/** Full balance vs. just enough to secure the hold. */
-export function PayChoice({ full, deposit, value, onChange }: { full: number; deposit: number; value: 'full' | 'deposit'; onChange: (v: 'full' | 'deposit') => void }) {
-  if (deposit <= 0 || deposit >= full) return null
-  const opts = [
-    ['full', 'Pay in full', full, 'Nothing to pay at the hotel'],
-    ['deposit', 'Pay first night', deposit, `Secures your room · ${naira(full - deposit)} at check-in`],
-  ] as const
-  return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="How much to pay">
-      {opts.map(([v, label, amt, note]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={cn('rounded-xl border p-4 text-left', value === v ? 'border-gold bg-gold-soft/50 ring-2 ring-gold/30' : 'border-line bg-surface')}>
-          <div className="text-[13px] font-semibold">{label}</div>
-          <div className="num mt-0.5 font-display text-[22px]">{naira(amt)}</div>
-          <div className="text-[11.5px] text-ink-3">{note}</div>
-        </button>
-      ))}
     </div>
   )
 }

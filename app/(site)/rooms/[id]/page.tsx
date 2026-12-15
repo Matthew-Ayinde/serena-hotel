@@ -7,7 +7,11 @@ import { Suspense } from "react";
 import { BookingBar } from "@/components/site/booking-bar";
 import { ROOM_TYPES_DEFAULT } from "@/lib/defaults";
 import { naira } from "@/lib/format";
+import { BREAKFAST_HOURS, clock } from "@/lib/policies";
 import { siteData } from "@/lib/server/site";
+
+/** Hotel-wide amenities that come free with every room. */
+const INCLUDED = [`Complimentary breakfast (${BREAKFAST_HOURS})`, "Free Wi-Fi", "Free parking", "24-hour electricity", "24-hour CCTV security"];
 
 export function generateStaticParams() {
   return ROOM_TYPES_DEFAULT.map((t) => ({ id: t.id.toLowerCase() }));
@@ -20,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/rooms/[id]">): Pr
   if (!t) return { title: "Room not found" };
   return {
     title: t.name,
-    description: `${t.name}: ${t.size} m², ${t.bed.toLowerCase()}, ${t.view.toLowerCase()}, up to ${t.capacity} guests. ${t.description}`,
+    description: `${t.name}: up to ${t.capacity} guests. ${t.description}`,
     alternates: { canonical: `/rooms/${id}` },
     openGraph: { images: [t.image] },
   };
@@ -60,10 +64,10 @@ async function RoomDetail({ params }: { params: PageProps<"/rooms/[id]">["params
           <Link href="/rooms" className="inline-flex items-center gap-1.5 text-xs text-cream/70 hover:text-gold"><ArrowLeft className="size-3.5" />All rooms</Link>
           <h1 className="mt-4 font-display text-[46px] leading-[1.06] font-normal sm:text-[68px]">{t.name}</h1>
           <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-cream/80">
-            <span className="flex items-center gap-1.5"><Maximize2 className="size-4 text-gold" />{t.size} m²</span>
-            <span className="flex items-center gap-1.5"><BedDouble className="size-4 text-gold" />{t.bed}</span>
+            {!!t.size && <span className="flex items-center gap-1.5"><Maximize2 className="size-4 text-gold" />{t.size} m²</span>}
+            {t.bed && <span className="flex items-center gap-1.5"><BedDouble className="size-4 text-gold" />{t.bed}</span>}
             <span className="flex items-center gap-1.5"><Users className="size-4 text-gold" />Up to {t.capacity} guests</span>
-            <span className="flex items-center gap-1.5"><Mountain className="size-4 text-gold" />{t.view}</span>
+            {t.view && <span className="flex items-center gap-1.5"><Mountain className="size-4 text-gold" />{t.view}</span>}
           </div>
         </div>
       </section>
@@ -75,19 +79,22 @@ async function RoomDetail({ params }: { params: PageProps<"/rooms/[id]">["params
             {t.amenities.map((a) => (
               <li key={a} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-[14px]"><Check className="size-4 text-gold-ink" />{a}</li>
             ))}
-            {["Rain shower and luxury toiletries", "Blackout curtains", "In-room safe", "24-hour in-room dining"].map((a) => (
+          </ul>
+          <h2 className="eyebrow mt-10 text-ink-3">Included with your stay</h2>
+          <ul className="grid-cols-1 mt-5 grid gap-3 sm:grid-cols-2">
+            {INCLUDED.map((a) => (
               <li key={a} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-[14px]"><Check className="size-4 text-gold-ink" />{a}</li>
             ))}
           </ul>
           <div className="grid-cols-1 mt-10 grid gap-4 sm:grid-cols-2">
             <div className="relative aspect-[4/3] overflow-hidden rounded-2xl"><Image src="/images/bathroom.jpg" alt="Bathroom" fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" /></div>
-            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl"><Image src="/images/dining.jpg" alt="In-room dining" fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" /></div>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl"><Image src="/images/dining.jpg" alt="Dining at the hotel restaurant" fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" /></div>
           </div>
         </div>
         <aside className="h-fit rounded-[24px] border border-line bg-surface p-7 lg:sticky lg:top-24">
           <div className="text-xs text-ink-3">From, per night, before tax</div>
           <div className="num mt-1 font-display text-[44px] leading-none">{naira(t.rate)}</div>
-          <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-3"><Clock className="size-3.5" />Check-in from {hotel.checkInTime} · check-out by {hotel.checkOutTime}</p>
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-3"><Clock className="size-3.5" />Check-in from {clock(hotel.checkInTime)} · check-out by {clock(hotel.checkOutTime)}</p>
           <div className="mt-6"><BookingBar compact className="md:flex-col md:divide-x-0 md:divide-y" /></div>
           <Link href={`/book?type=${t.id}`} className="mt-4 flex items-center justify-center gap-2 text-[13px] font-semibold hover:text-gold-ink">Book the {t.name} <ArrowRight className="size-4" /></Link>
         </aside>

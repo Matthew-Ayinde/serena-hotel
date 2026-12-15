@@ -7,7 +7,7 @@ import { ABOUT } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "About Us",
-  description: "The story of Serena Hotel and Suites: a 3-star hotel in Okota, Lagos, built around warm Nigerian hospitality, quiet comfort and local pride.",
+  description: "The story of Serena Hotel & Suites: a 3-star hotel in Okota, Lagos, built around warm Nigerian hospitality, quiet comfort and local pride.",
   alternates: { canonical: "/about" },
   openGraph: { images: ["/images/serena/lounge.png"] },
 };
@@ -42,23 +42,11 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
-      <section className="mx-auto max-w-5xl px-5 py-24 sm:px-8">
-        <SectionHeading center eyebrow="Milestones" title="Our journey so far." />
-        <ol className="relative mt-14 space-y-10 border-l border-gold/50 pl-8 sm:mx-auto sm:max-w-2xl">
-          {ABOUT.milestones.map((m) => (
-            <li key={m.year} className="relative">
-              <span className="absolute top-1.5 -left-[37px] size-3 rounded-full bg-gold ring-4 ring-canvas" />
-              <div className="font-display text-[30px] leading-none text-gold-ink dark:text-gold">{m.year}</div>
-              <p className="mt-2 text-[15px] text-ink-2">{m.text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
       <section className="px-5 pb-24 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-[28px] border border-line bg-surface p-10 sm:flex-row sm:items-center sm:p-14">
           <div>
             <h2 className="font-display text-[36px] leading-tight sm:text-[44px]">Come and see for yourself.</h2>
-            <p className="mt-2 text-[15px] text-ink-2">Book direct for our best rate and free cancellation.</p>
+            <p className="mt-2 text-[15px] text-ink-2">Book direct for our best rate, with breakfast on us.</p>
           </div>
           <Link href="/book" className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-gold px-7 text-[14px] font-semibold text-on-gold hover:bg-gold-hover">Book your stay <ArrowRight className="size-4" /></Link>
         </div>

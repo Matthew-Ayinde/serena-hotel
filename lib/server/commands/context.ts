@@ -183,7 +183,7 @@ export async function projectedTotal(ctx: Ctx, res: Reservation) {
 }
 
 /**
- * "Reserve now, pay later": once enough has been paid (by any channel), the hold is lifted and the
+ * "Reserve": once enough has been paid (by any channel), the hold is lifted and the
  * booking becomes a normal guaranteed reservation. The guest gets the usual confirmation.
  */
 export async function secureHold(ctx: Ctx, res: Reservation, by = ctx.user.id) {

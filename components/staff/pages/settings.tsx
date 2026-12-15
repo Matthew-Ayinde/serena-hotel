@@ -7,6 +7,7 @@ import { Avatar, Badge, Button, Callout, Checkbox, Field, Input, Panel, PageHead
 import { fmtDateTime } from '@/lib/dates'
 import { naira } from '@/lib/format'
 import { withTaxes } from '@/lib/pricing'
+import { hotelPolicies } from '@/lib/policies'
 import { ROLE_LABEL, SCREENS, SCREEN_LABELS } from '@/lib/permissions'
 import type { GalleryImage, HotelProfile, Testimonial, Role, StaffUser } from '@/lib/types'
 import { DEFAULT_GALLERY, DEFAULT_TESTIMONIALS } from '@/lib/defaults'
@@ -83,8 +84,8 @@ function Property() {
           </Field>
         </div>
         <div className="grid-cols-1 mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
-          {(['instagram', 'facebook', 'x', 'tripadvisor'] as const).map((k) => (
-            <Field key={k} label={k === 'x' ? 'X (Twitter)' : k[0]!.toUpperCase() + k.slice(1)}>
+          {(['facebook', 'instagram', 'tiktok'] as const).map((k) => (
+            <Field key={k} label={{ facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' }[k]}>
               <Input value={f.social[k] ?? ''} onChange={(e) => setF({ ...f, social: { ...f.social, [k]: e.target.value } })} placeholder="https://" />
             </Field>
           ))}
@@ -352,8 +353,6 @@ function Policies() {
     service: String(s.serviceRate * 100),
     vat: String(s.vatRate * 100),
     levy: String(s.levyRate * 100),
-    freeHours: String(s.cancellation.freeHours),
-    feeNights: String(s.cancellation.feeNights),
     late: String(s.fees.lateCheckout),
     early: String(s.fees.earlyCheckin),
     ppk: String(s.loyalty.pointsPerThousand),
@@ -365,7 +364,6 @@ function Policies() {
       serviceRate: Number(f.service) / 100,
       vatRate: Number(f.vat) / 100,
       levyRate: Number(f.levy) / 100,
-      cancellation: { freeHours: Number(f.freeHours), feeNights: Number(f.feeNights) },
       fees: { lateCheckout: Number(f.late), earlyCheckin: Number(f.early) },
       loyalty: { pointsPerThousand: Number(f.ppk), nairaPerPoint: Number(f.npp) },
       pos: { happyHour: { ...f.hh, percent: Number(f.hh.percent) } },
@@ -387,13 +385,10 @@ function Policies() {
           <Input value={f.levy} onChange={(e) => setF({ ...f, levy: num(e.target.value) })} />
         </Field>
       </Panel>
-      <Panel icon={CalendarXIcon} title="Cancellation policy" bodyClassName="grid gap-3 p-4 sm:grid-cols-2">
-        <Field label="Free cancellation until (hours before arrival)">
-          <Input value={f.freeHours} onChange={(e) => setF({ ...f, freeHours: num(e.target.value) })} />
-        </Field>
-        <Field label="Late cancellation fee (nights)">
-          <Input value={f.feeNights} onChange={(e) => setF({ ...f, feeNights: num(e.target.value) })} />
-        </Field>
+      <Panel icon={CalendarXIcon} title="Cancellation policy" subtitle="Set by management, published on the website" bodyClassName="p-4">
+        <ul className="list-disc space-y-1 pl-4 text-[13px] text-ink-2">
+          {hotelPolicies(s.hotel).find((p) => p.id === 'cancellation')!.items.map((t) => <li key={t}>{t}</li>)}
+        </ul>
       </Panel>
       <Panel icon={ClockIcon} title="Early and late fees" bodyClassName="grid gap-3 p-4 sm:grid-cols-2">
         <Field label="Late check-out (₦)">

@@ -1,7 +1,7 @@
-import { CarFront, ConciergeBell, Croissant, Shirt, SquareParking, Wifi } from 'lucide-react'
+import { Cctv, Croissant, Shirt, SquareParking, Wifi, Zap } from 'lucide-react'
 import { FACILITIES } from '@/lib/content'
 
-const ICONS = { pickup: CarFront, parking: SquareParking, roomService: ConciergeBell, laundry: Shirt, wifi: Wifi, breakfast: Croissant }
+const ICONS = { parking: SquareParking, laundry: Shirt, wifi: Wifi, breakfast: Croissant, power: Zap, security: Cctv }
 
 /** The six core facilities as a 3 × 2 grid of cards. */
 export function Facilities() {

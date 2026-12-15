@@ -1,5 +1,5 @@
 import { portalResId } from '@/lib/server/auth'
-import { bad, body, handle, json, ready } from '@/lib/server/http'
+import { bad, handle, json, ready } from '@/lib/server/http'
 import { startBalanceCheckout } from '@/lib/server/payments'
 import { clientIp, rateLimit } from '@/lib/server/ratelimit'
 
@@ -10,7 +10,6 @@ export const POST = handle(async (req: Request) => {
   if (!resId) return bad('Your session has expired. Verify your booking again.', 401)
   const rl = await rateLimit(`pay:${clientIp(req)}`, 15, 600)
   if (!rl.ok) return bad('Too many attempts. Please wait a few minutes.', 429)
-  const { option } = await body<{ option?: string }>(req).catch(() => ({ option: undefined }))
-  const r = await startBalanceCheckout(resId, 'portal', undefined, option === 'deposit' ? 'deposit' : 'full')
+  const r = await startBalanceCheckout(resId, 'portal')
   return r.ok ? json(r) : bad(r.error, r.status ?? 422)
 })

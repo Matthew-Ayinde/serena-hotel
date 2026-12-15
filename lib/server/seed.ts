@@ -6,7 +6,7 @@ import {
   HALLS_DEFAULT,
   INSPECTION_CHECKLIST,
   MENU_DEFAULT,
-  ROOMS_PER_TYPE,
+  ROOM_COUNTS,
   ROOM_TYPES_DEFAULT,
   SERVICES_DEFAULT,
   STOCK_DEFAULT,
@@ -67,7 +67,7 @@ const INTL: [string, string, string, string][] = [
   ['Amara', 'Diallo', 'Senegalese', '+221 77 412 0098'],
   ['James', 'Carter', 'American', '+1 202 555 0147'],
 ]
-const PREFS = ['High floor', 'Quiet room away from lift', 'Extra pillows', 'Non-smoking', 'Feather-free pillows', 'Late check-out if possible', 'Still water on arrival', 'Halal meals', 'Vegetarian', 'Airport transfer', 'Lagoon view', 'Twin beds']
+const PREFS = ['High floor', 'Quiet room away from lift', 'Extra pillows', 'Non-smoking', 'Feather-free pillows', 'Late check-out if possible', 'Still water on arrival', 'Halal meals', 'Vegetarian', 'Airport transfer', 'Ground floor', 'Extra towels']
 const COMPANIES: Omit<Company, 'id'>[] = [
   { name: 'Kestrel Energy Ltd', contact: 'Mrs Ronke Ade', email: 'travel@kestrelenergy.ng', phone: '+234 1 270 4410', address: 'Plot 12, Admiralty Way, Lekki', creditLimit: 5_000_000, discount: 15, kind: 'Corporate' },
   { name: 'Atlas Grid Nigeria', contact: 'David Ojo', email: 'admin@atlasgrid.ng', phone: '+234 1 631 2200', creditLimit: 3_000_000, discount: 12, kind: 'Corporate' },
@@ -118,10 +118,10 @@ export async function seedDatabase(db: Db) {
 
   /* Rooms and types */
   for (const t of ROOM_TYPES_DEFAULT) add('roomTypes', t)
-  const OOO: Record<string, string> = sample ? { '214': 'AC compressor fault — technician booked', '407': 'Bathroom leak under repair' } : {}
+  const OOO: Record<string, string> = sample ? { '208': 'AC compressor fault — technician booked', '302': 'Bathroom leak under repair' } : {}
   const rooms: Room[] = []
   ROOM_TYPES_DEFAULT.forEach((t, i) => {
-    for (let n = 1; n <= ROOMS_PER_TYPE; n++) {
+    for (let n = 1; n <= (ROOM_COUNTS[t.id] ?? 0); n++) {
       const number = `${i + 1}${String(n).padStart(2, '0')}`
       rooms.push({ id: `r${number}`, number, typeId: t.id, floor: i + 1, hk: OOO[number] ? 'ooo' : 'clean', oooReason: OOO[number], active: true })
     }
@@ -158,9 +158,9 @@ export async function seedDatabase(db: Db) {
   const companies = COMPANIES.map((c, i) => ({ id: `co${i + 1}`, ...c }))
   for (const c of companies) add('companies', c)
   for (const ch of [
-    { id: 'Booking.com', connected: false, commission: 0.17, mapping: { CLS: 'Classic Queen Room', DLX: 'Deluxe King Room', SDX: 'Superior King Room with Lagoon View', EDX: 'Executive King Room', EXS: 'Executive Suite with Lagoon View' } },
-    { id: 'Expedia', connected: false, commission: 0.18, mapping: { CLS: 'Classic Room, 1 Queen Bed', DLX: 'Deluxe Room, 1 King Bed', SDX: 'Superior Room, Lagoon View', EDX: 'Executive Room, Lounge Access', EXS: 'Executive Suite' } },
-    { id: 'Airbnb', connected: false, commission: 0.15, mapping: { CLS: 'Calm queen room in VI', DLX: 'Deluxe king room', SDX: 'Lagoon-side king room', EDX: 'Executive room with lounge', EXS: 'Executive suite on the lagoon' } },
+    { id: 'Booking.com', connected: false, commission: 0.17, mapping: { CLS: 'Classic Room', DLX: 'Deluxe Room', SDX: 'Super Deluxe Room', EDX: 'Executive Deluxe Room', EXS: 'Executive Suite' } },
+    { id: 'Expedia', connected: false, commission: 0.18, mapping: { CLS: 'Classic Room', DLX: 'Deluxe Room', SDX: 'Superior Room', EDX: 'Executive Room', EXS: 'Executive Suite' } },
+    { id: 'Airbnb', connected: false, commission: 0.15, mapping: { CLS: 'Classic room in Okota', DLX: 'Deluxe room in Okota', SDX: 'Super deluxe room', EDX: 'Executive deluxe room', EXS: 'Executive suite' } },
   ])
     add('channels', ch)
 
@@ -188,7 +188,7 @@ export async function seedDatabase(db: Db) {
       return guest
     }
     // Story guests first.
-    const vip = mkGuest({ firstName: 'Folake', lastName: 'Adebayo', phone: '+234 803 990 1146', email: 'folake@adebayoarchitects.com', nationality: 'Nigerian', vip: true, stays: 8, preferences: ['Lagoon view', 'Fresh fruit in room', 'Feather-free pillows'], idType: 'International passport', idNumber: 'A11938205' })
+    const vip = mkGuest({ firstName: 'Folake', lastName: 'Adebayo', phone: '+234 803 990 1146', email: 'folake@adebayoarchitects.com', nationality: 'Nigerian', vip: true, stays: 8, preferences: ['Executive Suite', 'Fresh fruit in room', 'Feather-free pillows'], idType: 'International passport', idNumber: 'A11938205' })
     const dupA = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '+234 809 774 1203', email: 'chiamaka@nwosulegal.com', nationality: 'Nigerian', vip: true, stays: 6, preferences: ['High floor', 'Still water on arrival'], idType: "Driver's licence", idNumber: 'LAG-AKW-77213' })
     const dupB = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '0809 774 1203', email: 'chiamaka.nwosu@gmail.com', nationality: 'Nigerian', stays: 2, preferences: ['Extra towels'] })
     mkGuest({ firstName: 'Peter', lastName: 'Adamu', phone: '+234 807 115 6623', email: 'p.adamu@yahoo.com', nationality: 'Nigerian', stays: 1, blacklist: { reason: 'Left without settling a ₦145,000 bill (Room 206, March 2026)', at: '2026-03-14T09:30:00.000Z', by: 'u-gm' } })
@@ -230,7 +230,8 @@ export async function seedDatabase(db: Db) {
         const inD = day
         const outD = day + len
         day = outD
-        if (ooo && outD > -2 && inD < 5) continue
+        // An out-of-order room is not sellable, so it carries no current or future bookings (keeps availability ≥ 0).
+        if (ooo && outD > -2) continue
         if (outD < -16 || inD > 44) continue
         // Booking pace: the further ahead, the fewer rooms are already sold.
         if (inD > 2 && rand() < Math.min(0.8, inD / 40)) continue
@@ -240,7 +241,7 @@ export async function seedDatabase(db: Db) {
         const finalStatus = outD === 0 && status === 'checked_in' && rand() < 0.22 ? 'checked_out' : status
         const source = pickSource()
         const guest = source === 'Corporate' ? pick(guests.filter((g) => g.company)) : nextGuest()
-        const planId = source === 'Corporate' ? 'CORP' : len >= 7 ? 'LONG' : rand() < 0.35 ? 'BB' : 'RO'
+        const planId = source === 'Corporate' ? 'CORP' : len >= 7 ? 'LONG' : 'RO'
         const rate = planPrice(settings.ratePlans, planId, typeOf(room.typeId).rate)
         const id = `res${reservations.length + 1}`
         const unassigned = finalStatus === 'confirmed' && (source === 'Booking.com' || source === 'Expedia') && rand() < 0.12 && inD <= 6
@@ -284,7 +285,7 @@ export async function seedDatabase(db: Db) {
             if (date >= today) continue
             const [dept, desc, amount]: [Dept, string, number] = pick([
               ['Restaurant', `Restaurant · Check #${900 + chargeSeq}`, 12000 + Math.round(rand() * 30) * 1000],
-              ['Bar', `Pool bar · Check #${900 + chargeSeq}`, 6000 + Math.round(rand() * 18) * 1000],
+              ['Bar', `Outdoor bar · Check #${900 + chargeSeq}`, 6000 + Math.round(rand() * 18) * 1000],
               ['Room service', `Room service · Check #${900 + chargeSeq}`, 9000 + Math.round(rand() * 20) * 1000],
               ['Laundry', `Laundry · ${2 + Math.floor(rand() * 8)} items`, 5000 + Math.round(rand() * 10) * 1000],
               ['Minibar', `Minibar · ${1 + Math.floor(rand() * 4)} items`, 2500 + Math.round(rand() * 6) * 1000],
@@ -406,10 +407,10 @@ export async function seedDatabase(db: Db) {
     /* Maintenance */
     let mi = 1
     for (const [num, reason] of Object.entries(OOO)) add('maintenance', { id: `mt${mi++}`, roomId: `r${num}`, issue: reason, blocksRoom: true, status: 'in_progress', priority: 'urgent', assignee: 'u-mt', createdAt: hoursAgo(20 + mi * 3), createdBy: 'u-hk' })
-    add('maintenance', { id: `mt${mi++}`, area: 'Pool deck', issue: 'Two loungers with broken straps', blocksRoom: false, status: 'open', priority: 'low', createdAt: hoursAgo(30), createdBy: 'u-dm' })
+    add('maintenance', { id: `mt${mi++}`, area: 'Outdoor bar', issue: 'Two bar stools with loose legs', blocksRoom: false, status: 'open', priority: 'low', createdAt: hoursAgo(30), createdBy: 'u-dm' })
     add('preventive', { id: 'pm1', title: 'Generator service', area: 'Plant room', everyDays: 30, lastDone: shift(today, -27), assignee: 'u-mt' })
     add('preventive', { id: 'pm2', title: 'AC filter cleaning, floors 1–3', area: 'Guest floors', everyDays: 60, lastDone: shift(today, -64), assignee: 'u-mt' })
-    add('preventive', { id: 'pm3', title: 'Pool water test', area: 'Pool', everyDays: 7, lastDone: shift(today, -3), assignee: 'u-mt' })
+    add('preventive', { id: 'pm3', title: 'CCTV cameras and recorder check', area: 'Security', everyDays: 7, lastDone: shift(today, -3), assignee: 'u-mt' })
     add('preventive', { id: 'pm4', title: 'Fire extinguisher inspection', area: 'Whole building', everyDays: 90, lastDone: shift(today, -40) })
 
     /* Requests, lost & found */
@@ -422,15 +423,15 @@ export async function seedDatabase(db: Db) {
     if (ih[1]) add('requests', { id: 'rq2', resId: ih[1].id, roomId: ih[1].roomId, guestName: gName(ih[1].guestId), kind: 'Complaint', dept: 'Maintenance', text: 'Shower pressure is low', status: 'in_progress', priority: 'high', createdAt: hoursAgo(2.5), createdBy: 'u-fd' })
     if (ih[2]) add('requests', { id: 'rq3', resId: ih[2].id, roomId: ih[2].roomId, guestName: gName(ih[2].guestId), kind: 'Request', dept: 'Concierge', text: 'Dinner reservation at a seafood restaurant in Lekki for 8 pm', status: 'resolved', priority: 'normal', createdAt: hoursAgo(5), createdBy: 'u-fd', resolvedAt: hoursAgo(4), resolution: 'Booked at Shiro, confirmation sent to the guest.' })
     add('lostFound', { id: 'lf1', item: 'Black leather wallet', foundAt: hoursAgo(26), location: 'Restaurant', foundBy: 'u-pos', status: 'held' })
-    add('lostFound', { id: 'lf2', item: 'iPhone charger', foundAt: hoursAgo(50), location: 'Room 312', roomId: 'r312', foundBy: 'hk-2', status: 'held' })
-    add('handovers', { id: 'ho1', at: hoursAgo(7), by: 'u-fd2', shift: 'Night', note: 'Quiet night. Two late arrivals checked in. Room 214 still out of order, technician due 10:00. Kestrel group invoice to be sent today.', cashCounted: 185000 })
+    add('lostFound', { id: 'lf2', item: 'iPhone charger', foundAt: hoursAgo(50), location: 'Room 305', roomId: 'r305', foundBy: 'hk-2', status: 'held' })
+    add('handovers', { id: 'ho1', at: hoursAgo(7), by: 'u-fd2', shift: 'Night', note: 'Quiet night. Two late arrivals checked in. Room 208 still out of order, technician due 10:00. Kestrel group invoice to be sent today.', cashCounted: 185000 })
 
     /* Inventory history */
     const mv = (d: number, stockId: string, kind: string, qty: number, store: string, note: string, by: string, toStore?: string) => {
       const item = STOCK_DEFAULT.find((s) => s.id === stockId)!
       add('movements', { id: `mv${(docs.movements?.length ?? 0) + 1}`, at: `${shift(today, d)}T09:${String(10 + (docs.movements?.length ?? 0)).padStart(2, '0')}:00.000Z`, date: shift(today, d), stockId, item: item.name, kind, qty, store, toStore, note, by })
     }
-    mv(0, 'st1', 'Issue', -24, 'Bar store', 'To pool bar', 'u-pos')
+    mv(0, 'st1', 'Issue', -24, 'Bar store', 'To outdoor bar', 'u-pos')
     mv(0, 'st11', 'Issue', -18, 'Housekeeping store', 'Daily room set-up', 'hk-sup')
     mv(-1, 'st8', 'Received', 40, 'Kitchen store', 'GRN against PO-000300', 'u-st')
     mv(-1, 'st9', 'Wastage', -2, 'Kitchen store', 'Spoiled, cold room door left open', 'u-st')
@@ -449,11 +450,9 @@ export async function seedDatabase(db: Db) {
 
     /* Events */
     const events: Omit<HotelEvent, 'id' | 'createdAt'>[] = [
-      { name: 'Kestrel Energy quarterly training', client: 'Kestrel Energy Ltd', hallId: 'h2', start: shift(today, 2), days: 2, pax: 45, status: 'Confirmed', value: 3_850_000, paid: 3_850_000, times: '08:30 – 17:00', menu: 'Breakfast buffet, two tea breaks, working lunch', setup: 'Classroom, 6 tables of 8, trainer table', av: 'Projector, 2 handheld mics, flip charts' },
-      { name: 'Okafor–Bello wedding reception', client: 'Mrs Ngozi Okafor', hallId: 'h1', start: shift(today, 6), days: 1, pax: 260, status: 'Contract signed', value: 12_400_000, paid: 6_200_000, times: '16:00 – 23:30', menu: 'Cocktail canapés, three-course plated dinner, cake service', setup: '26 round tables of 10, high table, dance floor', av: 'Stage lighting, PA system, DJ booth power' },
-      { name: 'Fintech founders breakfast', client: 'Lekki Founders Circle', hallId: 'h3', start: shift(today, 1), days: 1, pax: 14, status: 'Tentative', value: 480_000, paid: 0, times: '07:30 – 10:00', menu: 'Continental breakfast, fresh juice', setup: 'Boardroom table', av: 'Screen with HDMI, video-call camera' },
-      { name: 'Legal practitioners’ annual dinner', client: 'Victoria Island Law Society', hallId: 'h1', start: shift(today, 13), days: 1, pax: 180, status: 'Quote sent', value: 7_250_000, paid: 0, times: '18:30 – 23:00', menu: 'Welcome drinks, buffet dinner, dessert station', setup: '18 round tables of 10, lectern', av: 'Lectern mic, 2 screens, live band power' },
-      { name: 'Product launch rehearsal', client: 'Brightline Telecoms', hallId: 'h2', start: shift(today, 9), days: 1, pax: 30, status: 'Enquiry', value: 1_200_000, paid: 0, times: '10:00 – 15:00', menu: 'Lunch buffet', setup: 'Theatre, 30 chairs, stage riser', av: 'LED screen, wireless mics' },
+      { name: 'Kestrel Energy board meeting', client: 'Kestrel Energy Ltd', hallId: 'h3', start: shift(today, 2), days: 1, pax: 12, status: 'Confirmed', value: 450_000, paid: 450_000, times: '09:00 – 16:00', menu: 'Two tea breaks, working lunch', setup: 'Boardroom table', av: 'Screen with HDMI, conference phone' },
+      { name: 'Fintech founders breakfast', client: 'Lekki Founders Circle', hallId: 'h3', start: shift(today, 1), days: 1, pax: 14, status: 'Tentative', value: 380_000, paid: 0, times: '07:30 – 10:00', menu: 'Continental breakfast, fresh juice', setup: 'Boardroom table', av: 'Screen with HDMI, video-call camera' },
+      { name: 'Legal team strategy day', client: 'Victoria Island Law Society', hallId: 'h3', start: shift(today, 9), days: 2, pax: 10, status: 'Quote sent', value: 520_000, paid: 0, times: '09:00 – 17:00', menu: 'Tea breaks and lunch', setup: 'Boardroom table', av: 'Screen, flip chart' },
     ]
     events.forEach((e, i) => add('events', { id: `ev${i + 1}`, ...e, createdAt: hoursAgo(100 + i * 20) }))
 
@@ -469,16 +468,16 @@ export async function seedDatabase(db: Db) {
     add('incidents', { id: 'in1', staffId: 'u-fd', date: shift(today, -3), kind: 'Commendation', note: 'Guest letter praising quick help with a lost passport.', by: 'u-gm' })
 
     /* Service bookings */
-    if (ih[3]) add('serviceBookings', { id: 'sb1', serviceId: 'sv1', name: 'Signature massage (60 min)', resId: ih[3].id, guestName: gName(ih[3].guestId), date: today, time: '17:00', price: 35000, status: 'booked', createdAt: hoursAgo(3), by: 'u-fd' })
+    if (ih[3]) add('serviceBookings', { id: 'sb1', serviceId: 'sv1', name: 'Massage (60 min)', resId: ih[3].id, guestName: gName(ih[3].guestId), date: today, time: '17:00', price: 35000, status: 'booked', createdAt: hoursAgo(3), by: 'u-fd' })
 
     /* Surveys */
     const departed = reservations.filter((r) => r.status === 'checked_out').slice(0, 6)
-    departed.forEach((r, i) => add('surveys', { id: `sv${i + 1}`, resId: r.id, guestName: gName(r.guestId), at: `${r.checkOut}T18:00:00.000Z`, overall: [5, 4, 5, 3, 5, 4][i], cleanliness: [5, 4, 5, 4, 5, 5][i], service: [5, 5, 4, 3, 5, 4][i], food: [4, 4, 5, 3, 4, 4][i], comment: ['Lovely stay, the front desk team were wonderful.', 'Room was spotless. Breakfast could open earlier.', 'Great lagoon view.', 'Wi-Fi dropped twice in the evening.', 'Will be back for our anniversary!', ''][i] }))
+    departed.forEach((r, i) => add('surveys', { id: `sv${i + 1}`, resId: r.id, guestName: gName(r.guestId), at: `${r.checkOut}T18:00:00.000Z`, overall: [5, 4, 5, 3, 5, 4][i], cleanliness: [5, 4, 5, 4, 5, 5][i], service: [5, 5, 4, 3, 5, 4][i], food: [4, 4, 5, 3, 4, 4][i], comment: ['Lovely stay, the front desk team were wonderful.', 'Room was spotless. Breakfast could open earlier.', 'Breakfast was lovely.', 'Wi-Fi dropped twice in the evening.', 'Will be back for our anniversary!', ''][i] }))
 
     /* Audit trail starting point */
     const audit: Omit<AuditEntry, 'id'>[] = [
       { at: hoursAgo(9.5), userId: 'system', module: 'System', action: 'Night audit closed', detail: `Business date ${shift(today, -1)} closed`, ref: shift(today, -1) },
-      { at: hoursAgo(5.1), userId: 'u-hk', module: 'Maintenance', action: 'Room out of order', detail: `Room 214: ${OOO['214']} · room blocked from sale` },
+      { at: hoursAgo(5.1), userId: 'u-hk', module: 'Maintenance', action: 'Room out of order', detail: `Room 208: ${OOO['208']} · room blocked from sale` },
       { at: hoursAgo(3.1), userId: 'u-dm', module: 'Housekeeping', action: 'Tasks assigned', detail: `${tasks.length} housekeeping tasks assigned for today` },
       { at: hoursAgo(0.4), userId: 'u-hk', module: 'Housekeeping', action: 'Cleaning started', detail: firstGrace ? `Room ${firstGrace.roomId.slice(1)} · ${firstGrace.type}` : 'Cleaning started' },
     ]
@@ -500,7 +499,7 @@ export async function seedDatabase(db: Db) {
     const w: Record<Source, number> = { Website: 0.22 + rand() * 0.06, 'Booking.com': 0.25 + rand() * 0.06, Expedia: 0.07 + rand() * 0.03, Airbnb: 0.03 + rand() * 0.02, Phone: 0.14 + rand() * 0.04, 'Walk-in': 0.07 + rand() * 0.03, Corporate: 0.12 + rand() * 0.04, Agent: 0.03 + rand() * 0.02 }
     const tw = Object.values(w).reduce((a, b) => a + b, 0)
     const bySource = Object.fromEntries(Object.entries(w).map(([k, v]) => [k, Math.round((roomRevenue * v) / tw)]))
-    const stat: DailyStat = { id: date, date, roomsAvailable: totalRooms - 2, roomsSold, roomRevenue, fnbRevenue, otherRevenue, bySource, byPlan: { RO: Math.round(roomRevenue * 0.45), BB: Math.round(roomRevenue * 0.33), CORP: Math.round(roomRevenue * 0.15), LONG: Math.round(roomRevenue * 0.07) }, arrivals: Math.round(roomsSold / 3.2), departures: Math.round(roomsSold / 3.3), noShows: rand() < 0.3 ? 1 : 0 }
+    const stat: DailyStat = { id: date, date, roomsAvailable: totalRooms - 2, roomsSold, roomRevenue, fnbRevenue, otherRevenue, bySource, byPlan: { RO: Math.round(roomRevenue * 0.78), CORP: Math.round(roomRevenue * 0.15), LONG: Math.round(roomRevenue * 0.07) }, arrivals: Math.round(roomsSold / 3.2), departures: Math.round(roomsSold / 3.3), noShows: rand() < 0.3 ? 1 : 0 }
     add('dailyStats', stat)
   }
 
@@ -539,7 +538,7 @@ export async function ensureSeeded(db: Db) {
       }
       return
     }
-    console.info('[seed] Empty database — seeding Serena Hotel and Suites…')
+    console.info('[seed] Empty database — seeding Serena Hotel & Suites…')
     await seedDatabase(db)
     console.info('[seed] Done.')
   })().finally(() => {

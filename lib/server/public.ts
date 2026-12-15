@@ -18,7 +18,6 @@ export async function publicInfo() {
     hotel: settings.hotel,
     today: settings.businessDate,
     taxes: { serviceRate: settings.serviceRate, vatRate: settings.vatRate, levyRate: settings.levyRate },
-    cancellation: settings.cancellation,
     plans: settings.ratePlans.filter((p) => p.online),
     roomTypes: types,
     extras: Object.entries(WEB_EXTRAS).map(([id, e]) => ({ id, label: e.label, note: e.note, price: prices[id as keyof typeof prices] })),

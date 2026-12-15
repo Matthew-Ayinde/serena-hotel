@@ -5,7 +5,7 @@ import type { GalleryImage, Testimonial, Hall, MenuItem, RatePlanDef, RoomType, 
    afterwards (Settings, Rooms & rates, Menu, Inventory), so these are only defaults. */
 
 export const DEFAULT_HOTEL: Settings['hotel'] = {
-  name: 'Serena Hotel and Suites',
+  name: 'Serena Hotel & Suites',
   shortName: 'Serena',
   tagline: 'Okota, Lagos',
   address: '48 Asoge Street, Cele Okota, Lagos',
@@ -17,11 +17,12 @@ export const DEFAULT_HOTEL: Settings['hotel'] = {
   tin: '21874563-0001',
   rcNumber: 'RC 1482297',
   codePrefix: 'SH',
-  checkInTime: '14:00',
+  checkInTime: '13:00',
   checkOutTime: '12:00',
-  bank: { name: 'Zenith Bank', account: '1014 882 731', accountName: 'Serena Hotel and Suites Ltd' },
+  bank: { name: 'Zenith Bank', account: '1014 882 731', accountName: 'Serena Hotel & Suites Ltd' },
   mapQuery: '48 Asoge Street, Cele Okota, Lagos',
-  social: { instagram: 'https://instagram.com/', facebook: 'https://facebook.com/', x: 'https://x.com/', tripadvisor: 'https://tripadvisor.com/' },
+  // Facebook "Serena Hotel & Suites" and Instagram "Serena Hotel": profile links to follow from management.
+  social: { tiktok: 'https://www.tiktok.com/@serenahotel_suites' },
 }
 
 /** The five photos the homepage gallery starts with. Managed in Settings → Website gallery. */
@@ -43,83 +44,82 @@ export const DEFAULT_TESTIMONIALS: Testimonial[] = [
   { id: 't6', name: 'Noble Agbaso', source: 'Google review', rating: 5, quote: 'Great outdoor and parking space, and the prices are fair. The rooms are good and well spaced, the bathrooms are very clean, and there’s 24-hour electricity with AC that works all through.' },
 ]
 
+/** Breakfast is complimentary for every staying guest, so there is no separate breakfast rate. */
 export const DEFAULT_RATE_PLANS: RatePlanDef[] = [
-  { id: 'RO', name: 'Room only', kind: 'fixed', value: 0, description: 'The room, with free Wi-Fi and gym access.', online: true },
-  { id: 'BB', name: 'Bed & breakfast', kind: 'fixed', value: 12000, description: 'Buffet breakfast for two at The Terrace.', online: true },
+  { id: 'RO', name: 'Standard rate', kind: 'fixed', value: 0, description: 'Complimentary breakfast (7:00–10:00 AM), free Wi-Fi and free parking.', online: true },
   { id: 'CORP', name: 'Corporate', kind: 'percent', value: -15, description: 'Negotiated rate for contracted companies.', online: false },
-  { id: 'LONG', name: 'Long stay', kind: 'percent', value: -20, description: 'Seven nights or more, with weekly laundry.', online: true, minNights: 7 },
+  { id: 'LONG', name: 'Long stay', kind: 'percent', value: -20, description: 'Seven nights or more, agreed with the front desk.', online: false, minNights: 7 },
 ]
 
+/** In every room. */
+export const ROOM_AMENITIES = ['Air conditioning', 'TV', 'Private bathroom', 'Mini fridge', 'Wardrobe', 'Intercom']
+/** Executive Deluxe and Executive Suite also have these. */
+export const EXECUTIVE_AMENITIES = ['Bathrobe', 'Slippers', 'Electric kettle', 'Tea cups']
+
+/*
+ * Rates and room counts confirmed by management. Every room sleeps up to two guests. Bed type, size
+ * and view are left blank until management supplies them (they are hidden on the website when blank).
+ * Descriptions and photos are placeholders until the hotel's own are provided.
+ */
 export const ROOM_TYPES_DEFAULT: RoomType[] = [
   {
     id: 'CLS',
     name: 'Classic Room',
-    rate: 45000,
+    rate: 35000,
     capacity: 2,
-    bed: 'Queen bed',
-    size: 24,
-    view: 'City view',
-    amenities: ['Air conditioning', 'Fast Wi-Fi', '43" smart TV', 'Work desk', 'Rain shower', 'Tea & coffee'],
-    description: 'A calm, well-planned room for short business stays, with a queen bed, a proper desk and a walk-in rain shower.',
+    amenities: ROOM_AMENITIES,
+    description: 'A comfortable, air-conditioned room for up to two guests, with a private bathroom, TV, mini fridge, wardrobe and intercom. Breakfast, Wi-Fi and parking are included.',
     image: '/images/rooms/classic.jpg',
     sort: 1,
   },
   {
     id: 'DLX',
     name: 'Deluxe Room',
-    rate: 60000,
+    rate: 38000,
     capacity: 2,
-    bed: 'King bed',
-    size: 30,
-    view: 'City view',
-    amenities: ['Air conditioning', 'Fast Wi-Fi', '50" smart TV', 'Minibar', 'Nespresso machine', 'Rain shower'],
-    description: 'More space and a king bed, finished in warm oak and brass, with a seating corner by the window.',
+    amenities: ROOM_AMENITIES,
+    description: 'Our Deluxe Room offers a relaxed stay for up to two guests, with air conditioning, a private bathroom, TV, mini fridge, wardrobe and intercom. Breakfast, Wi-Fi and parking are included.',
     image: '/images/rooms/deluxe.jpg',
     sort: 2,
   },
   {
     id: 'SDX',
     name: 'Super Deluxe Room',
-    rate: 80000,
-    capacity: 3,
-    bed: 'King bed + daybed',
-    size: 36,
-    view: 'Partial lagoon view',
-    amenities: ['Partial lagoon view', 'Minibar', 'Bathtub', 'Nespresso machine', 'Daybed', 'Bathrobes & slippers'],
-    description: 'A generous room on the upper floors with a deep bathtub, a daybed and partial views across the lagoon.',
+    rate: 40000,
+    capacity: 2,
+    amenities: ROOM_AMENITIES,
+    description: 'A step up for up to two guests, with air conditioning, a private bathroom, TV, mini fridge, wardrobe and intercom. Breakfast, Wi-Fi and parking are included.',
     image: '/images/rooms/super-deluxe.jpg',
     sort: 3,
   },
   {
     id: 'EDX',
     name: 'Executive Deluxe',
-    rate: 110000,
-    capacity: 3,
-    bed: 'King bed',
-    size: 42,
-    view: 'Lagoon view',
-    amenities: ['Lagoon view', 'Executive lounge access', 'Separate work area', 'Bathtub & rain shower', 'Minibar', 'Evening turndown'],
-    description: 'Lagoon views, a separate work area and access to the executive lounge for breakfast and evening drinks.',
+    rate: 45000,
+    capacity: 2,
+    amenities: [...ROOM_AMENITIES, ...EXECUTIVE_AMENITIES],
+    description: 'An executive room for up to two guests, with a bathrobe, slippers, an electric kettle and tea cups in addition to air conditioning, a private bathroom, TV, mini fridge, wardrobe and intercom.',
     image: '/images/rooms/executive-deluxe.jpg',
     sort: 4,
   },
   {
     id: 'EXS',
     name: 'Executive Suite',
-    rate: 160000,
-    capacity: 4,
-    bed: 'King bed + sofa bed',
-    size: 64,
-    view: 'Panoramic lagoon view',
-    amenities: ['Separate living room', 'Panoramic lagoon view', 'Executive lounge access', 'Guaranteed late check-out', 'Butler on call', 'Bose sound system'],
-    description: 'A separate living room and bedroom on the top floor, with panoramic lagoon views, butler service and guaranteed late check-out.',
+    rate: 65000,
+    capacity: 2,
+    amenities: [...ROOM_AMENITIES, ...EXECUTIVE_AMENITIES],
+    description: 'Our finest accommodation for up to two guests, with a bathrobe, slippers, an electric kettle and tea cups, plus air conditioning, a private bathroom, TV, mini fridge, wardrobe and intercom.',
     image: '/images/rooms/executive-suite.jpg',
     sort: 5,
   },
 ]
 
-/** One room type per floor, 30 rooms each (101–130 … 501–530). */
-export const ROOMS_PER_TYPE = 30
+/**
+ * Rooms per category: 32 in total. Numbered one category per floor (101–111, 201–210, …) until the
+ * hotel's real room numbers are entered in Rooms & rates.
+ */
+export const ROOM_COUNTS: Record<string, number> = { CLS: 11, DLX: 10, SDX: 7, EDX: 2, EXS: 2 }
+export const TOTAL_ROOMS = Object.values(ROOM_COUNTS).reduce((a, b) => a + b, 0)
 
 export function defaultSettings(today: string): Settings {
   return {
@@ -132,7 +132,6 @@ export function defaultSettings(today: string): Settings {
     businessDate: today,
     weekendUplift: 0.1,
     ratePlans: DEFAULT_RATE_PLANS,
-    cancellation: { freeHours: 48, feeNights: 1 },
     fees: { lateCheckout: 25000, earlyCheckin: 15000 },
     permissions: structuredClone(DEFAULT_PERMISSIONS),
     approvals: { voidNeedsApproval: true, discountNeedsApproval: true, refundNeedsApproval: true },
@@ -169,17 +168,13 @@ export const MENU_DEFAULT: Omit<MenuItem, 'active'>[] = [
   { id: 'm22', name: 'Moët & Chandon (bottle)', category: 'Wine', station: 'Bar', price: 95000 },
 ]
 
+/** Paid services. Prices are placeholders until management confirms them (Services page). */
 export const SERVICES_DEFAULT: Omit<ServiceItem, 'active'>[] = [
-  { id: 'sv1', name: 'Signature massage (60 min)', category: 'Spa', price: 35000, duration: 60, description: 'Full-body massage with shea butter and lemongrass oil.' },
-  { id: 'sv2', name: 'Deep-tissue massage (90 min)', category: 'Spa', price: 48000, duration: 90 },
-  { id: 'sv3', name: 'Facial & scalp ritual', category: 'Spa', price: 28000, duration: 50 },
-  { id: 'sv4', name: 'Personal training session', category: 'Gym', price: 15000, duration: 60 },
-  { id: 'sv5', name: 'Day pass (non-resident)', category: 'Gym', price: 10000 },
-  { id: 'sv6', name: 'Lekki Conservation Centre tour', category: 'Tour', price: 45000, duration: 240 },
-  { id: 'sv7', name: 'Lagos art & food walk', category: 'Tour', price: 38000, duration: 180 },
-  { id: 'sv8', name: 'Airport pickup (MMIA)', category: 'Transport', price: 35000 },
-  { id: 'sv9', name: 'Chauffeur, half day', category: 'Transport', price: 60000, duration: 240 },
-  { id: 'sv10', name: 'Express laundry (per item)', category: 'Laundry', price: 2500 },
+  { id: 'sv1', name: 'Massage (60 min)', category: 'Spa', price: 35000, duration: 60 },
+  { id: 'sv2', name: 'Massage (90 min)', category: 'Spa', price: 48000, duration: 90 },
+  { id: 'sv8', name: 'Airport pickup', category: 'Transport', price: 35000, description: 'A driver meets you at the airport and brings you to the hotel.' },
+  { id: 'sv9', name: 'Airport drop-off', category: 'Transport', price: 35000, description: 'A driver takes you from the hotel to the airport.' },
+  { id: 'sv10', name: 'Laundry (per item)', category: 'Laundry', price: 2500, description: 'Available 24 hours.' },
 ]
 
 export const STOCK_DEFAULT: Omit<StockItem, 'onHand'>[] = [
@@ -202,22 +197,20 @@ export const STOCK_DEFAULT: Omit<StockItem, 'onHand'>[] = [
   { id: 'st17', name: 'Thermal receipt rolls 80mm', store: 'Main store', unit: 'roll', par: 50, cost: 900, supplier: 'POS supplies, Computer Village', category: 'Office' },
 ]
 
-export const HALLS_DEFAULT: Hall[] = [
-  { id: 'h1', name: 'Lagoon Ballroom', capacity: '300 banquet · 450 theatre', rate: 1800000 },
-  { id: 'h2', name: 'Palm Room', capacity: '60 classroom · 90 theatre', rate: 450000 },
-  { id: 'h3', name: 'The Boardroom', capacity: '16 boardroom', rate: 150000 },
-]
+/** The boardroom is the hotel's only meeting space. Rate is a placeholder until confirmed. */
+export const HALLS_DEFAULT: Hall[] = [{ id: 'h3', name: 'The Boardroom', capacity: '16 boardroom', rate: 150000 }]
 
 export const EXPENSE_CATEGORIES = ['Food & beverage purchases', 'Utilities (power, diesel, water)', 'Salaries & wages', 'Repairs & maintenance', 'Marketing', 'OTA commission', 'Bank charges', 'Supplies', 'Rent & rates', 'Other']
 
-export const ID_TYPES = ['International passport', 'NIN slip', "Driver's licence", "Voter's card", 'Company ID', 'Residence permit']
+/** Valid government-issued ID, required from every guest at check-in. */
+export const ID_TYPES = ['National ID card (NIN)', "Driver's licence", 'International passport', "Voter's card", 'Residence permit', 'Other government-issued ID']
 
 export const INSPECTION_CHECKLIST = [
   'Bed made, linen fresh',
   'Bathroom cleaned and dry',
   'Towels and toiletries replaced',
-  'Minibar checked and restocked',
-  'AC, TV and lights working',
+  'Mini fridge clean and working',
+  'AC, TV, intercom and lights working',
   'Floors vacuumed, surfaces dusted',
   'Windows and mirrors spotless',
 ]

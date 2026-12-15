@@ -31,7 +31,7 @@ export function SiteLoader({ messages = ['One moment'], className }: { messages?
         <img src="/images/brand/logo.png" alt="" aria-hidden width={150} height={150} className="relative size-[68px] rounded-[16px] object-cover shadow-[0_10px_30px_-12px_rgba(122,92,0,0.55)] ring-1 ring-gold/40" />
       </div>
 
-      <div className="eyebrow mt-9 text-gold-ink">Serena Hotel and Suites</div>
+      <div className="eyebrow mt-9 text-gold-ink">Serena Hotel & Suites</div>
       <p key={i} className="animate-caption mt-3 min-h-[1.4em] text-center font-display text-[26px] leading-tight text-ink sm:text-[30px]">
         {messages[i]}
         <span className="text-gold">…</span>

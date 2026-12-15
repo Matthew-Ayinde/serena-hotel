@@ -58,7 +58,7 @@ describe('rates', () => {
     expect(priceFor(book, 'CLS', '2026-12-08')).toMatchObject({ price: 60000, override: true })
   })
   it('applies plans, promos and restrictions to a stay', () => {
-    expect(planPrice(DEFAULT_RATE_PLANS, 'BB', 45000)).toBe(57000)
+    expect(planPrice(DEFAULT_RATE_PLANS, 'LONG', 45000)).toBe(36000)
     expect(planPrice(DEFAULT_RATE_PLANS, 'CORP', 45000)).toBe(38250)
     const q = quoteStay(book, 'CLS', '2026-12-08', '2026-12-10', 'RO', { code: 'X', percent: 10, validUntil: '2027-01-01', uses: 0, active: true })
     expect(q.gross).toBe(105000)

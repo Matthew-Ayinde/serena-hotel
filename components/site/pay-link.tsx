@@ -7,11 +7,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Callout, Spinner } from '@/components/ui'
 import { fmtDate } from '@/lib/dates'
 import { naira } from '@/lib/format'
-import { HoldBanner, HoldExpired, PayChoice } from './hold'
+import { HoldBanner, HoldExpired } from './hold'
 import { SiteLoader } from './loader'
 import { confirmPayment, openCheckout, postJSON, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
 
-type LinkInfo = { code: string; amount: number; settled: boolean; note?: string; first?: string; checkIn: string; checkOut: string; mode: PayMode; hold?: { until: string; deposit: number }; expired?: boolean; rebookUrl: string }
+type LinkInfo = { code: string; amount: number; settled: boolean; note?: string; first?: string; checkIn: string; checkOut: string; mode: PayMode; hold?: { until: string }; expired?: boolean; rebookUrl: string }
 
 export function PayLink() {
   const { token } = useParams<{ token: string }>()
@@ -20,7 +20,6 @@ export function PayLink() {
   const [notice, setNotice] = useState<string>()
   const [state, setState] = useState<'idle' | 'starting' | 'popup' | 'confirming' | 'done'>('idle')
   const [paid, setPaid] = useState<{ amount: number; balance?: number; secured?: boolean }>()
-  const [option, setOption] = useState<'full' | 'deposit'>('full')
 
   const load = useCallback(() => {
     fetch(`/api/public/paylink?t=${encodeURIComponent(token)}`, { cache: 'no-store' })
@@ -42,7 +41,7 @@ export function PayLink() {
     setError(undefined)
     setNotice(undefined)
     setState('starting')
-    const start = await postJSON<CheckoutStart>('/api/public/paylink', { t: token, option: d?.hold ? option : 'full' })
+    const start = await postJSON<CheckoutStart>('/api/public/paylink', { t: token })
     if (!start.ok) {
       setState('idle')
       return setError(start.error)
@@ -63,7 +62,7 @@ export function PayLink() {
     setState('confirming')
     const o = await confirmPayment(start.reference)
     if (o.status === 'done') {
-      setPaid({ amount: o.amount ?? start.amount, balance: o.result?.balance as number | undefined, secured: !!d?.hold })
+      setPaid({ amount: o.amount ?? start.amount, balance: o.result?.balance as number | undefined, secured: !!d?.hold && o.result?.secured !== false })
       return setState('done')
     }
     setState('idle')
@@ -88,14 +87,10 @@ export function PayLink() {
           ) : (
             <>
               {d.hold && <HoldBanner until={d.hold.until} onExpire={reload} className="mt-6" />}
-              {d.hold && d.hold.deposit > 0 && d.hold.deposit < d.amount ? (
-                <div className="mt-5"><PayChoice full={d.amount} deposit={d.hold.deposit} value={option} onChange={setOption} /></div>
-              ) : (
-                <div className="num mt-6 font-display text-[44px]">{naira(d.amount)}</div>
-              )}
+              <div className="num mt-6 font-display text-[44px]">{naira(d.amount)}</div>
               {notice && <Callout tone="gold" className="mt-4">{notice}</Callout>}
               <button type="button" disabled={busy || d.mode === 'off'} onClick={pay} aria-busy={busy} className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-70">
-                {busy ? <><Spinner />{state === 'confirming' ? 'Confirming payment…' : state === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><Lock className="size-4" />{d.hold ? `Pay ${naira(option === 'deposit' && d.hold.deposit > 0 && d.hold.deposit < d.amount ? d.hold.deposit : d.amount)} securely` : 'Pay securely with Paystack'}</>}
+                {busy ? <><Spinner />{state === 'confirming' ? 'Confirming payment…' : state === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><Lock className="size-4" />{d.hold ? `Pay ${naira(d.amount)} securely` : 'Pay securely with Paystack'}</>}
               </button>
               <p className="mt-3 text-center text-xs text-ink-3">
                 {d.mode === 'test' && 'Test mode: card 4084 0840 8408 4081, any future expiry, CVV 408. No real money moves.'}
@@ -112,7 +107,7 @@ export function PayLink() {
           <CheckCircle2 className="mx-auto size-12 text-ok" />
           <h1 className="mt-4 font-display text-[36px]">{paid.secured ? "You're booked" : 'Payment received'}</h1>
           {paid.secured && <p className="mt-2 text-[14px] font-medium text-ink">Your reservation is secured and booking {d?.code} is confirmed.</p>}
-          <p className="mt-2 text-[14px] text-ink-2">Thank you. {naira(paid.amount)} has been added to booking {d?.code}{paid.balance !== undefined && paid.balance > 0 ? `, leaving ${naira(paid.balance)} to pay${paid.secured ? ' at check-in' : ''}` : ''}. {paid.secured ? 'Your booking confirmation is on its way to your email.' : 'A receipt is on its way to your email.'}</p>
+          <p className="mt-2 text-[14px] text-ink-2">Thank you. {naira(paid.amount)} has been added to booking {d?.code}{paid.balance !== undefined && paid.balance > 0 ? `, leaving ${naira(paid.balance)} to pay` : ''}. {paid.secured ? 'Your booking confirmation is on its way to your email.' : 'A receipt is on its way to your email.'}</p>
           {paid.secured && d && <Link href={`/manage?ref=${encodeURIComponent(d.code)}`} className="mt-6 inline-flex h-11 items-center rounded-full bg-gold px-6 text-[13.5px] font-semibold text-on-gold hover:bg-gold-hover">Manage booking & check in online</Link>}
         </div>
       )}

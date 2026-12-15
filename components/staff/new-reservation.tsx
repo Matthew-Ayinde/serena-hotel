@@ -396,7 +396,7 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
             </div>
           </dl>
           <div className="mt-4 space-y-3">
-            <Field label="Deposit received" hint={dep > 0 ? `Balance at check-out: ${naira(Math.max(0, quote.total - dep))}` : 'Leave empty if unpaid'}>
+            <Field label="Payment received" hint={dep > 0 ? (dep >= quote.total ? 'Paid in full' : `Balance due: ${naira(Math.max(0, quote.total - dep))}`) : 'Bookings are guaranteed once paid. Leave empty if unpaid'}>
               <div className="flex gap-2">
                 <Input inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))} placeholder="₦0" />
                 <Button size="md" onClick={() => setDeposit(String(quote.total))}>

@@ -40,9 +40,10 @@ export interface RoomType {
   /** Base nightly rate, room only, net of tax. */
   rate: number
   capacity: number
-  bed: string
-  size: number
-  view: string
+  /** Optional details, shown only when filled in (Rooms & rates). */
+  bed?: string
+  size?: number
+  view?: string
   amenities: string[]
   description: string
   image: string
@@ -138,12 +139,10 @@ export interface Reservation {
   preCheckIn?: { at: string; eta?: string; idType?: string; idNumber?: string; requests?: string }
   surveySent?: boolean
   /**
-   * "Reserve now, pay later": present while the booking is held without payment.
-   * Removed once at least `deposit` is paid; on expiry the booking is cancelled and `expiredAt` set.
-   */
-  /**
    * An unpaid booking that holds a room until `until`. `checkout` marks the short hold taken while
-   * a guest is paying on Paystack ("pay now"); otherwise it is "reserve now, pay later".
+   * a guest is paying on Paystack ("Pay now"); otherwise it is a "Reserve" hold awaiting payment.
+   * `deposit` is the amount required to secure it: the full stay total. Removed once that is paid;
+   * on expiry the booking is cancelled and `expiredAt` set.
    */
   hold?: { until: string; deposit: number; reminded?: boolean; expiredAt?: string; checkout?: boolean; newGuest?: boolean }
 }
@@ -642,7 +641,7 @@ export interface HotelProfile {
   checkOutTime: string
   bank: { name: string; account: string; accountName: string }
   mapQuery: string
-  social: { instagram?: string; facebook?: string; x?: string; tripadvisor?: string }
+  social: { facebook?: string; instagram?: string; tiktok?: string }
 }
 
 /** A photo in the website's homepage gallery. */
@@ -679,7 +678,6 @@ export interface Settings {
   lastAuditDate?: string
   weekendUplift: number
   ratePlans: RatePlanDef[]
-  cancellation: { freeHours: number; feeNights: number }
   fees: { lateCheckout: number; earlyCheckin: number }
   permissions: Record<string, Role[]>
   approvals: { voidNeedsApproval: boolean; discountNeedsApproval: boolean; refundNeedsApproval: boolean }

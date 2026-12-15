@@ -2,7 +2,7 @@ import { HOTEL_TZ } from './dates'
 import type { Reservation } from './types'
 
 /**
- * "Reserve now, pay later". A hold is a confirmed booking (so it already counts against
+ * "Reserve". A hold is a confirmed booking (so it already counts against
  * inventory everywhere) that is released automatically if it is not secured by payment in time.
  */
 export const HOLD_HOURS = 72
@@ -21,7 +21,7 @@ export const CHECKOUT_HOLD_MS = PAYMENT_GRACE_MS
 const HOUR = 3_600_000
 
 /** Arrival moment in Lagos (UTC+1, no DST). */
-export const arrivalAt = (checkIn: string, checkInTime: string) => new Date(`${checkIn}T${checkInTime || '14:00'}:00+01:00`)
+export const arrivalAt = (checkIn: string, checkInTime: string) => new Date(`${checkIn}T${checkInTime || '13:00'}:00+01:00`)
 
 /**
  * When a hold made now would expire: 72 hours from now, or arrival if that is sooner.
@@ -35,7 +35,7 @@ export function holdDeadline(now: number, checkIn: string, checkInTime: string):
 export const holdActive = (r: Pick<Reservation, 'status' | 'hold'>, now = Date.now()) => r.status === 'confirmed' && !!r.hold && new Date(r.hold.until).getTime() > now
 export const holdExpired = (r: Pick<Reservation, 'status' | 'hold'>) => r.status === 'cancelled' && !!r.hold?.expiredAt
 
-/** A hold is secured once at least the deposit (first night incl. taxes) has been paid. */
+/** A hold is secured once the full amount required (the stay total, `hold.deposit`) has been paid. */
 export const holdSecured = (paid: number, deposit: number) => paid > 0 && paid >= deposit
 
 const deadlineFmt = new Intl.DateTimeFormat('en-GB', { timeZone: HOTEL_TZ, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })

@@ -1,4 +1,4 @@
-# Serena Hotel and Suites — Hotel Management System
+# Serena Hotel & Suites — Hotel Management System
 
 The hotel's public website, direct booking engine, guest portal and staff system in one Next.js app, backed by MongoDB.
 

@@ -41,7 +41,7 @@ export function BookingBar({ className, compact }: { className?: string; compact
       <label className={cn(field, 'md:max-w-44')}>
         <span className={label}><Users className="size-3" />Guests</span>
         <select value={adults} onChange={(e) => setAdults(e.target.value)} className={cn(input, 'appearance-none bg-surface')} aria-label="Guests">
-          {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} adult{n > 1 ? 's' : ''}</option>)}
+          {[1, 2].map((n) => <option key={n} value={n}>{n} adult{n > 1 ? 's' : ''}</option>)}
         </select>
       </label>
       <button type="submit" className={cn('flex items-center justify-center gap-2 bg-gold px-7 py-4 text-[14px] font-semibold text-on-gold transition-colors hover:bg-gold-hover', compact ? '' : 'md:min-w-52')}>

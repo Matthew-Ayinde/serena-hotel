@@ -4,7 +4,7 @@ import { runCommand, WEB_ACTOR } from './commands'
 import { getDb } from './db'
 
 /**
- * Expires unpaid "reserve now, pay later" holds and sends the one reminder before the deadline.
+ * Expires unpaid "Reserve" holds and sends the one reminder before the deadline.
  *
  * There is no minute-level cron on this deployment, so this runs lazily: just before anything
  * that depends on availability or on a hold's state (public quotes, checkout, the guest portal,

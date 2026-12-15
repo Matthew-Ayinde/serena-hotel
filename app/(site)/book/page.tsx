@@ -5,7 +5,7 @@ import { BookingEngine } from "@/components/site/booking-engine";
 
 export const metadata: Metadata = {
   title: "Book your stay",
-  description: "Book direct at Serena Hotel and Suites, Lagos: live prices, best-rate guarantee, free cancellation up to 48 hours and secure payment by Paystack.",
+  description: "Book direct at Serena Hotel & Suites, Lagos: live prices, best-rate guarantee, and secure payment by Paystack. Pay now, or reserve and pay before your deadline.",
   alternates: { canonical: "/book" },
 };
 
