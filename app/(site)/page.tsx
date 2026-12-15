@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { BookingBar } from "@/components/site/booking-bar";
-import { Eyebrow, SectionHeading } from "@/components/site/bits";
+import { SectionHeading } from "@/components/site/bits";
 import { Facilities } from "@/components/site/facilities";
 import { Gallery } from "@/components/site/gallery";
 import { Metrics } from "@/components/site/metrics";

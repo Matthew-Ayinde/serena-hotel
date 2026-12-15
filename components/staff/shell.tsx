@@ -340,7 +340,6 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
   const { openHelp } = useHelp()
   const today = useToday()
   const now = useNow(20_000)
-  const settings = useHotel((s) => s.settings)
   const online = useHotel((s) => s.online)
   const queue = useHotel((s) => s.queue.length)
   const realtime = useHotel((s) => s.realtime)

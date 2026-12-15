@@ -409,7 +409,7 @@ export async function seedDatabase(db: Db) {
     for (const [num, reason] of Object.entries(OOO)) add('maintenance', { id: `mt${mi++}`, roomId: `r${num}`, issue: reason, blocksRoom: true, status: 'in_progress', priority: 'urgent', assignee: 'u-mt', createdAt: hoursAgo(20 + mi * 3), createdBy: 'u-hk' })
     add('maintenance', { id: `mt${mi++}`, area: 'Outdoor bar', issue: 'Two bar stools with loose legs', blocksRoom: false, status: 'open', priority: 'low', createdAt: hoursAgo(30), createdBy: 'u-dm' })
     add('preventive', { id: 'pm1', title: 'Generator service', area: 'Plant room', everyDays: 30, lastDone: shift(today, -27), assignee: 'u-mt' })
-    add('preventive', { id: 'pm2', title: 'AC filter cleaning, floors 1–3', area: 'Guest floors', everyDays: 60, lastDone: shift(today, -64), assignee: 'u-mt' })
+    add('preventive', { id: 'pm2', title: 'AC filter cleaning, floors 1–3', area: 'Guest floors', everyDays: 60, lastDone: shift(today, -40), assignee: 'u-mt' })
     add('preventive', { id: 'pm3', title: 'CCTV cameras and recorder check', area: 'Security', everyDays: 7, lastDone: shift(today, -3), assignee: 'u-mt' })
     add('preventive', { id: 'pm4', title: 'Fire extinguisher inspection', area: 'Whole building', everyDays: 90, lastDone: shift(today, -40) })
 
