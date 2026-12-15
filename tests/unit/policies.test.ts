@@ -16,6 +16,9 @@ describe('hotel setup', () => {
     const extra = (id: string) => ROOM_TYPES_DEFAULT.find((t) => t.id === id)!.amenities.includes('Electric kettle')
     expect(['CLS', 'DLX', 'SDX'].map(extra)).toEqual([false, false, false])
     expect(['EDX', 'EXS'].map(extra)).toEqual([true, true])
+    const suite = ROOM_TYPES_DEFAULT.find((t) => t.id === 'EXS')!
+    expect(suite.amenities).toEqual(expect.arrayContaining(['Jacuzzi', 'Separate bedroom and living room']))
+    expect(ROOM_TYPES_DEFAULT.every((t) => t.description.length > 100)).toBe(true)
   })
   it('checks in at 1 PM and out at noon, with no paid breakfast plan online', () => {
     expect([clock(DEFAULT_HOTEL.checkInTime), clock(DEFAULT_HOTEL.checkOutTime)]).toEqual(['1:00 PM', '12:00 PM'])

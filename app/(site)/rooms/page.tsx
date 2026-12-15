@@ -41,7 +41,7 @@ export default async function RoomsPage() {
               </ul>
               <div className="mt-8 flex flex-wrap items-center gap-5">
                 <div>
-                  <div className="text-xs text-ink-3">From, per night</div>
+                  <div className="text-xs text-ink-3">Direct rate, per room per night</div>
                   <div className="num font-display text-[30px] leading-none">{naira(t.rate)}</div>
                 </div>
                 <Link href={`/book?type=${t.id}`} className="inline-flex h-12 items-center gap-2 rounded-full bg-gold px-6 text-[14px] font-semibold text-on-gold hover:bg-gold-hover">Book this room <ArrowRight className="size-4" /></Link>

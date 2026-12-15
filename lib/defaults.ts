@@ -57,9 +57,9 @@ export const ROOM_AMENITIES = ['Air conditioning', 'TV', 'Private bathroom', 'Mi
 export const EXECUTIVE_AMENITIES = ['Bathrobe', 'Slippers', 'Electric kettle', 'Tea cups']
 
 /*
- * Rates and room counts confirmed by management. Every room sleeps up to two guests. Bed type, size
- * and view are left blank until management supplies them (they are hidden on the website when blank).
- * Descriptions and photos are placeholders until the hotel's own are provided.
+ * Rates, room counts and descriptions supplied by management. Every room sleeps up to two guests.
+ * Rates are direct-booking rates, per room per night. Bed type, size and view are left blank until
+ * management supplies them (they are hidden on the website when blank). Photos are placeholders.
  */
 export const ROOM_TYPES_DEFAULT: RoomType[] = [
   {
@@ -68,7 +68,7 @@ export const ROOM_TYPES_DEFAULT: RoomType[] = [
     rate: 35000,
     capacity: 2,
     amenities: ROOM_AMENITIES,
-    description: 'A comfortable, air-conditioned room for up to two guests, with a private bathroom, TV, mini fridge, wardrobe and intercom. Breakfast, Wi-Fi and parking are included.',
+    description: 'Our Classic Room offers a comfortable and welcoming environment for guests seeking a relaxing stay. The room is equipped with air conditioning, television, a private bathroom and a mini refrigerator. Designed to provide essential comfort and convenience throughout your stay.',
     image: '/images/rooms/classic.jpg',
     sort: 1,
   },
@@ -78,7 +78,7 @@ export const ROOM_TYPES_DEFAULT: RoomType[] = [
     rate: 38000,
     capacity: 2,
     amenities: ROOM_AMENITIES,
-    description: 'Our Deluxe Room offers a relaxed stay for up to two guests, with air conditioning, a private bathroom, TV, mini fridge, wardrobe and intercom. Breakfast, Wi-Fi and parking are included.',
+    description: 'Our Deluxe Room provides a pleasant and relaxing accommodation experience, combining comfort and convenience. It features air conditioning, television, a private bathroom and a mini refrigerator, making it suitable for guests seeking a comfortable stay.',
     image: '/images/rooms/deluxe.jpg',
     sort: 2,
   },
@@ -88,7 +88,7 @@ export const ROOM_TYPES_DEFAULT: RoomType[] = [
     rate: 40000,
     capacity: 2,
     amenities: ROOM_AMENITIES,
-    description: 'A step up for up to two guests, with air conditioning, a private bathroom, TV, mini fridge, wardrobe and intercom. Breakfast, Wi-Fi and parking are included.',
+    description: 'Enjoy a comfortable and inviting atmosphere in our Super Deluxe Room. The room comes equipped with air conditioning, television, a private bathroom and a mini refrigerator to ensure a convenient and enjoyable stay.',
     image: '/images/rooms/super-deluxe.jpg',
     sort: 3,
   },
@@ -98,7 +98,7 @@ export const ROOM_TYPES_DEFAULT: RoomType[] = [
     rate: 45000,
     capacity: 2,
     amenities: [...ROOM_AMENITIES, ...EXECUTIVE_AMENITIES],
-    description: 'An executive room for up to two guests, with a bathrobe, slippers, an electric kettle and tea cups in addition to air conditioning, a private bathroom, TV, mini fridge, wardrobe and intercom.',
+    description: 'Our Executive Deluxe Room offers enhanced comfort and convenience for guests seeking an elevated accommodation experience. In addition to air conditioning, television, a private bathroom and a mini refrigerator, the room comes with a bathrobe, electric kettle and tea cup for added comfort.',
     image: '/images/rooms/executive-deluxe.jpg',
     sort: 4,
   },
@@ -107,8 +107,8 @@ export const ROOM_TYPES_DEFAULT: RoomType[] = [
     name: 'Executive Suite',
     rate: 65000,
     capacity: 2,
-    amenities: [...ROOM_AMENITIES, ...EXECUTIVE_AMENITIES],
-    description: 'Our finest accommodation for up to two guests, with a bathrobe, slippers, an electric kettle and tea cups, plus air conditioning, a private bathroom, TV, mini fridge, wardrobe and intercom.',
+    amenities: ['Separate bedroom and living room', 'Jacuzzi', ...ROOM_AMENITIES, ...EXECUTIVE_AMENITIES],
+    description: 'Experience additional space, luxury and comfort in our Executive Suite, featuring a separate bedroom and living room, as well as a jacuzzi for a relaxing experience. The suite is equipped with air conditioning, television, a private bathroom, a mini refrigerator, bathrobe, electric kettle and tea cup, providing guests with a comfortable and enjoyable stay.',
     image: '/images/rooms/executive-suite.jpg',
     sort: 5,
   },

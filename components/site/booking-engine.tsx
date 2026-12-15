@@ -229,7 +229,7 @@ export function BookingEngine() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="font-display text-[34px] leading-tight">Choose your room</h2>
-                <p className="mt-1 text-[14px] text-ink-2">{nights > 0 ? `${fmtDate(checkIn, 'EEE d MMM')} – ${fmtDate(checkOut, 'EEE d MMM')} · prices per night, before tax` : 'Choose your dates above'}</p>
+                <p className="mt-1 text-[14px] text-ink-2">{nights > 0 ? `${fmtDate(checkIn, 'EEE d MMM')} – ${fmtDate(checkOut, 'EEE d MMM')} · direct rates, per room per night, before tax` : 'Choose your dates above'}</p>
               </div>
               {loading && <Spinner className="text-gold" />}
             </div>

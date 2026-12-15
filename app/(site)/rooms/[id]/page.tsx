@@ -92,10 +92,10 @@ async function RoomDetail({ params }: { params: PageProps<"/rooms/[id]">["params
           </div>
         </div>
         <aside className="h-fit rounded-[24px] border border-line bg-surface p-7 lg:sticky lg:top-24">
-          <div className="text-xs text-ink-3">From, per night, before tax</div>
+          <div className="text-xs text-ink-3">Direct booking rate, per room per night, before tax</div>
           <div className="num mt-1 font-display text-[44px] leading-none">{naira(t.rate)}</div>
           <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-3"><Clock className="size-3.5" />Check-in from {clock(hotel.checkInTime)} · check-out by {clock(hotel.checkOutTime)}</p>
-          <div className="mt-6"><BookingBar compact className="md:flex-col md:divide-x-0 md:divide-y" /></div>
+          <div className="mt-6"><BookingBar compact /></div>
           <Link href={`/book?type=${t.id}`} className="mt-4 flex items-center justify-center gap-2 text-[13px] font-semibold hover:text-gold-ink">Book the {t.name} <ArrowRight className="size-4" /></Link>
         </aside>
       </section>

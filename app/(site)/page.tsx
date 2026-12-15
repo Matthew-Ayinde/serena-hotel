@@ -123,7 +123,7 @@ export default async function HomePage() {
       <section className="bg-sunken py-24 sm:py-32">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <SectionHeading eyebrow="Rooms & suites" title="Five ways to stay." body="From the Classic Room for a quick business trip to the Executive Suite, with bathrobes, slippers and an electric kettle." />
+            <SectionHeading eyebrow="Rooms & suites" title="Five ways to stay." body="From the Classic Room for a quick business trip to the Executive Suite, with a separate living room and a jacuzzi." />
             <Link href="/rooms" className="group inline-flex items-center gap-2 rounded-full border border-ink/15 px-5 py-3 text-[13px] font-semibold hover:border-gold">
               View all rooms <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
             </Link>
