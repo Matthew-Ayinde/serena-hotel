@@ -118,8 +118,10 @@ export const ROOM_TYPES_DEFAULT: RoomType[] = [
   },
 ]
 
-/** One room type per floor, 30 rooms each (101–130 … 501–530). */
-export const ROOMS_PER_TYPE = 30
+/** Physical inventory from the reception room list. */
+export const HOTEL_ROOMS = [10, 10, 10, 4].flatMap((count, i) =>
+  Array.from({ length: count }, (_, n) => ({ floor: i + 1, number: String((i + 1) * 100 + n + 1) })),
+)
 
 export function defaultSettings(today: string): Settings {
   return {

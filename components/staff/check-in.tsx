@@ -3,6 +3,7 @@
 import { Camera, Check, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
+import { UsbStatus } from './usb-status'
 import { Badge, Button, Checkbox, Field, Input, Select, cn } from '@/components/ui'
 import { freeRooms } from '@/lib/availability'
 import { ID_TYPES } from '@/lib/defaults'
@@ -83,7 +84,7 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
     const r = await run('reservation.checkIn', { id: res.id, roomId, idType, idNumber: idNumber.trim(), idFile, signature, keyCards: keys, payment: amount > 0 ? { method, amount, ref: ref || undefined } : undefined })
     setBusy(false)
     if (!r.ok) return toast.error('Check-in failed', r.error)
-    toast.success(`${guest.firstName} ${guest.lastName} checked in to Room ${room?.number}`, `${plural(keys, 'key card')} encoded · welcome message sent on WhatsApp (simulated)`)
+    toast.success(`${guest.firstName} ${guest.lastName} checked in to Room ${room?.number}`, `${plural(keys, 'key card')} requested. Issue in CardLock and record each card in the folio.`)
     onClose()
     onDone?.()
   }
@@ -247,7 +248,7 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
                   ))}
                 </Select>
               </Field>
-              <Field label="Key cards">
+              <Field label="Cards requested in CardLock">
                 <Select value={keys} onChange={(e) => setKeys(Number(e.target.value))}>
                   {[1, 2, 3, 4].map((n) => (
                     <option key={n}>{n}</option>
@@ -255,6 +256,7 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
                 </Select>
               </Field>
             </div>
+            <UsbStatus />
             {method !== 'Cash' && (
               <Field label="Reference">
                 <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="POS approval code or transfer reference" />

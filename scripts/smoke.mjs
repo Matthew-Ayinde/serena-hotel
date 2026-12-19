@@ -56,7 +56,7 @@ if (login.mustChangePassword) {
 }
 
 let sync = await call('/api/staff/sync?since=0')
-check('working set loads', sync.ok && sync.data.rooms.length === 150, { ok: sync.ok, rooms: sync.data?.rooms?.length })
+check('working set loads', sync.ok && sync.data.rooms.length === 34, { ok: sync.ok, rooms: sync.data?.rooms?.length })
 const bd = sync.settings.businessDate
 const shift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10)
 console.log(`  business date ${bd} · ${sync.data.reservations.length} reservations · ${Math.round(JSON.stringify(sync).length / 1024)} KB`)

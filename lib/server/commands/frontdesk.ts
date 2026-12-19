@@ -53,6 +53,7 @@ export const frontdeskCommands = {
       if (res.status !== 'confirmed') fail('Only confirmed bookings can be checked in.')
       if (res.checkIn > ctx.today) fail(`This booking arrives on ${fmtDate(res.checkIn, 'd MMM yyyy')}.`)
       const room = await mustGet<Room>(ctx, 'rooms', p.roomId, 'Room')
+      if (room.active === false || !room.typeId) fail('This room is not in service.')
       if (room.hk === 'ooo') fail(`Room ${room.number} is out of order.`)
       await ctx.tx.lock('rooms', room.id)
       const clash = await findClash(ctx, room.id, res.checkIn < ctx.today ? ctx.today : res.checkIn, res.checkOut, res.id)
@@ -66,12 +67,12 @@ export const frontdeskCommands = {
         checkedInAt: nowISO(),
         signature: p.signature || undefined,
         idFile: p.idFile,
-        keyCards: p.keyCards,
+        requestedCards: p.keyCards, keyCards: 0,
         // A late arrival (after the arrival date) starts the stay today.
         ...(res.checkIn < ctx.today ? { checkIn: ctx.today } : {}),
       })
       await ctx.tx.set('guests', guest.id, { idType: p.idType, idNumber: p.idNumber })
-      ctx.log('Front desk', 'Check-in', `${guest.firstName} ${guest.lastName} checked in to Room ${room.number} · ID ${p.idType} verified · signature captured · ${plural(p.keyCards, 'key card')} encoded`, res.code)
+      ctx.log('Front desk', 'Check-in', `${guest.firstName} ${guest.lastName} checked in to Room ${room.number} · ID ${p.idType} verified · signature captured · ${plural(p.keyCards, 'key card')} requested for CardLock`, res.code)
       if (p.payment && p.payment.amount > 0) await recordPayments(ctx, res, [p.payment])
       return { room: room.number }
     },
@@ -79,15 +80,15 @@ export const frontdeskCommands = {
 
   'reservation.checkOut': def({
     screens: ['front-desk', 'folio'],
-    schema: z.object({ id: z.string(), emailInvoice: z.boolean().default(true) }),
-    async run(ctx, { id, emailInvoice }) {
+    schema: z.object({ id: z.string(), emailInvoice: z.boolean().default(true), cardReturn: z.enum(['returned', 'follow-up', 'none']).default('follow-up') }),
+    async run(ctx, { id, emailInvoice, cardReturn }) {
       const res = await getRes(ctx, id)
       if (res.status !== 'checked_in') fail('Only in-house guests can be checked out.')
       for (const night of pendingNights(res, ctx.today)) await postRoomNight(ctx, res, night)
       const f = await folio(ctx, id)
       if (f.totals.balance > 0) fail(`Outstanding balance of ${naira(f.totals.balance)} must be settled first.`)
       const invoiceNo = `INV-${String(await ctx.tx.counter('invoice', 8851)).padStart(6, '0')}`
-      const set: Partial<Reservation> = { status: 'checked_out', checkedOutAt: nowISO(), invoiceNo }
+      const set: Partial<Reservation> = { status: 'checked_out', cardReturn, checkedOutAt: nowISO(), invoiceNo }
       if (res.checkOut > ctx.today) set.checkOut = ctx.today
       await ctx.tx.set('reservations', id, set)
       const no = await roomNo(ctx, res.roomId)
@@ -100,7 +101,7 @@ export const frontdeskCommands = {
       const points = Math.floor((f.totals.total / 1000) * ctx.settings.loyalty.pointsPerThousand)
       await ctx.tx.set('guests', guest.id, { stays: guest.stays + 1, loyaltyPoints: (guest.loyaltyPoints ?? 0) + points, spend: (guest.spend ?? 0) + f.totals.total })
       const name = `${guest.firstName} ${guest.lastName}`
-      ctx.log('Front desk', 'Check-out', `${name} checked out of Room ${no} · invoice ${invoiceNo} · ${points} loyalty points · room sent to housekeeping`, res.code)
+      ctx.log('Front desk', 'Check-out', `${name} checked out of Room ${no} · invoice ${invoiceNo} · ${points} loyalty points · room sent to housekeeping - card return: ${cardReturn}`, res.code)
       if (guest.email && /@/.test(guest.email) && !guest.anonymised) {
         const to = guest.email
         if (emailInvoice) {
@@ -133,14 +134,29 @@ export const frontdeskCommands = {
     },
   }),
 
-  'reservation.encodeKeys': def({
+  'reservation.resolveCardReturn': def({
     screens: ['front-desk'],
-    schema: z.object({ id: z.string(), count: z.number().int().min(1).max(6) }),
-    async run(ctx, { id, count }) {
+    schema: z.object({ id: z.string(), outcome: z.enum(['returned', 'loss-reported']) }),
+    async run(ctx, { id, outcome }) {
       const res = await getRes(ctx, id)
-      if (res.status !== 'checked_in') fail('Keys can only be made for in-house guests.')
-      await ctx.tx.set('reservations', id, { keyCards: (res.keyCards ?? 0) + count })
-      ctx.log('Front desk', 'Key cards encoded', `${plural(count, 'extra key card')} for Room ${await roomNo(ctx, res.roomId)} (key-lock link simulated)`, res.code)
+      if (res.status !== 'checked_out' || res.cardReturn !== 'follow-up') fail('This card follow-up is no longer open.')
+      await ctx.tx.set('reservations', id, { cardReturn: outcome })
+      ctx.log('Front desk', 'Card return follow-up', `Room ${await roomNo(ctx, res.roomId)} - ${outcome} (staff confirmation)`, res.code)
+    },
+  }),
+
+  'reservation.recordCard': def({
+    screens: ['front-desk'],
+    schema: z.object({ id: z.string(), roomId: z.string(), revision: z.number().int().nonnegative(), expected: z.number().int().nonnegative() }),
+    async run(ctx, { id, roomId, revision, expected }) {
+      const res = await getRes(ctx, id)
+      if (res.status !== 'checked_in' || res.roomId !== roomId || (res.cardRevision ?? 0) !== revision) fail('Refresh the stay before recording a card.')
+      if ((res.keyCards ?? 0) !== expected) fail('The card count changed. Refresh this stay.')
+      await ctx.tx.set('reservations', id, {
+        keyCards: expected + 1,
+        cardsForCurrentStayDetails: (res.cardsForCurrentStayDetails ?? 0) + 1,
+      })
+      ctx.log('Front desk', 'CardLock issue confirmed by staff', `Room ${await roomNo(ctx, roomId)} - departure ${res.checkOut} - card ${expected + 1}`, res.code)
     },
   }),
 

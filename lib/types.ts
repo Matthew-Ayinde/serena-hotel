@@ -135,6 +135,10 @@ export interface Reservation {
   groupId?: string
   agent?: string
   keyCards?: number
+  requestedCards?: number
+  cardRevision?: number
+  cardsForCurrentStayDetails?: number
+  cardReturn?: 'returned' | 'follow-up' | 'none' | 'loss-reported'
   preCheckIn?: { at: string; eta?: string; idType?: string; idNumber?: string; requests?: string }
   surveySent?: boolean
 }

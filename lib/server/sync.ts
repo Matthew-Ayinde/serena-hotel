@@ -69,7 +69,9 @@ export async function loadSync(role: Role, settings: Settings, since: number) {
   if (keep.has('reservations')) {
     const resFilter = delta
       ? { _u: { $gt: cutoff } }
-      : { $or: [{ status: 'checked_in' }, { status: 'confirmed', checkIn: { $lte: shift(bd, 60) } }, { checkOut: { $gte: shift(bd, -7) }, status: { $nin: ['confirmed', 'checked_in'] } }] }
+      : { $or: [{ status: 'checked_in' },
+          ...(canAccess(settings.permissions, role, '/staff/front-desk') ? [{ status: 'checked_out', cardReturn: 'follow-up' }] : []),
+          { status: 'confirmed', checkIn: { $lte: shift(bd, 60) } }, { checkOut: { $gte: shift(bd, -7) }, status: { $nin: ['confirmed', 'checked_in'] } }] }
     const reservations = outAll<{ id: string; guestId: string }>(await db.collection('reservations').find(resFilter, { projection: { signature: 0 } }).toArray())
     result.reservations = reservations
     if (keep.has('guests')) {

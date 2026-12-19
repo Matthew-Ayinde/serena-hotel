@@ -10,7 +10,7 @@ export const NAV = [
 ]
 
 export const HIGHLIGHTS = [
-  { value: '150', label: 'Rooms & suites' },
+  { value: '34', label: 'Rooms & suites' },
   { value: '5', label: 'Room categories' },
   { value: '24/7', label: 'Concierge & in-room dining' },
   { value: '450', label: 'Guests in the Lagoon Ballroom' },
@@ -62,7 +62,7 @@ export const SMALL_SERVICES = [
 export const ABOUT = {
   story: [
     'Serena Hotel and Suites opened in Okota, Lagos, with a simple idea: that a great hotel is measured by how it makes people feel, not by how much marble it has.',
-    'We built 150 rooms and suites around light, quiet and space, and we hired people who love looking after others. Many of our team have been with us since the first day.',
+    'We built 34 rooms and suites around light, quiet and space, and we hired people who love looking after others. Many of our team have been with us since the first day.',
     'Today we welcome business travellers, families, wedding parties and returning friends from across Nigeria and the world. Our promise to each of them is the same: warm Nigerian hospitality, done properly.',
   ],
   values: [
@@ -75,7 +75,7 @@ export const ABOUT = {
     { year: '2019', text: 'Ground broken on Asoge Street, Cele Okota.' },
     { year: '2021', text: 'Doors open with 120 rooms, The Terrace and the Lagoon Bar.' },
     { year: '2023', text: 'Executive floor, Serena Spa and the Lagoon Ballroom added.' },
-    { year: '2026', text: '150 rooms and suites, and a new direct-booking experience online.' },
+    { year: '2026', text: '34 rooms and suites, and a new direct-booking experience online.' },
   ],
 }
 

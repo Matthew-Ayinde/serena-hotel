@@ -41,7 +41,15 @@ yarn-error.log*
 next-env.d.ts
 !.env.example
 
+# Private hotel records and local vendor software
+/pictures/
+/proUSBHotelCardSystem/
+/SERENA/proUSBHotelCardSystem/
+/card-helper/*.exe
+
 # tests
 /test-results/
 /playwright-report/
 /playwright/.cache/
+/VirtualStore/
+/card-helper/Serena-Reader-Trial.zip

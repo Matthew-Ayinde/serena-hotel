@@ -403,7 +403,7 @@ function Rooms() {
   const run = useHotel((s) => s.run)
   return (
     <Panel
-      title={`${rooms.filter((r) => r.active !== false).length} rooms in service`}
+      title={`${rooms.filter((r) => r.active !== false && r.hk !== 'ooo').length} of ${rooms.length} rooms in service`}
       actions={
         <>
           <Select value={type} onChange={(e) => setType(e.target.value)} className="w-48">
@@ -420,11 +420,12 @@ function Rooms() {
         </>
       }
     >
-      <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-6 lg:grid-cols-10">
+      <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-6 lg:grid-cols-6">
         {sorted.map((r) => (
           <button key={r.id} type="button" onClick={() => setEdit(r)} className={cn('rounded-lg border px-2 py-2 text-left hover:bg-sunken', r.active === false ? 'border-dashed border-line-strong opacity-50' : 'border-line', r.hk === 'ooo' && 'border-danger/40')}>
             <div className="num text-[14px] font-semibold">{r.number}</div>
-            <div className="truncate text-[10.5px] text-ink-3">{r.typeId} · F{r.floor}</div>
+            <div className="text-xs text-ink-3">{types.find((t) => t.id === r.typeId)?.name ?? 'Assign category'}</div>
+            <div className="text-xs">Floor {r.floor} / {r.active === false ? 'Inactive' : r.hk === 'ooo' ? 'Out of order' : 'In service'}</div>
           </button>
         ))}
       </div>
@@ -439,7 +440,7 @@ function Rooms() {
               <Button onClick={() => setEdit(null)}>Cancel</Button>
               <Button
                 variant="primary"
-                disabled={!edit.number}
+                disabled={!edit.number || !edit.typeId}
                 onClick={async () => {
                   const r = await run('room.save', { id: edit.id, number: edit.number, typeId: edit.typeId, floor: Number(edit.floor), notes: edit.notes || undefined, active: edit.active !== false })
                   if (!r.ok) return toast.error('Not saved', r.error)
@@ -463,6 +464,7 @@ function Rooms() {
             </div>
             <Field label="Room type">
               <Select value={edit.typeId} onChange={(e) => setEdit({ ...edit, typeId: e.target.value })}>
+                <option value="" disabled>Choose a category</option>
                 {types.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}

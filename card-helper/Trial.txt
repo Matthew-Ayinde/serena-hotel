@@ -1,0 +1,10 @@
+Serena front desk trial - USB detection only
+
+Use Windows with Node.js 20+ installed. Extract all files into a separate folder.
+Double-click Start-Reader.cmd and enter the trusted Serena staging URL.
+Check the displayed site carefully and type YES. Leave the console open.
+In the same computer's browser open Front desk > Key cards > Check reader.
+If asked, allow local network access for the trusted staging site.
+Stop with Ctrl+C. This utility does not install a service or change CardLock.
+Only one copy of this helper can run at a time on port 47831.
+Card issuance and cancellation stay in CardLock. Use dummy guests only.

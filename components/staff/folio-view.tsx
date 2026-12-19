@@ -6,6 +6,8 @@ import { useParams, useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { Monogram } from '@/components/brand'
 import { Modal } from '@/components/modal'
+import { CardDetails } from './card-details'
+import { UsbStatus } from './usb-status'
 import { Badge, Button, Callout, EmptyState, Field, Input, KeyValue, Panel, Select, Table, Td, Th, cn } from '@/components/ui'
 import { fmtDate, fmtDateTime, nightsBetween } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
@@ -39,6 +41,7 @@ function useFolioData(id: string) {
 
 export function FolioView() {
   const { id } = useParams<{ id: string }>()
+  const record = useHotel((s) => s.run)
   const data = useFolioData(id)
   const user = useUser()!
   const router = useRouter()
@@ -226,8 +229,28 @@ export function FolioView() {
                 {naira(res.rate)} · {look.plan(res.ratePlan)}
               </KeyValue>
               {res.checkedInAt && <KeyValue label="Checked in">{fmtDateTime(res.checkedInAt)}</KeyValue>}
-              {res.keyCards ? <KeyValue label="Key cards">{res.keyCards}</KeyValue> : null}
+              {res.requestedCards != null && <KeyValue label="Cards requested">{res.requestedCards}</KeyValue>}
+              <KeyValue label="Cards recorded (total)">{res.keyCards ?? 0}</KeyValue>
+              {res.cardReturn && <KeyValue label="Card return">{res.cardReturn}</KeyValue>}
             </dl>
+            {inHouse && room && (
+              <div className="my-3 rounded-lg bg-sunken p-3 text-sm">
+                <strong>CardLock / Room {room.number}</strong>
+                <UsbStatus />
+                <CardDetails stay={res} room={room.number} />
+                <p className="my-2">Departure {fmtDate(res.checkOut)}. CardLock defaults to 12:00{guest?.vip ? ' (14:00 for approved VIP checkout)' : ''}. Confirm the agreed time before issuing.</p>
+                <p className="my-2">Recorded for this room and departure: {res.cardsForCurrentStayDetails ?? 0}</p>
+                {!!res.cardRevision && (
+                  <p className="mb-2 font-medium">Stay details changed. Check earlier cards in CardLock. Serena cannot revoke them.</p>
+                )}
+                <Button size="sm" onClick={async () => {
+                  if (!window.confirm('Record one card already issued in CardLock for Room ' + room.number + '?')) return
+                  const result = await record('reservation.recordCard', { id: res.id, roomId: room.id, revision: res.cardRevision ?? 0, expected: res.keyCards ?? 0 })
+                  if (!result.ok) return toast.error('Card not recorded', result.error)
+                  toast.success('Card recorded')
+                }}>Record one issued card</Button>
+              </div>
+            )}
             {res.signature && (
               <div className="mt-2 border-t border-line pt-3">
                 <div className="text-xs text-ink-3">Registration signature</div>
@@ -657,6 +680,7 @@ function TransferModal({ charge, onClose }: { charge: Charge; onClose: () => voi
 function CheckoutModal({ res, guest, room, due, pendingNights, onClose, onPay, onDone }: { res: Reservation; guest: Guest | null; room: Room | null; due: number; pendingNights: number; onClose: () => void; onPay: () => void; onDone: () => void }) {
   const run = useHotel((s) => s.run)
   const [busy, setBusy] = useState(false)
+  const [cardReturn, setCardReturn] = useState('follow-up')
   const [emailInvoice, setEmailInvoice] = useState(true)
   return (
     <Modal
@@ -680,7 +704,7 @@ function CheckoutModal({ res, guest, room, due, pendingNights, onClose, onPay, o
               loading={busy}
               onClick={async () => {
                 setBusy(true)
-                const r = await run<{ invoiceNo: string }>('reservation.checkOut', { id: res.id, emailInvoice })
+                const r = await run<{ invoiceNo: string }>('reservation.checkOut', { id: res.id, emailInvoice, cardReturn })
                 setBusy(false)
                 if (!r.ok) return toast.error('Check-out blocked', r.error)
                 toast.success(`${guest?.firstName} ${guest?.lastName} checked out`, `Invoice ${r.invoiceNo}${emailInvoice && guest?.email ? ' emailed' : ''} · Room ${room?.number} sent to housekeeping`)
@@ -700,11 +724,18 @@ function CheckoutModal({ res, guest, room, due, pendingNights, onClose, onPay, o
         </div>
       ) : (
         <div className="text-[13px]">
+          <Field label="Card return">
+            <Select value={cardReturn} onChange={(e) => setCardReturn(e.target.value)}>
+              <option value="follow-up">Missing or unverified - follow up</option>
+              <option value="returned">All cards returned</option>
+              <option value="none">No cards issued</option>
+            </Select>
+          </Field>
+          <p className="my-3 font-medium">Checkout does not revoke door access. Complete the CardLock procedure separately.</p>
           <p>The folio is settled. Checking out will:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             {pendingNights > 0 && <li>Post the remaining {plural(pendingNights, 'room night')}</li>}
             <li>Issue the final invoice{guest?.email ? ` and email it to ${guest.email}` : ''}</li>
-            <li>Cancel the key cards (key-lock link simulated)</li>
             <li>Mark Room {room?.number} as dirty and send a cleaning task to housekeeping</li>
             <li>Add loyalty points and send a short feedback survey</li>
           </ul>

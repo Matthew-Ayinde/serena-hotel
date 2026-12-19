@@ -14,12 +14,14 @@ import type { GuestRequest, Handover, Reservation } from '@/lib/types'
 import { useBalances, useFrontDeskLists, useHotelProfile, useLookups, useQuery, useSortedRooms, useTaxes, useToday } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
+import { cardTask } from '@/lib/card-tasks'
+import { UsbStatus } from '../usb-status'
 import { CheckInModal } from '../check-in'
 import { NewReservationModal, type NewResDefaults } from '../new-reservation'
 import { ReservationDrawer } from '../reservation-drawer'
 import { RoomStateBadge, SourceLabel, VipMark } from '../status'
 
-type Tab = 'arrivals' | 'departures' | 'inhouse' | 'rooms' | 'requests' | 'handover'
+type Tab = 'cards' | 'arrivals' | 'departures' | 'inhouse' | 'rooms' | 'requests' | 'handover'
 
 export default function FrontDesk() {
   const params = useSearchParams()
@@ -51,6 +53,16 @@ export default function FrontDesk() {
   }
   const vacant = rooms.filter((r) => !occ.has(r.id) && r.hk !== 'ooo')
   const inHouseGuests = lists.inHouse.reduce((s, r) => s + r.adults + r.children, 0)
+  const run = useHotel((s) => s.run)
+  const cards = reservations.filter(r => cardTask(r)).sort((a, b) => a.checkOut.localeCompare(b.checkOut))
+  const visibleCards = cards.filter(match)
+  async function resolveReturn(r: Reservation, outcome: 'returned' | 'loss-reported') {
+    const confirmText = outcome === 'returned' ? 'All cards returned' : 'Loss reported and hotel procedure completed'
+    if (!window.confirm(confirmText + ' for ' + r.code + '? This records a staff action only.')) return
+    const result = await run('reservation.resolveCardReturn', { id: r.id, outcome })
+    if (!result.ok) return toast.error('Unable to close follow-up', result.error)
+    toast.success('Card follow-up recorded')
+  }
   const openRequests = requests.filter((r) => r.status !== 'resolved')
 
   const arrivals = [...lists.arrivals, ...lists.lateArrivals].filter(match).sort((a, b) => (a.status === 'checked_in' ? 1 : 0) - (b.status === 'checked_in' ? 1 : 0) || (a.eta ?? '99').localeCompare(b.eta ?? '99'))
@@ -94,6 +106,7 @@ export default function FrontDesk() {
           { value: 'arrivals', label: 'Arrivals', count: lists.arrivalsPending + lists.lateArrivals.length },
           { value: 'departures', label: 'Departures', count: lists.departuresPending },
           { value: 'inhouse', label: 'In house', count: lists.inHouse.length },
+          { value: 'cards', label: 'Key cards', count: cards.length },
           { value: 'rooms', label: 'Room status' },
           { value: 'requests', label: 'Requests', count: openRequests.length },
           { value: 'handover', label: 'Shift handover' },
@@ -297,6 +310,28 @@ export default function FrontDesk() {
           </Panel>
         )}
 
+        {tab === 'cards' && (
+          <Panel title="Key cards" bodyClassName="p-4">
+            <UsbStatus />
+            <p className="mb-4 text-sm text-ink-2">Issue cards and handle missing cards in CardLock. Recording a result here does not change door access.</p>
+            {!visibleCards.length && <p className="py-4">{q ? 'No matching card tasks.' : 'No outstanding card tasks.'}</p>}
+            {visibleCards.map(r => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3">
+                <div>
+                  <div className="font-semibold">Room {look.roomNo(r.roomId)} / {cardTask(r)}</div>
+                  <p className="text-xs text-ink-2">{r.code} / {look.guestName(r.guestId)} / Departure {fmtDate(r.checkOut)}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  {r.status === 'checked_out' && <>
+                    <Button size="sm" onClick={() => resolveReturn(r, 'returned')}>All returned</Button>
+                    <Button size="sm" onClick={() => resolveReturn(r, 'loss-reported')}>Loss handled</Button>
+                  </>}
+                  <Link href={`/staff/folio/${r.id}`} className="text-sm font-medium text-gold-ink underline">Open folio</Link>
+                </div>
+              </div>
+            ))}
+          </Panel>
+        )}
         {tab === 'rooms' && <RoomBoard onOpen={setDrawer} />}
         {tab === 'requests' && <Requests />}
         {tab === 'handover' && <HandoverPanel />}

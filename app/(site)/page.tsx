@@ -28,7 +28,7 @@ export default async function HomePage() {
     "@context": "https://schema.org",
     "@type": "Hotel",
     name: hotel.name,
-    description: "3-star hotel in Okota, Lagos, with 150 rooms and suites, dining, spa and event spaces.",
+    description: "3-star hotel in Okota, Lagos, with 34 rooms and suites, dining, spa and event spaces.",
     url: site,
     telephone: hotel.phone,
     email: hotel.email,
@@ -36,7 +36,7 @@ export default async function HomePage() {
     address: { "@type": "PostalAddress", streetAddress: hotel.address, addressLocality: hotel.city, addressCountry: "NG" },
     checkinTime: hotel.checkInTime,
     checkoutTime: hotel.checkOutTime,
-    numberOfRooms: 150,
+    numberOfRooms: 34,
     starRating: { "@type": "Rating", ratingValue: "3" },
     priceRange: `${naira(Math.min(...roomTypes.map((t) => t.rate)))} – ${naira(Math.max(...roomTypes.map((t) => t.rate)))}`,
     amenityFeature: ["Free Wi-Fi", "Free parking", "Airport shuttle", "Room service", "Laundry service", "Breakfast", "Outdoor pool", "Spa", "Fitness centre", "Restaurant", "Bar"].map((name) => ({ "@type": "LocationFeatureSpecification", name, value: true })),
@@ -55,7 +55,7 @@ export default async function HomePage() {
             Where comfort <em className="font-normal text-gold">meets</em> the city.
           </h1>
           <p className="animate-fade-up mt-6 max-w-xl text-[16px] leading-relaxed text-cream/80 [animation-delay:120ms] sm:text-[17px]">
-            A calm, 3-star retreat in Okota, Lagos. 150 rooms and suites, unhurried dining and service that remembers your name.
+            A calm, 3-star retreat in Okota, Lagos. 34 rooms and suites, unhurried dining and service that remembers your name.
           </p>
           <div className="animate-fade-up mt-10 [animation-delay:220ms]">
             <BookingBar />

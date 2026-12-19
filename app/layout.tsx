@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     template: `%s · ${DEFAULT_HOTEL.name}`,
   },
   description:
-    "A 3-star hotel in Okota, Lagos: 150 rooms and suites, fine dining, a spa, event halls and warm Nigerian hospitality. Book direct for our best rate.",
+    "A 3-star hotel in Okota, Lagos: 34 rooms and suites, fine dining, a spa, event halls and warm Nigerian hospitality. Book direct for our best rate.",
   applicationName: DEFAULT_HOTEL.name,
   appleWebApp: { capable: true, title: DEFAULT_HOTEL.shortName, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: true },

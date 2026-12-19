@@ -267,7 +267,9 @@ export const reservationCommands = {
       if (datesChanged) parts.push(`dates ${fmtDate(res.checkIn)} → ${fmtDate(newIn)}`)
       const typeChanged = newType !== res.typeId
       const upgrade = typeChanged ? ` (room type changed to ${(await roomType(ctx, newType)).name})` : ''
-      await ctx.tx.set('reservations', id, { roomId, checkIn: newIn, checkOut: newOut, typeId: newType })
+      await ctx.tx.set('reservations', id, { roomId, checkIn: newIn, checkOut: newOut, typeId: newType,
+        ...(roomChanged && res.status === 'checked_in' ? { cardRevision: (res.cardRevision ?? 0) + 1, cardsForCurrentStayDetails: 0 } : {}),
+      })
       if (res.status === 'checked_in' && roomChanged && res.roomId) {
         await ctx.tx.set('rooms', res.roomId, { hk: 'dirty' })
         await ctx.tx.insert('tasks', { id: newId('t_'), roomId: res.roomId, type: 'Departure clean', assignee: 'u-hk', status: 'todo', date: ctx.today, createdAt: nowISO(), note: 'Guest moved to another room.' })
@@ -320,6 +322,10 @@ export const reservationCommands = {
           if ((await typeLeft(ctx, res.typeId, res.checkIn, patch.checkOut, id)) < 1) fail('No rooms left to extend the stay.')
         }
         set.checkOut = patch.checkOut
+        if (res.status === 'checked_in') {
+          set.cardRevision = (res.cardRevision ?? 0) + 1
+          set.cardsForCurrentStayDetails = 0
+        }
         changed.push(`check-out ${fmtDate(res.checkOut)} → ${fmtDate(patch.checkOut)}`)
       }
       if (!changed.length) return { message: 'No change' }
@@ -337,7 +343,8 @@ export const reservationCommands = {
       const res = await getRes(ctx, id)
       const g = await mustGet<Guest>(ctx, 'guests', guestId, 'Guest')
       if (g.blacklist && !isManager(ctx)) fail(`${g.firstName} ${g.lastName} is on the blacklist. Only a manager can accept this booking.`)
-      await ctx.tx.set('reservations', id, { guestId })
+      await ctx.tx.set('reservations', id, { guestId, ...(res.status === 'checked_in' && guestId !== res.guestId
+        ? { cardRevision: (res.cardRevision ?? 0) + 1, cardsForCurrentStayDetails: 0 } : {}) })
       ctx.log('Reservations', 'Guest changed', `${res.code} now booked for ${g.firstName} ${g.lastName}`, res.code)
     },
   }),

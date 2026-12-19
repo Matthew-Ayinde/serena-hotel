@@ -6,7 +6,7 @@ import {
   HALLS_DEFAULT,
   INSPECTION_CHECKLIST,
   MENU_DEFAULT,
-  ROOMS_PER_TYPE,
+  HOTEL_ROOMS,
   ROOM_TYPES_DEFAULT,
   SERVICES_DEFAULT,
   STOCK_DEFAULT,
@@ -118,13 +118,12 @@ export async function seedDatabase(db: Db) {
 
   /* Rooms and types */
   for (const t of ROOM_TYPES_DEFAULT) add('roomTypes', t)
-  const OOO: Record<string, string> = sample ? { '214': 'AC compressor fault — technician booked', '407': 'Bathroom leak under repair' } : {}
-  const rooms: Room[] = []
-  ROOM_TYPES_DEFAULT.forEach((t, i) => {
-    for (let n = 1; n <= ROOMS_PER_TYPE; n++) {
-      const number = `${i + 1}${String(n).padStart(2, '0')}`
-      rooms.push({ id: `r${number}`, number, typeId: t.id, floor: i + 1, hk: OOO[number] ? 'ooo' : 'clean', oooReason: OOO[number], active: true })
-    }
+  // Demo assignments only. A clean installation requires staff to activate each room.
+  const OOO: Record<string, string> = sample ? { '403': 'Demo maintenance', '404': 'Demo maintenance' } : {}
+  const rooms: Room[] = HOTEL_ROOMS.map(({ floor, number }, index) => {
+    const demoType = index < 11 ? 'CLS' : index < 21 ? 'DLX' : index < 28 ? 'SDX' : index < 30 ? 'EDX' : 'EXS'
+    return { id: 'r' + number, number, floor, typeId: sample ? demoType : '', active: sample,
+      hk: OOO[number] ? 'ooo' : 'clean', oooReason: OOO[number] }
   })
   const typeOf = (id: string) => ROOM_TYPES_DEFAULT.find((t) => t.id === id)!
 
@@ -422,8 +421,8 @@ export async function seedDatabase(db: Db) {
     if (ih[1]) add('requests', { id: 'rq2', resId: ih[1].id, roomId: ih[1].roomId, guestName: gName(ih[1].guestId), kind: 'Complaint', dept: 'Maintenance', text: 'Shower pressure is low', status: 'in_progress', priority: 'high', createdAt: hoursAgo(2.5), createdBy: 'u-fd' })
     if (ih[2]) add('requests', { id: 'rq3', resId: ih[2].id, roomId: ih[2].roomId, guestName: gName(ih[2].guestId), kind: 'Request', dept: 'Concierge', text: 'Dinner reservation at a seafood restaurant in Lekki for 8 pm', status: 'resolved', priority: 'normal', createdAt: hoursAgo(5), createdBy: 'u-fd', resolvedAt: hoursAgo(4), resolution: 'Booked at Shiro, confirmation sent to the guest.' })
     add('lostFound', { id: 'lf1', item: 'Black leather wallet', foundAt: hoursAgo(26), location: 'Restaurant', foundBy: 'u-pos', status: 'held' })
-    add('lostFound', { id: 'lf2', item: 'iPhone charger', foundAt: hoursAgo(50), location: 'Room 312', roomId: 'r312', foundBy: 'hk-2', status: 'held' })
-    add('handovers', { id: 'ho1', at: hoursAgo(7), by: 'u-fd2', shift: 'Night', note: 'Quiet night. Two late arrivals checked in. Room 214 still out of order, technician due 10:00. Kestrel group invoice to be sent today.', cashCounted: 185000 })
+    add('lostFound', { id: 'lf2', item: 'iPhone charger', foundAt: hoursAgo(50), location: 'Room 302', roomId: 'r302', foundBy: 'hk-2', status: 'held' })
+    add('handovers', { id: 'ho1', at: hoursAgo(7), by: 'u-fd2', shift: 'Night', note: 'Quiet night. Two late arrivals checked in. Room 403 still out of order, technician due 10:00. Kestrel group invoice to be sent today.', cashCounted: 185000 })
 
     /* Inventory history */
     const mv = (d: number, stockId: string, kind: string, qty: number, store: string, note: string, by: string, toStore?: string) => {
@@ -478,7 +477,7 @@ export async function seedDatabase(db: Db) {
     /* Audit trail starting point */
     const audit: Omit<AuditEntry, 'id'>[] = [
       { at: hoursAgo(9.5), userId: 'system', module: 'System', action: 'Night audit closed', detail: `Business date ${shift(today, -1)} closed`, ref: shift(today, -1) },
-      { at: hoursAgo(5.1), userId: 'u-hk', module: 'Maintenance', action: 'Room out of order', detail: `Room 214: ${OOO['214']} · room blocked from sale` },
+      { at: hoursAgo(5.1), userId: 'u-hk', module: 'Maintenance', action: 'Room out of order', detail: `Room 403: ${OOO['403']} · room blocked from sale` },
       { at: hoursAgo(3.1), userId: 'u-dm', module: 'Housekeeping', action: 'Tasks assigned', detail: `${tasks.length} housekeeping tasks assigned for today` },
       { at: hoursAgo(0.4), userId: 'u-hk', module: 'Housekeeping', action: 'Cleaning started', detail: firstGrace ? `Room ${firstGrace.roomId.slice(1)} · ${firstGrace.type}` : 'Cleaning started' },
     ]
@@ -488,11 +487,11 @@ export async function seedDatabase(db: Db) {
   }
 
   /* 60 days of locked daily figures (history before go-live) */
-  const totalRooms = rooms.length
+  const totalRooms = rooms.filter(r => r.active && r.hk !== 'ooo').length
   for (const date of dateRange(shift(today, -60), 60)) {
     const weekend = isWeekend(date)
     const occ = Math.min(0.95, 0.56 + (weekend ? 0.2 : 0) + rand() * 0.16)
-    const roomsSold = sample ? Math.round(occ * (totalRooms - 2)) : 0
+    const roomsSold = sample ? Math.round(occ * totalRooms) : 0
     const adr = Math.round((76000 + rand() * 12000 + (weekend ? 6000 : 0)) / 100) * 100
     const roomRevenue = roomsSold * adr
     const fnbRevenue = Math.round((roomRevenue * (0.22 + rand() * 0.08) + (weekend ? 600000 * rand() : 0)) / 500) * 500
@@ -500,7 +499,7 @@ export async function seedDatabase(db: Db) {
     const w: Record<Source, number> = { Website: 0.22 + rand() * 0.06, 'Booking.com': 0.25 + rand() * 0.06, Expedia: 0.07 + rand() * 0.03, Airbnb: 0.03 + rand() * 0.02, Phone: 0.14 + rand() * 0.04, 'Walk-in': 0.07 + rand() * 0.03, Corporate: 0.12 + rand() * 0.04, Agent: 0.03 + rand() * 0.02 }
     const tw = Object.values(w).reduce((a, b) => a + b, 0)
     const bySource = Object.fromEntries(Object.entries(w).map(([k, v]) => [k, Math.round((roomRevenue * v) / tw)]))
-    const stat: DailyStat = { id: date, date, roomsAvailable: totalRooms - 2, roomsSold, roomRevenue, fnbRevenue, otherRevenue, bySource, byPlan: { RO: Math.round(roomRevenue * 0.45), BB: Math.round(roomRevenue * 0.33), CORP: Math.round(roomRevenue * 0.15), LONG: Math.round(roomRevenue * 0.07) }, arrivals: Math.round(roomsSold / 3.2), departures: Math.round(roomsSold / 3.3), noShows: rand() < 0.3 ? 1 : 0 }
+    const stat: DailyStat = { id: date, date, roomsAvailable: totalRooms, roomsSold, roomRevenue, fnbRevenue, otherRevenue, bySource, byPlan: { RO: Math.round(roomRevenue * 0.45), BB: Math.round(roomRevenue * 0.33), CORP: Math.round(roomRevenue * 0.15), LONG: Math.round(roomRevenue * 0.07) }, arrivals: Math.round(roomsSold / 3.2), departures: Math.round(roomsSold / 3.3), noShows: rand() < 0.3 ? 1 : 0 }
     add('dailyStats', stat)
   }
 
