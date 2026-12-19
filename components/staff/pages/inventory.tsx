@@ -16,7 +16,7 @@ type Data = { stock: StockItem[]; movements: StockMovement[]; orders: PurchaseOr
 const MV_ICON: Record<MovementKind, typeof ArrowUpRight> = { Issue: ArrowUpRight, Received: ArrowDownLeft, Transfer: ArrowRightLeft, Wastage: Trash, Count: Scale, Sale: UtensilsCrossed }
 
 export default function Inventory() {
-  const { data, reload } = useQuery<Data>({ type: 'inventory' })
+  const { data, reload, error } = useQuery<Data>({ type: 'inventory' })
   const run = useHotel((s) => s.run)
   const look = useLookups()
   const user = useUser()!
@@ -51,6 +51,17 @@ export default function Inventory() {
           )
         }
       />
+      {error && <p role="alert">Could not load inventory. <Button onClick={() => reload()}>Retry</Button></p>}
+      {data && !error && tab === 'stock' && !shown.length && (
+        <div className="mb-4 space-y-3 rounded-xl bg-gold-soft p-5 text-sm">
+          <h2 className="font-semibold">{stock.length ? 'No items in this store' : 'No stock items yet'}</h2>
+          {canManage ? <>
+            <p>Choose a store, unit and cost. Par is the quantity you want to keep on hand. After saving, choose Move → Stock count to enter the starting quantity.</p>
+            <Button variant="primary" onClick={() => setEdit({ store: store === 'All' ? 'Main store' : store, unit: 'unit', cost: 0, par: 0, supplier: '' })}>Add stock item</Button>
+          </> : <p>Ask a manager or storekeeper to add stock before recording a movement.</p>}
+          {!!stock.length && <Button onClick={() => setStore('All')}>Show all stores</Button>}
+        </div>
+      )}
       <StatGrid className="grid-cols-2 md:grid-cols-4">
         <Stat icon={BoxesIcon} label="Stock value" value={nairaCompact(value)} />
         <Stat icon={PackageMinusIcon} label="Items below par" value={low.length} tone={low.length ? 'warn' : undefined} />
@@ -117,6 +128,7 @@ export default function Inventory() {
         )}
         {tab === 'movements' && (
           <Panel icon={ArrowLeftRightIcon} title="Recent movements" subtitle="Received, issued, transferred, wasted, counted and sold">
+            {data && !data.movements.length && <p className="p-4 text-sm">No movements yet. <Button onClick={() => setTab('stock')}>Go to stock levels</Button></p>}
             <ul className="divide-y divide-line">
               {(data?.movements ?? []).map((m) => {
                 const Icon = MV_ICON[m.kind]
@@ -144,6 +156,7 @@ export default function Inventory() {
         )}
         {tab === 'orders' && (
           <Panel icon={ClipboardListIcon} title="Purchase orders">
+            {data && !data.orders.length && <p className="p-4 text-sm">No orders yet. Set par levels and use Reorder when stock falls below par. <Button onClick={() => setTab('stock')}>Review stock</Button></p>}
             <Table minWidth={760}>
               <thead>
                 <tr>
@@ -276,7 +289,7 @@ function EditStock({ item, onClose, onDone }: { item: Partial<StockItem>; onClos
             onClick={async () => {
               const r = await run('entity.save', { entity: 'stock', id: item.id, data: { name: f.name, store: f.store, unit: f.unit, par: Number(f.par) || 0, cost: Number(f.cost) || 0, supplier: f.supplier ?? '', category: f.category || undefined } })
               if (!r.ok) return toast.error('Not saved', r.error)
-              toast.success('Stock item saved')
+              toast.success('Stock item saved', item.id ? undefined : 'Choose Move → Stock count to enter the opening quantity.')
               onDone()
               onClose()
             }}
@@ -423,6 +436,7 @@ function MenuEditor({ stock }: { stock: StockItem[] }) {
   const [edit, setEdit] = useState<Partial<MenuItem> | null>(null)
   return (
     <Panel icon={ChefHatIcon} title="Menu & recipes" subtitle="Prices shown on the till. Recipes deduct ingredients from stock when an item is sold." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ station: 'Kitchen', category: 'Mains', active: true, price: 0, recipe: [] })}><Plus className="size-3.5" />Add item</Button>}>
+      {!menu.length && <p className="p-4 text-sm">Use Add item to set a price and station. Select Available on the till to start taking orders.</p>}
       <Table minWidth={720}>
         <thead>
           <tr>
@@ -508,7 +522,8 @@ function MenuEditor({ stock }: { stock: StockItem[] }) {
               </Button>
             </div>
           ))}
-          <button type="button" className="mt-2 text-xs font-medium text-gold-ink hover:underline" onClick={() => setEdit({ ...edit, recipe: [...(edit.recipe ?? []), { stockId: '', qty: 1 }] })}>
+          {!stock.length && <p className="text-sm">Add stock under Stock levels before linking ingredients. You can save the menu item without a recipe.</p>}
+          <button type="button" disabled={!stock.length} className="mt-2 text-xs font-medium text-gold-ink hover:underline disabled:opacity-50" onClick={() => setEdit({ ...edit, recipe: [...(edit.recipe ?? []), { stockId: '', qty: 1 }] })}>
             + Add ingredient
           </button>
           <Checkbox className="mt-4" checked={edit.active !== false} onChange={(v) => setEdit({ ...edit, active: v })} label="Available on the till" />

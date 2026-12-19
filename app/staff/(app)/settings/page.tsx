@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Settings from "@/components/staff/pages/settings";
 
 // Staff screens render only after the session loads in the browser
@@ -5,5 +6,5 @@ import Settings from "@/components/staff/pages/settings";
 export const instant = false;
 
 export default function Page() {
-  return <Settings />;
+  return <Suspense fallback={null}><Settings /></Suspense>;
 }

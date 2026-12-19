@@ -1,4 +1,5 @@
 'use client'
+import { useSearchParams } from 'next/navigation'
 
 import { ArrowDown, ArrowUp, Camera, ImageIcon, MessageSquareQuote, Star, X, Trash2, Upload, Building2Icon, CalendarXIcon, Check, ClockIcon, Database, DatabaseBackupIcon, GemIcon, KeyRound, Lock, LockKeyholeIcon, Mail, MailIcon, PercentIcon, Plus, RotateCcw, ShieldCheckIcon, UserCogIcon, WineIcon } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
@@ -20,7 +21,8 @@ import { StaffModal } from '@/components/staff/staff-modal'
 type Tab = 'property' | 'gallery' | 'reviews' | 'policies' | 'roles' | 'staff' | 'security' | 'data'
 
 export default function Settings() {
-  const [tab, setTab] = useState<Tab>('property')
+  const params = useSearchParams()
+  const [tab, setTab] = useState<Tab>(params.get('setup') === 'staff' ? 'staff' : 'property')
   return (
     <div className="mx-auto max-w-[1300px]">
       <PageHeader title="Settings" description="Property details, taxes and policies, who can see what, staff accounts and security. Every change is logged." />
@@ -485,6 +487,12 @@ function Staff() {
   const [secret, setSecret] = useState<{ title: string; value: string; note: string } | null>(null)
   return (
     <Panel icon={UserCogIcon} title="Staff accounts" subtitle="Each person signs in with their own email and password. Sensitive roles also enter a 6-digit code sent by email." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ role: 'frontdesk', active: true })}><Plus className="size-3.5" />Add staff</Button>}>
+      {!staff.some((s) => s.active && s.id !== me.id) && (
+        <div className="space-y-3 bg-gold-soft p-4 text-sm">
+          <p>Enter the employee’s name, job title and email, choose their role and save. Share the temporary password privately so they can set their own at first sign-in.</p>
+          <Button onClick={() => setEdit({ role: 'frontdesk', title: 'Receptionist', active: true })}>Add a receptionist</Button>
+        </div>
+      )}
       <Table minWidth={900}>
         <thead>
           <tr>

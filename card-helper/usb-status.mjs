@@ -1,26 +1,10 @@
 ﻿import { createServer } from 'node:http'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-import { join } from 'node:path'
+import { probe } from './usb-probe.mjs'
 
 const origin = process.argv[2] || 'http://localhost:3000'
 const site = new URL(origin)
 if (site.origin !== origin || !(site.protocol === 'https:' || origin === 'http://localhost:3000')) {
   throw Error('Use the exact HTTPS Serena origin without a trailing slash.')
-}
-
-async function probe() {
-  const shell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-  const script = `$ErrorActionPreference='Stop'
-    $devices = @(Get-CimInstance Win32_PnPEntity -Filter "Present=True" |
-      Where-Object { $_.DeviceID -like 'USB\\VID_9915&PID_1116\\*' })
-    if (!$devices.Count) { 'absent' }
-    elseif ($devices.Count -ne 1 -or $devices[0].ConfigManagerErrorCode -ne 0) { 'check' }
-    else { 'detected' }`
-  const { stdout } = await promisify(execFile)(shell, ['-NoProfile', '-NonInteractive', '-Command', script],
-    { windowsHide: true, timeout: 7000 })
-  if (!['absent', 'check', 'detected'].includes(stdout.trim())) throw Error('USB status unavailable')
-  return stdout.trim()
 }
 
 let pending
@@ -43,8 +27,18 @@ const server = createServer(async (req, res) => {
     res.writeHead(503).end()
   }
 })
+server.on('error', e => {
+  console.error(e.code === 'EADDRINUSE' ? 'Another helper is already running. Close its window and retry.' : 'Cannot start helper: ' + e.code)
+  process.exitCode = 1
+})
 server.listen(47831, '127.0.0.1', async () => {
-  if (process.argv[3] !== '--test') return console.log('Serena USB status running for', origin)
+  if (process.argv[3] !== '--test') {
+    console.log('Serena USB status v2 running for', origin)
+    console.log('Checking reader now. Leave this window open.')
+    pending = probe().finally(() => { pending = undefined })
+    await pending.catch(() => {})
+    return
+  }
   try {
     const url = 'http://127.0.0.1:47831/status'
     for (const [method, source, expected] of [['GET', 'https://example.org', 403], ['POST', origin, 403],

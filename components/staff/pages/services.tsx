@@ -88,6 +88,10 @@ export default function Services() {
               )}
             </Panel>
             <Panel icon={CalendarPlusIcon} title="Book a service">
+              {!services.some((s) => s.active) && <div className="space-y-2 p-4 text-sm">
+                <p>No services are on sale. A manager can publish a service with its price and duration.</p>
+                {user.role === 'manager' && <Button onClick={() => setTab('catalogue')}>Set up services</Button>}
+              </div>}
               <ul className="divide-y divide-line">
                 {services
                   .filter((s) => s.active)

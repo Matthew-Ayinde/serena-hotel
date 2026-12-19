@@ -108,6 +108,8 @@ export default function Pos() {
               ))}
             </div>
           </div>
+          {!items.length && (active.length ? <Button onClick={() => { setQ(''); setCat('All') }}>No matches · Clear filters</Button> :
+            <EmptyState title="No items available for sale" body="Ask a manager to add or enable items under Inventory → Menu & recipes before taking orders." />)}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
             {items.map((m) => {
               const inTicket = draft.lines.find((l) => l.itemId === m.id)
@@ -171,7 +173,7 @@ export default function Pos() {
                 ))}
               </ul>
             ) : (
-              <EmptyState title="No items yet" body="Tap menu items to add them to this check." />
+              <EmptyState title="No items yet" body={active.length ? 'Tap menu items to add them to this check.' : 'Orders can begin when the menu is available.'} />
             )}
             <div className="space-y-1 border-t border-line px-4 py-3 text-[13px]">
               <div className="flex justify-between text-ink-2">

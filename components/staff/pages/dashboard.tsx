@@ -43,6 +43,7 @@ type Attention = { tone: Tone; icon: IconType; text: string; href?: string }
 
 export default function Dashboard() {
   const user = useUser()!
+  const needsTeam = useHotel((s) => !s.staff.some((person) => person.active && person.id !== user.id))
   const hotel = useHotelProfile()
   const today = useToday()
   const can = useCan()
@@ -133,6 +134,17 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-5">
+      {user.role === 'manager' && needsTeam && (
+        <section className="rounded-xl border border-line bg-gold-soft p-5 text-sm">
+          <h2 className="font-semibold">Set up your hotel team</h2>
+          <p className="my-2">Start with a receptionist. Give each person their own account and select the role that matches their duties.</p>
+          <div className="flex flex-wrap gap-5 font-medium text-gold-ink underline">
+            <Link href="/staff/settings?setup=staff">Add staff accounts</Link>
+            <Link href="/staff/inventory">Enter opening stock</Link>
+            <Link href="/staff/services">Set service prices</Link>
+          </div>
+        </section>
+      )}
       {/* ── Hero: tonight at a glance ── */}
       <section className="grain animate-rise relative overflow-hidden rounded-[22px] bg-noir text-cream shadow-sheet">
         <div aria-hidden className="pointer-events-none absolute -top-48 -right-20 size-[560px] rounded-full bg-[radial-gradient(closest-side,rgba(239,186,10,0.20),transparent)]" />

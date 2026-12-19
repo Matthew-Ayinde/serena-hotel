@@ -1,10 +1,13 @@
-Serena front desk trial - USB detection only
-
-Use Windows with Node.js 20+ installed. Extract all files into a separate folder.
-Double-click Start-Reader.cmd and enter the trusted Serena staging URL.
-Check the displayed site carefully and type YES. Leave the console open.
-In the same computer's browser open Front desk > Key cards > Check reader.
-If asked, allow local network access for the trusted staging site.
-Stop with Ctrl+C. This utility does not install a service or change CardLock.
-Only one copy of this helper can run at a time on port 47831.
-Card issuance and cancellation stay in CardLock. Use dummy guests only.
+Serena USB status v2 - Windows front desk
+1. Close the old Serena USB helper window. Leave CardLock unchanged.
+2. Extract this entire ZIP to a new folder. Keep all five files together.
+3. Double-click Start-Reader.cmd. Use the same Node.js installation as before.
+4. Enter https://staging-serena-hotel.vercel.app and confirm with YES.
+5. Read the [USB] line. Leave this window open. Click Check reader in Serena.
+   Each request prints another [USB] line. No card is needed.
+   detected = Windows lists the matching reader. This does not test card writing.
+   absent = No matching device in the connected USB list.
+   check = Windows reports a problem or more than one matching reader.
+   unable to check = Report the [USB] lines for diagnosis.
+   If no new line appears, check the allowed site address and browser local access.
+Stop with Ctrl+C. No changes to CardLock, drivers or the Windows service list.

@@ -35,6 +35,7 @@ import type {
 } from '../types'
 import { hashPassword } from './auth'
 import { env } from './env'
+import { cleanSeed } from './clean-seed'
 
 export const COUNTER_START = { reservation: 24811, check: 1043, invoice: 8851, po: 301, receipt: 50001 }
 
@@ -91,6 +92,14 @@ export async function seedDatabase(db: Db) {
 
   /* Staff */
   const gmPass = await hashPassword(env.admin.password)
+  if (!sample) {
+    const clean = cleanSeed(today, { name: env.admin.name, email: env.admin.email, passwordHash: gmPass })
+    for (const [coll, rows] of Object.entries(clean)) {
+      for (const row of rows) add(coll, row)
+      await db.collection(coll).insertMany(docs[coll]!)
+    }
+    return
+  }
   const staffPass = await hashPassword(env.seedStaffPassword)
   const staff: (StaffUser & { passwordHash: string })[] = [
     { id: 'u-gm', name: env.admin.name, email: env.admin.email, title: 'General Manager', role: 'manager', initials: initialsOf(env.admin.name), active: true, passwordHash: gmPass, mustChangePassword: true, department: 'Management', startDate: '2024-01-08', salary: 1_200_000 },
