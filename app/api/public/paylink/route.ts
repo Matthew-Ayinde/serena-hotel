@@ -2,7 +2,9 @@ import { verifyLink } from '@/lib/server/auth'
 import { runCommand, WEB_ACTOR } from '@/lib/server/commands'
 import { getDb, out } from '@/lib/server/db'
 import { bad, body, handle, json, ready } from '@/lib/server/http'
+import { sweepHolds } from '@/lib/server/holds'
 import { paymentInfo, startBalanceCheckout } from '@/lib/server/payments'
+import { holdActive, holdExpired } from '@/lib/holds'
 import { clientIp, rateLimit } from '@/lib/server/ratelimit'
 import type { Reservation } from '@/lib/types'
 
@@ -17,11 +19,13 @@ export const GET = handle(async (req: Request) => {
   await ready()
   const l = await link(new URL(req.url).searchParams.get('t') ?? '')
   if (!l) return bad('This payment link has expired. Ask the hotel for a new one.', 410)
+  await sweepHolds()
   const db = await getDb()
   const res = out<Reservation>(await db.collection('reservations').findOne({ _id: l.resId as never }))
   if (!res) return bad('Booking not found.', 404)
   const guest = await db.collection('guests').findOne({ _id: res.guestId as never })
   const due = await runCommand(WEB_ACTOR, 'portal.balance', { resId: l.resId, cap: l.cap }, { system: true, internal: true })
+  const held = holdActive(res)
   return json({
     ok: true,
     code: res.code,
@@ -31,6 +35,9 @@ export const GET = handle(async (req: Request) => {
     first: guest?.firstName,
     checkIn: res.checkIn,
     checkOut: res.checkOut,
+    hold: held ? { until: res.hold!.until } : undefined,
+    expired: holdExpired(res),
+    rebookUrl: `/book?in=${res.checkIn}&out=${res.checkOut}&type=${res.typeId}`,
     ...paymentInfo(),
   })
 })

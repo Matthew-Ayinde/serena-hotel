@@ -51,6 +51,24 @@ export const SYNCED = [
   'serviceBookings', 'shifts',
 ] as const
 
+/**
+ * Tombstones expire after 7 days. The TTL index also serves `_u` range queries,
+ * so no plain `_u` index is needed. Older databases have a plain `_u_1` index on
+ * the same key, which blocks the TTL one: drop it and retry.
+ */
+async function tombstoneTtl(db: Db) {
+  const col = db.collection('tombstones')
+  const ttl = () => col.createIndex({ _u: 1 }, { expireAfterSeconds: 7 * 86400, name: 'ttl' })
+  try {
+    await ttl()
+  } catch (e) {
+    const code = (e as { code?: number }).code
+    if (code !== 85 && code !== 86) throw e
+    await col.dropIndex('_u_1').catch(() => undefined)
+    await ttl()
+  }
+}
+
 async function ensureIndexes(db: Db) {
   await Promise.all([
     ...SYNCED.map((c) => db.collection(c).createIndex({ _u: 1 })),
@@ -72,8 +90,7 @@ async function ensureIndexes(db: Db) {
     db.collection('audit').createIndex({ at: -1 }),
     db.collection('audit').createIndex({ module: 1, at: -1 }),
     db.collection('dailyStats').createIndex({ date: 1 }, { unique: true }),
-    db.collection('tombstones').createIndex({ _u: 1 }),
-    db.collection('tombstones').createIndex({ _u: 1 }, { expireAfterSeconds: 7 * 86400, name: 'ttl' }).catch(() => undefined),
+    tombstoneTtl(db),
     db.collection('movements').createIndex({ stockId: 1, at: -1 }),
     db.collection('tickets').createIndex({ date: 1 }),
   ])
@@ -208,6 +225,7 @@ export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<{ result: T
       const msg = String((e as Error)?.message ?? '')
       if (/Transaction numbers are only allowed|replica set|IllegalOperation/i.test(msg)) {
         cache.txOk = false
+        noTransactions()
       } else {
         throw e
       }
@@ -215,7 +233,25 @@ export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<{ result: T
       await session.endSession()
     }
   }
+  noTransactions()
   const tx = makeTx(db)
   const result = await fn(tx)
   return { result, touched: tx.touched }
+}
+
+/**
+ * A standalone MongoDB server has no transactions, so `tx.lock` cannot stop two guests booking the
+ * last room at the same moment. Production refuses to run like that; locally it warns once.
+ * MONGODB_ALLOW_STANDALONE=1 opts out (a single-user demo, for example).
+ */
+let warned = false
+function noTransactions() {
+  const why = 'MongoDB is running without transactions (a standalone server, not a replica set or Atlas), so double bookings cannot be prevented.'
+  if (env.isProd && process.env.MONGODB_ALLOW_STANDALONE !== '1') {
+    throw new ConfigError(`${why} Use MongoDB Atlas or a replica set, or set MONGODB_ALLOW_STANDALONE=1 to accept the risk.`)
+  }
+  if (!warned) {
+    warned = true
+    console.warn(`[db] ${why} Fine for local development only.`)
+  }
 }

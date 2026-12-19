@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: `${DEFAULT_HOTEL.name}`,
     short_name: DEFAULT_HOTEL.shortName,
-    description: "Hotel management system and guest booking for Serena Hotel and Suites.",
+    description: "Hotel management system and guest booking for Serena Hotel & Suites.",
     start_url: "/staff/login",
     scope: "/",
     display: "standalone",

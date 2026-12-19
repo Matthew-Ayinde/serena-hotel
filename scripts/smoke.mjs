@@ -56,7 +56,7 @@ if (login.mustChangePassword) {
 }
 
 let sync = await call('/api/staff/sync?since=0')
-check('working set loads', sync.ok && sync.data.rooms.length === 34, { ok: sync.ok, rooms: sync.data?.rooms?.length })
+check('working set loads', sync.ok && sync.data.rooms.length === 32, { ok: sync.ok, rooms: sync.data?.rooms?.length })
 const bd = sync.settings.businessDate
 const shift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10)
 console.log(`  business date ${bd} · ${sync.data.reservations.length} reservations · ${Math.round(JSON.stringify(sync).length / 1024)} KB`)
@@ -81,7 +81,7 @@ check('concurrent bookings: exactly one wins', race.filter((r) => r.ok).length =
 // Arrival today → check in → POS to room → pay → check out.
 sync = await call('/api/staff/sync?since=0')
 const arrival = sync.data.reservations.find((r) => r.checkIn === bd && r.status === 'confirmed' && r.roomId)
-const ci = await action('reservation.checkIn', { id: arrival.id, roomId: arrival.roomId, idType: 'NIN slip', idNumber: '12345678', signature: 'data:image/png;base64,iVBORw0KGgo=', keyCards: 2 })
+const ci = await action('reservation.checkIn', { id: arrival.id, roomId: arrival.roomId, idType: 'National ID card (NIN)', idNumber: '12345678', signature: 'data:image/png;base64,iVBORw0KGgo=', keyCards: 2 })
 check('check in arrival', ci.ok, ci)
 const guest = sync.data.guests.find((g) => g.id === arrival.guestId)
 const tk = await action('pos.save', { outlet: 'Restaurant', table: '4', lines: [{ itemId: 'm1', name: 'Jollof rice & grilled chicken', qty: 1, price: 9500, station: 'Kitchen' }, { itemId: 'm15', name: 'Chapman', qty: 1, price: 4500, station: 'Bar' }], send: true })
@@ -118,23 +118,29 @@ if (task) {
 const quote = await call(`/api/public/quote?in=${shift(bd, 3)}&out=${shift(bd, 5)}&promo=DIRECT10`)
 check('public quote with promo', quote.ok && quote.promo?.percent === 10, quote)
 // Checkout runs in simulated mode here (no PAYSTACK_SECRET_KEY). See scripts/paystack-e2e.mjs for the real flow.
-const checkout = await call('/api/public/book', { guest: { firstName: 'Web', lastName: 'Guest', email: 'web.guest@example.com', phone: '+234 801 234 5678', marketing: true }, typeId: 'DLX', checkIn: shift(bd, 3), checkOut: shift(bd, 5), adults: 2, children: 0, ratePlan: 'BB', eta: '15:00', promoCode: 'DIRECT10', extras: ['pickup'], pay: 'deposit' })
+const checkout = await call('/api/public/book', { guest: { firstName: 'Web', lastName: 'Guest', email: 'web.guest@example.com', phone: '+234 801 234 5678', marketing: true }, typeId: 'DLX', checkIn: shift(bd, 3), checkOut: shift(bd, 5), adults: 2, children: 0, ratePlan: 'RO', eta: '15:00', promoCode: 'DIRECT10', extras: ['pickup'] })
 check('website checkout started', checkout.ok && checkout.reference && checkout.amount > 0, checkout)
 const verified = await call('/api/pay/verify', { reference: checkout.reference })
 const web = { code: verified.result?.code, paid: verified.result?.paid, total: verified.result?.total }
-check('website booking (Paystack simulated)', verified.status === 'done' && web.paid > 0 && web.total > web.paid, verified)
+check('website booking paid in full (Paystack simulated)', verified.status === 'done' && web.paid > 0 && web.total === web.paid, verified)
+// Reserve: holds the room without payment; the guest pays the full total later from the portal.
+const reserved = await call('/api/public/reserve', { guest: { firstName: 'Web', lastName: 'Reserver', email: 'web.reserver@example.com', phone: '+234 801 234 5679', marketing: false }, typeId: 'SDX', checkIn: shift(bd, 4), checkOut: shift(bd, 6), adults: 1, children: 0, ratePlan: 'RO', eta: '15:00', extras: [] })
+check('reserve without paying', reserved.ok && reserved.code && reserved.total > 0 && !('deposit' in reserved), reserved)
 const savedJar = new Map(jar)
 jar.clear()
-const ps = await call('/api/portal/start', { ref: web.code, email: 'web.guest@example.com' })
+const ps = await call('/api/portal/start', { ref: reserved.code, email: 'web.reserver@example.com' })
 check('portal code', ps.ok && ps.devCode, ps)
 check('portal verify', (await call('/api/portal/verify', { challenge: ps.challenge, code: ps.devCode })).ok)
 const pb = await call('/api/portal/booking')
-check('portal booking view', pb.ok && pb.reservation.code === web.code, pb)
+check('portal booking view', pb.ok && pb.reservation.code === reserved.code && pb.hold?.active, pb)
 check('portal cannot post a payment directly', !(await call('/api/portal/action', { type: 'portal.pay', payload: {} })).ok)
 const bal = await call('/api/portal/pay', {})
 check('portal balance checkout', bal.ok && bal.amount === pb.totals.balance, bal)
+check('portal balance is the full total', bal.amount === reserved.total, bal)
 check('portal pay balance', (await call('/api/pay/verify', { reference: bal.reference })).status === 'done')
-check('portal online check-in', (await call('/api/portal/action', { type: 'portal.precheckin', payload: { eta: '14:00', idType: 'NIN slip', idNumber: '99887766', requests: 'High floor' } })).ok)
+const pb2 = await call('/api/portal/booking')
+check('paying in full secures the reservation', pb2.ok && !pb2.hold && pb2.totals.balance <= 0, pb2)
+check('portal online check-in', (await call('/api/portal/action', { type: 'portal.precheckin', payload: { eta: '14:00', idType: 'National ID card (NIN)', idNumber: '99887766', requests: 'High floor' } })).ok)
 for (const [k, v] of savedJar) jar.set(k, v)
 
 // Permissions: a role without access is refused.

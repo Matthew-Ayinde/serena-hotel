@@ -1,9 +1,9 @@
-import { ArrowRight, BedDouble, Car, Clock, Maximize2, ShieldCheck, Sparkles, Tag } from "lucide-react";
+import { ArrowRight, BedDouble, Car, Clock, Maximize2, ShieldCheck, Sparkles, Tag, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { BookingBar } from "@/components/site/booking-bar";
-import { Eyebrow, SectionHeading } from "@/components/site/bits";
+import { SectionHeading } from "@/components/site/bits";
 import { Facilities } from "@/components/site/facilities";
 import { Gallery } from "@/components/site/gallery";
 import { Metrics } from "@/components/site/metrics";
@@ -14,11 +14,11 @@ import { siteData } from "@/lib/server/site";
 import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "Serena Hotel and Suites · 3-star hotel in Okota, Lagos" },
+  title: { absolute: "Serena Hotel & Suites · 3-star hotel in Okota, Lagos" },
   description:
-    "Comfortable rooms and suites at a 3-star hotel in Okota, Lagos. Fine dining, a spa, a ballroom for 450 guests and airport transfers. Book direct for the best rate.",
+    "32 comfortable rooms at a 3-star hotel in Okota, Lagos, with complimentary breakfast, free Wi-Fi and parking, 24-hour electricity, a restaurant, bars, spa and airport transfers. Book direct for the best rate.",
   alternates: { canonical: "/" },
-  openGraph: { images: [{ url: "/images/serena/lounge.png", width: 1024, height: 683, alt: "The guest lounge at Serena Hotel and Suites" }] },
+  openGraph: { images: [{ url: "/images/serena/lounge.png", width: 1024, height: 683, alt: "The guest lounge at Serena Hotel & Suites" }] },
 };
 
 export default async function HomePage() {
@@ -28,7 +28,7 @@ export default async function HomePage() {
     "@context": "https://schema.org",
     "@type": "Hotel",
     name: hotel.name,
-    description: "3-star hotel in Okota, Lagos, with 34 rooms and suites, dining, spa and event spaces.",
+    description: "3-star hotel in Okota, Lagos, with 32 rooms, complimentary breakfast, restaurant, bars, spa and a boardroom.",
     url: site,
     telephone: hotel.phone,
     email: hotel.email,
@@ -47,7 +47,7 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <section className="relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-noir text-cream">
-        <Image src="/images/serena/lounge.png" alt="The guest lounge at Serena Hotel and Suites" fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-10 object-cover" />
+        <Image src="/images/serena/lounge.png" alt="The guest lounge at Serena Hotel & Suites" fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-10 object-cover" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-noir via-noir/35 to-noir/45" />
         <div className="mx-auto w-full max-w-7xl px-5 pt-32 pb-10 sm:px-8 sm:pb-14">
           {/* <Eyebrow className="text-gold">{hotel.tagline}</Eyebrow> */}
@@ -55,14 +55,14 @@ export default async function HomePage() {
             Where comfort <em className="font-normal text-gold">meets</em> the city.
           </h1>
           <p className="animate-fade-up mt-6 max-w-xl text-[16px] leading-relaxed text-cream/80 [animation-delay:120ms] sm:text-[17px]">
-            A calm, 3-star retreat in Okota, Lagos. 34 rooms and suites, unhurried dining and service that remembers your name.
+            A calm, 3-star retreat in Okota, Lagos. 32 comfortable rooms, complimentary breakfast, 24-hour electricity and service that remembers your name.
           </p>
           <div className="animate-fade-up mt-10 [animation-delay:220ms]">
             <BookingBar />
           </div>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-xs text-cream/70">
             <span className="flex items-center gap-1.5"><Tag className="size-3.5 text-gold" />Best rate when you book direct</span>
-            <span className="flex items-center gap-1.5"><ShieldCheck className="size-3.5 text-gold" />Free cancellation up to 48 hours</span>
+            <span className="flex items-center gap-1.5"><ShieldCheck className="size-3.5 text-gold" />Complimentary breakfast & Wi-Fi</span>
             <span className="flex items-center gap-1.5"><Car className="size-3.5 text-gold" />Airport pickup on request</span>
           </div>
         </div>
@@ -71,7 +71,7 @@ export default async function HomePage() {
       <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8 sm:py-32">
         <div className="grid-cols-1 grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">
           <div>
-            <SectionHeading eyebrow="Welcome" title={<>A quieter kind of <em className="text-gold-ink dark:text-gold">comfort</em> in Lagos.</>} body="Step in from the energy of the city to cool stone, soft light and the scent of lemongrass. Our rooms are calm and comfortable, our kitchen celebrates Nigerian produce, and our team is here, day and night, to make your stay effortless." />
+            <SectionHeading eyebrow="Welcome" title={<>A quieter kind of <em className="text-gold-ink dark:text-gold">comfort</em> in Lagos.</>} body="Step in from the energy of the city to a calm, secure hotel with 24-hour electricity and CCTV. Our rooms are comfortable, breakfast is on us, and our team is here around the clock to make your stay effortless." />
             <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
               {HIGHLIGHTS.map((h) => (
                 <div key={h.label} className="bg-surface px-5 py-6">
@@ -123,7 +123,7 @@ export default async function HomePage() {
       <section className="bg-sunken py-24 sm:py-32">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <SectionHeading eyebrow="Rooms & suites" title="Five ways to stay." body="From calm Classic rooms for a quick business trip to panoramic Executive Suites with butler service." />
+            <SectionHeading eyebrow="Rooms & suites" title="Five ways to stay." body="From the Classic Room for a quick business trip to the Executive Suite, with a separate living room and a jacuzzi." />
             <Link href="/rooms" className="group inline-flex items-center gap-2 rounded-full border border-ink/15 px-5 py-3 text-[13px] font-semibold hover:border-gold">
               View all rooms <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
             </Link>
@@ -136,13 +136,14 @@ export default async function HomePage() {
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-noir/85 to-transparent p-5 pt-20 text-cream">
                     <div className="font-display text-[28px] leading-tight">{t.name}</div>
                     <div className="mt-1 flex items-center gap-3 text-xs text-cream/75">
-                      <span className="flex items-center gap-1"><Maximize2 className="size-3" />{t.size} m²</span>
-                      <span className="flex items-center gap-1"><BedDouble className="size-3" />{t.bed}</span>
+                      {!!t.size && <span className="flex items-center gap-1"><Maximize2 className="size-3" />{t.size} m²</span>}
+                      {t.bed && <span className="flex items-center gap-1"><BedDouble className="size-3" />{t.bed}</span>}
+                      <span className="flex items-center gap-1"><Users className="size-3" />Up to {t.capacity} guests</span>
                     </div>
                   </div>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[13px]">
-                  <span className="text-ink-2">{t.view}</span>
+                  <span className="text-ink-2">{t.view ?? ""}</span>
                   <span>
                     from <span className="num font-semibold">{naira(t.rate)}</span> <span className="text-ink-3">/ night</span>
                   </span>
@@ -154,7 +155,7 @@ export default async function HomePage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8 sm:py-32">
-        <SectionHeading eyebrow="Dining" title="Eat well, at any hour." body="Wood-fired Nigerian classics on the terrace, cocktails by the water, and the whole menu delivered to your room around the clock." />
+        <SectionHeading eyebrow="Dining" title="Eat well, at any hour." body="Complimentary breakfast every morning, our restaurant, the VIP restaurant and bar, and the outdoor bar for relaxed evenings." />
         <div className="grid-cols-1 mt-14 grid gap-6 md:grid-cols-3">
           {DINING.map((d) => (
             <article key={d.name} className="group">
@@ -174,7 +175,7 @@ export default async function HomePage() {
         <section id="gallery" className="bg-sunken py-24 sm:py-32">
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <div className="flex flex-wrap items-end justify-between gap-6">
-              <SectionHeading eyebrow="Gallery" title={<>A look <em className="text-gold-ink dark:text-gold">around.</em></>} body="The rooms, the pool, the food and the small moments in between. Tap any photo to see it full size." />
+              <SectionHeading eyebrow="Gallery" title={<>A look <em className="text-gold-ink dark:text-gold">around.</em></>} body="The rooms, the lounge, the food and the small moments in between. Tap any photo to see it full size." />
               <span className="num text-[12px] tracking-[0.2em] text-ink-3">{String(gallery.length).padStart(2, "0")} PHOTOS</span>
             </div>
             <Gallery images={gallery} />
@@ -185,13 +186,13 @@ export default async function HomePage() {
       <section className="relative isolate overflow-hidden bg-noir py-24 text-cream sm:py-32">
         <Image src="/images/serena/boardroom.jpg" alt="" fill sizes="100vw" className="-z-10 object-cover opacity-30" />
         <div className="grid-cols-1 mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:items-end">
-          <SectionHeading light eyebrow="Weddings & events" title="Celebrations people talk about for years." body="The Lagoon Ballroom seats 300 for dinner and 450 for a ceremony, with a dedicated events team, in-house catering and rooms for the whole party." />
+          <SectionHeading light eyebrow="Meetings" title="Meet in comfort." body="Our boardroom suits board meetings, interviews and training sessions, with catering from our kitchen and rooms for out-of-town guests." />
           <div className="flex flex-wrap gap-3 lg:justify-end">
-            <Link href="/contact?subject=Event%20enquiry" className="inline-flex h-12 items-center gap-2 rounded-full bg-gold px-6 text-[14px] font-semibold text-on-gold hover:bg-gold-hover">
-              Plan an event <ArrowRight className="size-4" />
+            <Link href="/contact?subject=Boardroom%20enquiry" className="inline-flex h-12 items-center gap-2 rounded-full bg-gold px-6 text-[14px] font-semibold text-on-gold hover:bg-gold-hover">
+              Book the boardroom <ArrowRight className="size-4" />
             </Link>
             <Link href="/services#events" className="inline-flex h-12 items-center rounded-full border border-cream/30 px-6 text-[14px] font-semibold hover:border-gold hover:text-gold">
-              See our spaces
+              About the boardroom
             </Link>
           </div>
         </div>
@@ -213,7 +214,7 @@ export default async function HomePage() {
             <div className="eyebrow flex items-center gap-3"><Sparkles className="size-4" />Book direct</div>
             <h2 className="mt-5 font-display text-[40px] leading-[1.02] font-medium sm:text-[52px]">Our best rate, and a little more.</h2>
             <ul className="mt-8 space-y-3 text-[15px]">
-              {["Lowest price, guaranteed", "Free cancellation up to 48 hours before arrival", "Online check-in and airport pickup in two taps", "10% off with code DIRECT10 for a limited time"].map((b) => (
+              {["Lowest price, guaranteed", "Pay now, or reserve and pay before your deadline", "Complimentary breakfast, Wi-Fi and parking", "Online check-in and airport pickup in two taps"].map((b) => (
                 <li key={b} className="flex gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0" />{b}</li>
               ))}
             </ul>

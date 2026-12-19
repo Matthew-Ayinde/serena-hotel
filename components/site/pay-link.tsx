@@ -1,25 +1,27 @@
 'use client'
 
 import { CheckCircle2, Lock } from 'lucide-react'
+import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Callout, Spinner } from '@/components/ui'
 import { fmtDate } from '@/lib/dates'
 import { naira } from '@/lib/format'
+import { HoldBanner, HoldExpired } from './hold'
 import { SiteLoader } from './loader'
 import { confirmPayment, openCheckout, postJSON, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
 
-type Link = { code: string; amount: number; settled: boolean; note?: string; first?: string; checkIn: string; checkOut: string; mode: PayMode }
+type LinkInfo = { code: string; amount: number; settled: boolean; note?: string; first?: string; checkIn: string; checkOut: string; mode: PayMode; hold?: { until: string }; expired?: boolean; rebookUrl: string }
 
 export function PayLink() {
   const { token } = useParams<{ token: string }>()
-  const [d, setD] = useState<Link | null>(null)
+  const [d, setD] = useState<LinkInfo | null>(null)
   const [error, setError] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const [state, setState] = useState<'idle' | 'starting' | 'popup' | 'confirming' | 'done'>('idle')
-  const [paid, setPaid] = useState<{ amount: number; balance?: number }>()
+  const [paid, setPaid] = useState<{ amount: number; balance?: number; secured?: boolean }>()
 
-  useEffect(() => {
+  const load = useCallback(() => {
     fetch(`/api/public/paylink?t=${encodeURIComponent(token)}`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((x) => {
@@ -29,6 +31,10 @@ export function PayLink() {
       })
       .catch(() => setError('Network error. Please refresh the page.'))
   }, [token])
+  useEffect(() => {
+    load()
+  }, [load])
+  const reload = useCallback(() => setTimeout(load, 5_000), [load])
 
   const pay = async () => {
     if (state !== 'idle') return
@@ -56,7 +62,7 @@ export function PayLink() {
     setState('confirming')
     const o = await confirmPayment(start.reference)
     if (o.status === 'done') {
-      setPaid({ amount: o.amount ?? start.amount, balance: o.result?.balance as number | undefined })
+      setPaid({ amount: o.amount ?? start.amount, balance: o.result?.balance as number | undefined, secured: !!d?.hold && o.result?.secured !== false })
       return setState('done')
     }
     setState('idle')
@@ -72,16 +78,19 @@ export function PayLink() {
       {d && state !== 'done' && (
         <div className="rounded-[22px] border border-line bg-surface p-7">
           <div className="eyebrow text-gold-ink">Booking {d.code}</div>
-          <h1 className="mt-2 font-display text-[34px] leading-tight">{d.settled ? `Hello ${d.first ?? ''}`.trim() : `Hello ${d.first ?? 'there'}, complete your payment`}</h1>
+          <h1 className="mt-2 font-display text-[34px] leading-tight">{d.expired || d.settled ? `Hello ${d.first ?? ''}`.trim() : d.hold ? `Hello ${d.first ?? 'there'}, secure your room` : `Hello ${d.first ?? 'there'}, complete your payment`}</h1>
           <p className="mt-2 text-[14px] text-ink-2">{fmtDate(d.checkIn, 'EEE d MMM')} – {fmtDate(d.checkOut, 'EEE d MMM yyyy')}</p>
-          {d.settled ? (
+          {d.expired ? (
+            <HoldExpired rebookUrl={d.rebookUrl} className="mt-6" />
+          ) : d.settled ? (
             <Callout tone="ok" className="mt-6">{d.note ?? 'Nothing to pay. This booking is fully paid.'}</Callout>
           ) : (
             <>
+              {d.hold && <HoldBanner until={d.hold.until} onExpire={reload} className="mt-6" />}
               <div className="num mt-6 font-display text-[44px]">{naira(d.amount)}</div>
               {notice && <Callout tone="gold" className="mt-4">{notice}</Callout>}
               <button type="button" disabled={busy || d.mode === 'off'} onClick={pay} aria-busy={busy} className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-70">
-                {busy ? <><Spinner />{state === 'confirming' ? 'Confirming payment…' : state === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><Lock className="size-4" />Pay securely with Paystack</>}
+                {busy ? <><Spinner />{state === 'confirming' ? 'Confirming payment…' : state === 'popup' ? 'Waiting for Paystack…' : 'Preparing checkout…'}</> : <><Lock className="size-4" />{d.hold ? `Pay ${naira(d.amount)} securely` : 'Pay securely with Paystack'}</>}
               </button>
               <p className="mt-3 text-center text-xs text-ink-3">
                 {d.mode === 'test' && 'Test mode: card 4084 0840 8408 4081, any future expiry, CVV 408. No real money moves.'}
@@ -96,8 +105,10 @@ export function PayLink() {
       {state === 'done' && paid && (
         <div className="text-center">
           <CheckCircle2 className="mx-auto size-12 text-ok" />
-          <h1 className="mt-4 font-display text-[36px]">Payment received</h1>
-          <p className="mt-2 text-[14px] text-ink-2">Thank you. {naira(paid.amount)} has been added to booking {d?.code}{paid.balance !== undefined && paid.balance > 0 ? `, leaving ${naira(paid.balance)} to pay` : ''}. A receipt is on its way to your email.</p>
+          <h1 className="mt-4 font-display text-[36px]">{paid.secured ? "You're booked" : 'Payment received'}</h1>
+          {paid.secured && <p className="mt-2 text-[14px] font-medium text-ink">Your reservation is secured and booking {d?.code} is confirmed.</p>}
+          <p className="mt-2 text-[14px] text-ink-2">Thank you. {naira(paid.amount)} has been added to booking {d?.code}{paid.balance !== undefined && paid.balance > 0 ? `, leaving ${naira(paid.balance)} to pay` : ''}. {paid.secured ? 'Your booking confirmation is on its way to your email.' : 'A receipt is on its way to your email.'}</p>
+          {paid.secured && d && <Link href={`/manage?ref=${encodeURIComponent(d.code)}`} className="mt-6 inline-flex h-11 items-center rounded-full bg-gold px-6 text-[13.5px] font-semibold text-on-gold hover:bg-gold-hover">Manage booking & check in online</Link>}
         </div>
       )}
     </section>

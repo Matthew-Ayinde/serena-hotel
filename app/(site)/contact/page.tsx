@@ -7,7 +7,7 @@ import { siteData } from "@/lib/server/site";
 
 export const metadata: Metadata = {
   title: "Contact Us",
-  description: "Contact Serena Hotel and Suites in Okota, Lagos: reservations, events, dining and directions. Call, WhatsApp, email or send us a message.",
+  description: "Contact Serena Hotel & Suites in Okota, Lagos: reservations, the boardroom, dining and directions. Call, WhatsApp, email or send us a message.",
   alternates: { canonical: "/contact" },
 };
 

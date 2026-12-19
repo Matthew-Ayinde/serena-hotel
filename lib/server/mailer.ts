@@ -2,6 +2,8 @@ import 'server-only'
 import nodemailer, { type Transporter } from 'nodemailer'
 import { fmtDate } from '../dates'
 import { naira } from '../format'
+import { fmtDeadline } from '../holds'
+import { cancellationSummary, clock } from '../policies'
 import type { HotelProfile } from '../types'
 import { EMAIL_LOGO_CID, EMAIL_LOGO_PNG } from './email-logo'
 import { env } from './env'
@@ -87,6 +89,9 @@ const rows = (items: [string, string][]) =>
     .map(([k, v]) => `<tr><td style="padding:9px 0;border-bottom:1px solid #f0ece3;color:#8a8272">${esc(k)}</td><td style="padding:9px 0;border-bottom:1px solid #f0ece3;text-align:right;color:#17140e">${esc(v)}</td></tr>`)
     .join('')}</table>`
 
+const deadline = (by: string) =>
+  `<p style="margin:20px 0;padding:14px 16px;border-radius:10px;background:#fdf5da;border:1px solid #f0dc98;font-size:15px;color:#17140e;text-align:center">Pay by <strong>${esc(by)}</strong></p>`
+
 const plain = (lines: string[]) => lines.filter(Boolean).join('\n')
 
 export const emails = {
@@ -137,8 +142,8 @@ export const emails = {
             ['Booking reference', d.code],
             ['Room', d.typeName],
             ['Rate', d.plan],
-            ['Check-in', `${fmtDate(d.checkIn, 'EEEE d MMMM yyyy')} · from ${hotel.checkInTime}`],
-            ['Check-out', `${fmtDate(d.checkOut, 'EEEE d MMMM yyyy')} · by ${hotel.checkOutTime}`],
+            ['Check-in', `${fmtDate(d.checkIn, 'EEEE d MMMM yyyy')} · from ${clock(hotel.checkInTime)}`],
+            ['Check-out', `${fmtDate(d.checkOut, 'EEEE d MMMM yyyy')} · by ${clock(hotel.checkOutTime)}`],
             ['Guests', `${d.adults} adult${d.adults === 1 ? '' : 's'} · ${d.nights} night${d.nights === 1 ? '' : 's'}`],
             ...(d.extras?.length ? ([['Extras', d.extras.join(', ')]] as [string, string][]) : []),
             ['Total incl. service charge and VAT', naira(d.total)],
@@ -146,17 +151,83 @@ export const emails = {
             ['Due at the hotel', naira(due)],
           ]) +
           button(d.portalUrl, 'Manage your booking') +
-          p(`Free cancellation until 48 hours before arrival. Need anything before you arrive? Reply to this email or message us on WhatsApp at ${esc(hotel.whatsapp)}.`),
+          p(`${esc(cancellationSummary(hotel.checkInTime))} Please bring a valid government-issued ID for check-in. <a href="${esc(env.siteUrl)}/policies" style="color:#7a5c00">Hotel policies</a>.`) +
+          p(`Need anything before you arrive? Reply to this email or message us on WhatsApp at ${esc(hotel.whatsapp)}.`),
         `Booking ${d.code} confirmed`,
       ),
       text: plain([`Booking ${d.code} confirmed.`, `${d.typeName}, ${d.checkIn} to ${d.checkOut}.`, `Total ${naira(d.total)}, paid ${naira(d.paid)}, due ${naira(due)}.`, `Manage: ${d.portalUrl}`]),
     }
   },
-  cancellation(hotel: HotelProfile, d: { first: string; code: string; fee: number }): Omit<Mail, 'to'> {
+  reservationHeld(
+    hotel: HotelProfile,
+    d: { first: string; code: string; typeName: string; checkIn: string; checkOut: string; nights: number; adults: number; plan: string; total: number; until: string; payUrl: string; portalUrl: string; extras?: string[] },
+  ): Omit<Mail, 'to'> {
+    const by = fmtDeadline(d.until)
+    return {
+      subject: `Room reserved · pay by ${by} · ${d.code}`,
+      html: layout(
+        hotel,
+        `Your room is reserved, ${esc(d.first)}`,
+        p(`We are holding your room at ${esc(hotel.name)}. <strong>Nothing has been charged yet.</strong> Your reservation is guaranteed only once it is paid in full, so please complete your payment before the deadline below.`) +
+          deadline(by) +
+          rows([
+            ['Booking reference', d.code],
+            ['Room', d.typeName],
+            ['Rate', d.plan],
+            ['Check-in', `${fmtDate(d.checkIn, 'EEEE d MMMM yyyy')} · from ${clock(hotel.checkInTime)}`],
+            ['Check-out', `${fmtDate(d.checkOut, 'EEEE d MMMM yyyy')} · by ${clock(hotel.checkOutTime)}`],
+            ['Guests', `${d.adults} adult${d.adults === 1 ? '' : 's'} · ${d.nights} night${d.nights === 1 ? '' : 's'}`],
+            ...(d.extras?.length ? ([['Extras', d.extras.join(', ')]] as [string, string][]) : []),
+            ['Total to pay (incl. service charge and VAT)', naira(d.total)],
+          ]) +
+          button(d.payUrl, `Pay ${naira(d.total)}`) +
+          p(`You can also pay from <a href="${esc(d.portalUrl)}" style="color:#7a5c00">Manage booking</a>. Once paid, payments are non-refundable; see our <a href="${esc(env.siteUrl)}/policies" style="color:#7a5c00">hotel policies</a>.`) +
+          p(`<strong>If we have not received payment by ${esc(by)}, the reservation is cancelled automatically</strong> at no cost to you and the room is released to other guests.`),
+        `Pay by ${by} to keep your room`,
+      ),
+      text: plain([`Room reserved: ${d.code}. Nothing charged yet.`, `Pay by ${by} to keep it: ${d.payUrl}`, `Total to pay: ${naira(d.total)}.`, 'If unpaid by the deadline, the reservation is cancelled automatically at no cost.']),
+    }
+  },
+  holdReminder(hotel: HotelProfile, d: { first: string; code: string; typeName: string; checkIn: string; until: string; total: number; payUrl: string }): Omit<Mail, 'to'> {
+    const by = fmtDeadline(d.until)
+    return {
+      subject: `Reminder: pay by ${by} to keep your room · ${d.code}`,
+      html: layout(
+        hotel,
+        'Your reservation expires soon',
+        p(`Hello ${esc(d.first)}, we are still holding your ${esc(d.typeName)} from ${fmtDate(d.checkIn, 'EEEE d MMMM')}, but we have not received payment yet.`) +
+          deadline(by) +
+          rows([['Booking reference', d.code], ['Total to pay', naira(d.total)]]) +
+          button(d.payUrl, `Pay ${naira(d.total)}`) +
+          p('After the deadline the room is released automatically. If your plans have changed, you do not need to do anything.'),
+        `Pay by ${by} to keep your room`,
+      ),
+      text: plain([`Reservation ${d.code} expires ${by}.`, `Pay here: ${d.payUrl}`]),
+    }
+  },
+  holdExpired(hotel: HotelProfile, d: { first: string; code: string; typeName: string; checkIn: string; checkOut: string; bookUrl: string }): Omit<Mail, 'to'> {
+    return {
+      subject: `Reservation ${d.code} has expired`,
+      html: layout(
+        hotel,
+        'Your reservation has expired',
+        p(`Hello ${esc(d.first)},`) +
+          p(`We did not receive payment for reservation <strong>${esc(d.code)}</strong> (${esc(d.typeName)}, ${fmtDate(d.checkIn, 'd MMM')} – ${fmtDate(d.checkOut, 'd MMM yyyy')}) before the deadline, so it has been cancelled and the room released. You have not been charged.`) +
+          p('If you would still like to stay with us, rooms may still be available.') +
+          button(d.bookUrl, 'Book again'),
+      ),
+      text: plain([`Reservation ${d.code} expired without payment and has been cancelled. You were not charged.`, `Book again: ${d.bookUrl}`]),
+    }
+  },
+  cancellation(hotel: HotelProfile, d: { first: string; code: string; retained: number; noShow?: boolean }): Omit<Mail, 'to'> {
+    const note =
+      d.retained > 0
+        ? `In line with our policy, payments are non-refundable${d.noShow ? ' and a cancellation after check-in time is treated as a no-show' : ''}, so the ${naira(d.retained)} paid is not refunded.`
+        : 'Nothing was paid on this booking, so there is nothing to refund.'
     return {
       subject: `Booking ${d.code} cancelled`,
-      html: layout(hotel, 'Your booking is cancelled', p(`Hello ${esc(d.first)},`) + p(`Booking <strong>${esc(d.code)}</strong> has been cancelled.`) + p(d.fee > 0 ? `A late cancellation fee of ${naira(d.fee)} applies, in line with our policy.` : 'No cancellation fee applies.') + p('We hope to welcome you another time.')),
-      text: plain([`Booking ${d.code} cancelled.`, d.fee > 0 ? `Fee: ${naira(d.fee)}` : 'No fee.']),
+      html: layout(hotel, 'Your booking is cancelled', p(`Hello ${esc(d.first)},`) + p(`Booking <strong>${esc(d.code)}</strong> has been cancelled.`) + p(note) + p('We hope to welcome you another time.')),
+      text: plain([`Booking ${d.code} cancelled.`, note]),
     }
   },
   paymentReceipt(hotel: HotelProfile, d: { first: string; code: string; amount: number; method: string; ref?: string; balance: number }): Omit<Mail, 'to'> {

@@ -1,11 +1,14 @@
 import 'server-only'
 import { z } from 'zod'
 import { dateRange, fmtDate, lagosTime, nightsBetween, nowISO } from '../../dates'
-import { naira } from '../../format'
+import { naira, plural } from '../../format'
 import { canAccess, type Screen } from '../../permissions'
-import { folioTotals, type TaxRates } from '../../pricing'
+import { holdSecured } from '../../holds'
+import { folioTotals, withTaxes, type TaxRates } from '../../pricing'
 import type { AuditEntry, Charge, Guest, Module, PayMethod, Payment, Reservation, Role, Room, RoomType, Settings, StaffUser } from '../../types'
 import { newId, type Tx } from '../db'
+import { env } from '../env'
+import { emails, sendMail } from '../mailer'
 
 export class CommandError extends Error {}
 export const fail = (message: string): never => {
@@ -166,7 +169,73 @@ export async function recordPayments(ctx: Ctx, res: Reservation, items: PaymentI
   const total = valid.reduce((s, p) => s + Math.round(p.amount), 0)
   const split = valid.length > 1 ? ` (${valid.map((p) => `${p.method} ${naira(p.amount)}`).join(' + ')})` : ` by ${valid[0]!.method}`
   ctx.log('Billing', 'Payment received', `${naira(total)}${split} · ${guest ? `${guest.firstName} ${guest.lastName}` : 'Unknown guest'}`, res.code, by)
+  await secureHold(ctx, res, by)
   return total
+}
+
+export const portalUrl = (code: string) => `${env.siteUrl}/manage?ref=${encodeURIComponent(code)}`
+
+/** What the whole stay costs: posted charges plus the room nights still to come, with taxes. */
+export async function projectedTotal(ctx: Ctx, res: Reservation) {
+  const charges = await ctx.tx.find<Charge>('charges', { resId: res.id })
+  const net = charges.filter((c) => !c.void).reduce((s, c) => s + c.amount, 0) + (res.status === 'confirmed' ? res.rate * nightsBetween(res.checkIn, res.checkOut) : 0)
+  return withTaxes(net, taxes(ctx.settings)).total
+}
+
+/**
+ * "Reserve": once enough has been paid (by any channel), the hold is lifted and the
+ * booking becomes a normal guaranteed reservation. The guest gets the usual confirmation.
+ */
+export async function secureHold(ctx: Ctx, res: Reservation, by = ctx.user.id) {
+  if (!res.hold || res.status !== 'confirmed') return false
+  const payments = await ctx.tx.find<Payment>('payments', { resId: res.id })
+  const paid = payments.reduce((s, p) => s + p.amount, 0)
+  if (!holdSecured(paid, res.hold.deposit)) return false
+  const checkout = !!res.hold.checkout
+  await ctx.tx.set('reservations', res.id, {}, ['hold'])
+  res.hold = undefined
+  const guest = await ctx.tx.get<Guest>('guests', res.guestId)
+  const type = await ctx.tx.get<RoomType>('roomTypes', res.typeId)
+  const nights = nightsBetween(res.checkIn, res.checkOut)
+  if (checkout) {
+    // A "pay now" checkout: this is the moment the booking really happens.
+    const name = guest ? `${guest.firstName} ${guest.lastName}` : 'Guest'
+    ctx.log('Reservations', 'Online booking', `${name} · ${type?.name ?? 'Room'} · ${fmtDate(res.checkIn)} – ${fmtDate(res.checkOut)} (${plural(nights, 'night')}) · ${res.source} · ${naira(paid)} paid online`, res.code, by)
+    if (ctx.settings.notifyEmail) {
+      const alert = emails.hotelAlert(ctx.settings.hotel, 'New online booking', [
+        ['Booking', res.code],
+        ['Guest', name],
+        ['Room type', type?.name ?? 'Room'],
+        ['Dates', `${fmtDate(res.checkIn, 'd MMM yyyy')} – ${fmtDate(res.checkOut, 'd MMM yyyy')}`],
+        ['Total', naira(await projectedTotal(ctx, res))],
+        ['Paid online', naira(paid)],
+      ], 'The booking is waiting in the Unassigned lane of the reservations calendar.')
+      const to = ctx.settings.notifyEmail
+      ctx.after(() => sendMail({ to, ...alert }))
+    }
+  } else {
+    ctx.log('Reservations', 'Reservation secured', `Payment received in time · ${naira(paid)} paid · hold lifted`, res.code, by)
+  }
+  if (guest?.email && /@/.test(guest.email)) {
+    const charges = await ctx.tx.find<Charge>('charges', { resId: res.id })
+    const mail = emails.bookingConfirmation(ctx.settings.hotel, {
+      first: guest.firstName,
+      code: res.code,
+      typeName: type?.name ?? 'Room',
+      checkIn: res.checkIn,
+      checkOut: res.checkOut,
+      nights,
+      adults: res.adults,
+      plan: planLabel(ctx, res.ratePlan),
+      total: await projectedTotal(ctx, res),
+      paid,
+      portalUrl: portalUrl(res.code),
+      extras: charges.filter((c) => !c.void && c.dept !== 'Room').map((c) => c.desc),
+    })
+    const to = guest.email
+    ctx.after(() => sendMail({ to, ...mail }))
+  }
+  return true
 }
 
 export const timeNow = () => lagosTime()

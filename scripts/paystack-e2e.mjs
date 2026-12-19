@@ -92,7 +92,7 @@ let day = 20
 const booking = (over = {}) => {
   const checkIn = shift(bd, day)
   day += 3
-  return { guest: { firstName: 'Ada', lastName: 'Eze', email: `ada.${day}@example.com`, phone: '+234 801 234 5678', marketing: false }, typeId: 'DLX', checkIn, checkOut: shift(checkIn, 2), adults: 2, children: 0, ratePlan: 'BB', eta: '15:00', extras: ['pickup'], pay: 'deposit', ...over }
+  return { guest: { firstName: 'Ada', lastName: 'Eze', email: `ada.${day}@example.com`, phone: '+234 801 234 5678', marketing: false }, typeId: 'DLX', checkIn, checkOut: shift(checkIn, 2), adults: 2, children: 0, ratePlan: 'RO', eta: '15:00', extras: ['pickup'], ...over }
 }
 
 /* ── 1. Happy path: checkout → unpaid → paid → booked once ─────────────────── */
@@ -101,16 +101,20 @@ const s1 = await call('/api/public/book', b1)
 check('checkout starts with Paystack', s1.ok && s1.mode === 'test' && s1.accessCode && s1.authorizationUrl?.startsWith('https://checkout.paystack.com/'), s1)
 check('Paystack charged the server-computed amount in kobo', txs.get(s1.reference)?.amount === s1.amount * 100, { mock: txs.get(s1.reference), amount: s1.amount })
 const resBefore = await db.collection('reservations').countDocuments({})
+const held1 = await db.collection('payIntents').findOne({ _id: s1.reference })
+const hold1 = held1?.resId && (await db.collection('reservations').findOne({ _id: held1.resId }))
+check('checkout holds the room while the guest pays', hold1?.status === 'confirmed' && hold1?.hold?.checkout === true && new Date(hold1.hold.until) > new Date(), hold1?.hold)
 const v0 = await call('/api/pay/verify', { reference: s1.reference })
-check('verify before paying → unpaid, nothing booked', v0.status === 'unpaid' && (await db.collection('reservations').countDocuments({})) === resBefore, v0)
+check('verify before paying → unpaid, nothing posted', v0.status === 'unpaid' && (await db.collection('reservations').countDocuments({})) === resBefore && (await paymentsFor(s1.reference)) === 0, v0)
 payOnPaystack(s1.reference)
 const v1 = await call('/api/pay/verify', { reference: s1.reference })
 check('verify after paying → booked', v1.status === 'done' && v1.kind === 'booking' && /-\d+$/.test(v1.result?.code) && v1.result.paid === s1.amount, v1)
 const r1 = await db.collection('reservations').findOne({ code: v1.result?.code })
 check('reservation is confirmed and from the website', r1?.status === 'confirmed' && r1?.source === 'Website')
+check('the held booking became the booking (hold lifted)', r1?._id === held1?.resId && !r1?.hold, r1?.hold)
 const p1 = await db.collection('payments').findOne({ ref: s1.reference })
 check('payment posted with the Paystack reference and real amount', p1?.method === 'Paystack' && p1?.amount === s1.amount && p1?.resId === r1?._id, p1)
-check('deposit leaves a balance', v1.result.total > v1.result.paid, v1.result)
+check('pay now charges the full stay total', v1.result.total === v1.result.paid, v1.result)
 
 /* ── 2. Idempotency: verify again, webhook, and a burst in parallel ────────── */
 const v1b = await call('/api/pay/verify', { reference: s1.reference })
@@ -119,7 +123,7 @@ const wh1 = await webhook({ event: 'charge.success', data: { reference: s1.refer
 check('webhook after verify → 200', wh1.http === 200, wh1)
 check('still exactly one payment', (await paymentsFor(s1.reference)) === 1)
 
-const s2 = await call('/api/public/book', booking({ pay: 'full' }))
+const s2 = await call('/api/public/book', booking())
 payOnPaystack(s2.reference)
 const resCount = await db.collection('reservations').countDocuments({})
 const burst = await Promise.all([
@@ -131,7 +135,7 @@ for (let i = 0; i < 10 && final.status !== 'done'; i++) {
   await new Promise((r) => setTimeout(r, 500))
   final = await call('/api/pay/verify', { reference: s2.reference })
 }
-check('parallel verify + webhooks → one booking, one payment', final.status === 'done' && (await db.collection('reservations').countDocuments({})) === resCount + 1 && (await paymentsFor(s2.reference)) === 1, { final, burst: burst.map((b) => b.status ?? b.http) })
+check('parallel verify + webhooks → one booking, one payment', final.status === 'done' && (await db.collection('reservations').countDocuments({})) === resCount && (await paymentsFor(s2.reference)) === 1, { final, burst: burst.map((b) => b.status ?? b.http) })
 check('pay in full → nothing left to pay', final.result?.total === final.result?.paid, final.result)
 
 /* ── 3. Webhook security ───────────────────────────────────────────────────── */
@@ -161,10 +165,13 @@ check('wrong currency → failed', (await call('/api/pay/verify', { reference: s
 const tamper = await call('/api/public/book', { ...booking(), amount: 100, total: 100, dueNow: 100 })
 check('browser-supplied amounts are ignored', tamper.ok && tamper.amount > 100 * 10, tamper)
 
-/* ── 5. Sold out while paying → automatic refund ───────────────────────────── */
+/* ── 5. Abandoned checkout releases the room; a late payment after that is refunded if sold out ── */
 const soldIn = shift(bd, 200)
 const s5 = await call('/api/public/book', booking({ typeId: 'EXS', checkIn: soldIn, checkOut: shift(soldIn, 1), adults: 1 }))
 check('suite checkout starts', s5.ok, s5)
+const i5 = await db.collection('payIntents').findOne({ _id: s5.reference })
+const ab = await call('/api/pay/abandon', { reference: s5.reference })
+check('closing Paystack releases the held room at once (no trace left)', ab.ok && ab.status === 'unpaid' && !(await db.collection('reservations').findOne({ _id: i5.resId })), ab)
 const prs = await db.collection('rooms').find({ typeId: 'EXS' }).toArray()
 await db.collection('rooms').updateMany({ typeId: 'EXS' }, { $set: { hk: 'ooo' } })
 payOnPaystack(s5.reference)
@@ -182,7 +189,12 @@ failInit = true
 const before = await db.collection('payIntents').countDocuments({})
 const outage = await call('/api/public/book', booking())
 failInit = false
+const resNow = await db.collection('reservations').countDocuments({ status: 'confirmed', 'hold.checkout': true })
+failInit = true
+const outage2 = await call('/api/public/book', booking(), { 'x-forwarded-for': '10.9.8.7' })
+failInit = false
 check('Paystack outage → friendly error, no intent left behind', !outage.ok && outage.http === 502 && (await db.collection('payIntents').countDocuments({})) === before, outage)
+check('Paystack outage → the room held for it is released', !outage2.ok && outage2.http === 502 && (await db.collection('reservations').countDocuments({ status: 'confirmed', 'hold.checkout': true })) === resNow)
 check('verify with a malformed reference → 400', (await call('/api/pay/verify', { reference: '../../x' })).http === 400)
 check('verify unknown reference → unknown', (await call('/api/pay/verify', { reference: 'srn-nope-000000' })).status === 'unknown')
 

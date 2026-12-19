@@ -45,7 +45,7 @@ export const env = {
     get port() { return Number(process.env.SMTP_PORT || 465) },
     get user() { return process.env.SMTP_USER || '' },
     get pass() { return (process.env.SMTP_PASS || '').replace(/\s+/g, '') },
-    get from() { return process.env.MAIL_FROM || process.env.SMTP_USER || 'Serena Hotel and Suites <no-reply@localhost>' },
+    get from() { return process.env.MAIL_FROM || process.env.SMTP_USER || 'Serena Hotel & Suites <no-reply@localhost>' },
     get configured() { return !!(process.env.SMTP_USER && process.env.SMTP_PASS) },
   },
   get notifyEmail() {

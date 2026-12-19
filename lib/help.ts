@@ -490,7 +490,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'amend',
         title: 'Amend or cancel a booking',
-        steps: ['Click the booking bar to open its drawer', 'Use **Amend** to change guests, rate or notes', 'Use **Cancel** to cancel. The cancellation policy and any late fee are shown before you confirm', 'Use **Send a payment link** to email the guest a secure Paystack link. The payment posts to the folio automatically'],
+        steps: ['Click the booking bar to open its drawer', 'Use **Amend** to change guests, rate or notes', 'Use **Cancel** to cancel. The policy and the amount paid (which is not refunded) are shown before you confirm. Before check-in time, offer the guest a date change with **Amend** first', 'Use **Send a payment link** to email the guest a secure Paystack link. The payment posts to the folio automatically'],
       },
       {
         id: 'group',
@@ -966,7 +966,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     summary: 'Property details, taxes and policies, who can see what, staff accounts, approvals, security, email, backup, and the website gallery and reviews.',
     layout: [
       { name: 'Property', body: 'Hotel name, contacts, bank details and social links.' },
-      { name: 'Taxes & policies', body: 'Service charge, VAT, levy, cancellation policy, early/late fees, happy hour and loyalty.' },
+      { name: 'Taxes & policies', body: 'Service charge, VAT, levy, early/late fees, happy hour and loyalty, plus the published cancellation policy.' },
       { name: 'Roles & permissions', body: 'Which screens each role can open.' },
       { name: 'Staff accounts', body: 'Add, edit, deactivate and reset staff logins.' },
       { name: 'Approvals & security', body: 'Which actions need a manager PIN, session length, idle sign-out and email codes.' },
@@ -993,7 +993,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'taxes',
         title: 'Change taxes or the cancellation policy',
-        steps: ['Open **Taxes & policies**', 'Edit **Service charge (%)**, **VAT (%)**, **Consumption levy (%)**', 'Set **Free cancellation until (hours before arrival)** and the **Late cancellation fee (nights)**', 'Save. Applies to every new folio, quote and receipt'],
+        steps: ['Open **Taxes & policies**', 'Edit **Service charge (%)**, **VAT (%)**, **Consumption levy (%)**', 'The **Cancellation policy** panel shows the hotel’s published policy (non-refundable payments, date changes before check-in time, no-shows after it). It is set by management and shown on the website’s Hotel policies page', 'Save. Applies to every new folio, quote and receipt'],
       },
       { id: 'backup', title: 'Download a backup', steps: ['Open **Email & data**', 'Click **Download full backup** for a full copy of the data'] },
     ],
@@ -1098,7 +1098,7 @@ export const GLOSSARY: { term: string; body: string; guide?: GuideKey }[] = [
   { term: 'Inspection', body: 'A supervisor’s checklist check after a clean, before the room goes back on sale.', guide: 'housekeeping' },
   { term: 'Void', body: 'Cancelling a charge posted by mistake. Stays visible and is logged. May need a manager PIN.', guide: 'folio' },
   { term: 'Manager PIN', body: 'A manager’s personal 4–6 digit code, typed in by the manager to approve voids, discounts or refunds made by other staff.', guide: 'account' },
-  { term: 'Rate plan', body: 'A package such as Room only or Bed & breakfast, with its own price adjustment.', guide: 'rates' },
+  { term: 'Rate plan', body: 'A price variant such as the Standard rate (breakfast included) or Corporate, with its own price adjustment.', guide: 'rates' },
   { term: 'Season', body: 'A date range where every price goes up or down by a percentage.', guide: 'rates' },
   { term: 'Stop-sell', body: 'Closing a date to new bookings. Existing bookings are untouched.', guide: 'rates' },
   { term: 'Minimum stay', body: 'The fewest nights a guest arriving on that date must book.', guide: 'rates' },

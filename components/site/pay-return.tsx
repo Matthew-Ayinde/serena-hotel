@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { naira } from '@/lib/format'
 import { SiteLoader } from './loader'
-import { confirmPayment, type PayOutcome } from './checkout'
+import { abandonPayment, confirmPayment, type PayOutcome } from './checkout'
 
 /** Paystack sends the guest here after its hosted checkout page (used when the popup cannot open). */
 export function PayReturn() {
@@ -16,6 +16,7 @@ export function PayReturn() {
   const [o, setO] = useState<PayOutcome | null>(null)
 
   useEffect(() => {
+    if (reference && cancelled) void abandonPayment(reference)
     if (!reference || cancelled) return
     let live = true
     confirmPayment(reference).then((r) => live && setO(r))

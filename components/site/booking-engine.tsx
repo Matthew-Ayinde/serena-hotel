@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, BedDouble, Check, CheckCircle2, Lock, Maximize2, Mountain, Users } from 'lucide-react'
+import { ArrowLeft, BedDouble, BookmarkCheck, Check, CheckCircle2, CreditCard, Lock, Maximize2, Mountain, Users } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -8,24 +8,28 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Callout, Checkbox, Field, Input, Select, Spinner, Textarea, cn } from '@/components/ui'
 import { fmtDate, nightsBetween, shift, todayISO } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
+import { HOLD_HOURS, fmtDeadline, holdDeadline } from '@/lib/holds'
+import { cancellationSummary, clock } from '@/lib/policies'
 import { withTaxes } from '@/lib/pricing'
 import type { HotelProfile, RatePlanDef, RoomType } from '@/lib/types'
+import { HoldBanner } from './hold'
 import { SiteLoader } from './loader'
-import { confirmPayment, openCheckout, postJSON, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
+import { abandonPayment, confirmPayment, openCheckout, postJSON, preloadPaystack, type CheckoutStart, type PayMode } from './checkout'
 
-type Info = { hotel: HotelProfile; today: string; taxes: { serviceRate: number; vatRate: number; levyRate: number }; cancellation: { freeHours: number }; plans: RatePlanDef[]; roomTypes: RoomType[]; extras: { id: string; label: string; note: string; price: number }[]; checkout?: { mode: PayMode } }
+type Info = { hotel: HotelProfile; today: string; taxes: { serviceRate: number; vatRate: number; levyRate: number }; plans: RatePlanDef[]; roomTypes: RoomType[]; extras: { id: string; label: string; note: string; price: number }[]; checkout?: { mode: PayMode } }
 type PlanQuote = { id: string; name: string; description: string; minNights?: number; gross: number; discount: number; net: number; average: number; varies: boolean; nights: { date: string; price: number; season?: string; weekend: boolean }[] }
 type TypeQuote = { id: string; left: number; closed: string[]; minStay: number; minStayViolated: boolean; plans: PlanQuote[] }
 type Quote = { types: TypeQuote[]; promo?: { code: string; percent: number }; promoError?: string }
 
-const ETAS = ['12:00', '14:00', '15:00', '17:00', '19:00', '21:00', '23:00']
+const ETAS = ['13:00', '14:00', '15:00', '17:00', '19:00', '21:00', '23:00']
 
 export function BookingEngine() {
   const params = useSearchParams()
   const [info, setInfo] = useState<Info | null>(null)
   const [checkIn, setIn] = useState(params.get('in') ?? '')
   const [checkOut, setOut] = useState(params.get('out') ?? '')
-  const [adults, setAdults] = useState(Number(params.get('adults')) || 2)
+  // Every room sleeps at most two guests.
+  const [adults, setAdults] = useState(Math.min(2, Number(params.get('adults')) || 2))
   const [quote, setQuote] = useState<Quote | null>(null)
   const [loading, setLoading] = useState(false)
   const [step, setStep] = useState<'rooms' | 'details' | 'pay' | 'done'>('rooms')
@@ -35,11 +39,13 @@ export function BookingEngine() {
   const [promoInput, setPromoInput] = useState('')
   const [promo, setPromo] = useState('')
   const [tried, setTried] = useState(false)
-  const [pay, setPay] = useState<'full' | 'deposit'>('full')
+  const [pay, setPay] = useState<'pay' | 'reserve'>('pay')
   const [paying, setPaying] = useState<false | 'starting' | 'popup' | 'confirming'>(false)
   const [error, setError] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const [result, setResult] = useState<{ code: string; total: number; paid: number } | null>(null)
+  const [reserved, setReserved] = useState<{ code: string; total: number; until: string; payUrl: string } | null>(null)
+  const [reserving, setReserving] = useState(false)
 
   useEffect(() => {
     fetch('/api/public/info')
@@ -77,8 +83,12 @@ export function BookingEngine() {
   const chosen = pick && info ? { type: info.roomTypes.find((t) => t.id === pick.typeId)!, plan: tq(pick.typeId)?.plans.find((p) => p.id === pick.planId) } : null
   const extrasNet = (info?.extras ?? []).filter((e) => extras.includes(e.id)).reduce((s, e) => s + e.price, 0)
   const totals = chosen?.plan && info ? withTaxes(chosen.plan.net + extrasNet, info.taxes) : null
-  const deposit = chosen?.plan && info ? withTaxes(chosen.plan.average + extrasNet, info.taxes).total : 0
-  const dueNow = pay === 'full' ? (totals?.total ?? 0) : deposit
+  // Shown before the guest commits; the server sets the real deadline when the room is held.
+  const holdUntil = info && checkIn && info.checkout?.mode !== 'off' ? holdDeadline(Date.now(), checkIn, info.hotel.checkInTime) : null
+
+  useEffect(() => {
+    if (pay === 'reserve' && !holdUntil) setPay('pay')
+  }, [pay, holdUntil])
 
   const errs = {
     firstName: !g.firstName.trim(),
@@ -105,7 +115,6 @@ export function BookingEngine() {
       notes: g.requests || undefined,
       promoCode: quote?.promo?.code,
       extras,
-      pay,
     })
     if (!start.ok) {
       setPaying(false)
@@ -121,6 +130,7 @@ export function BookingEngine() {
     }
     if (how === 'redirected') return
     if (how === 'cancelled') {
+      await abandonPayment(start.reference)
       setPaying(false)
       return setNotice('Payment cancelled. You have not been charged, and you can try again whenever you are ready.')
     }
@@ -137,6 +147,35 @@ export function BookingEngine() {
     if (o.status === 'processing') return setError(`Your payment is still being confirmed. Your booking will be emailed to ${g.email} as soon as it is. Please don't pay again. Reference: ${start.reference}`)
     setError(o.error ?? 'We could not complete your booking. Please call the hotel.')
     load()
+  }
+
+  const reserve = async () => {
+    if (!pick || !chosen?.plan || reserving || paying) return
+    setReserving(true)
+    setError(undefined)
+    setNotice(undefined)
+    const r = await postJSON<{ ok: true; code: string; total: number; until: string; payUrl: string } | { ok: false; error: string }>('/api/public/reserve', {
+      guest: { firstName: g.firstName.trim(), lastName: g.lastName.trim(), email: g.email.trim(), phone: g.phone.trim(), marketing: g.marketing },
+      typeId: pick.typeId,
+      checkIn,
+      checkOut,
+      adults,
+      children: 0,
+      ratePlan: pick.planId,
+      eta: g.eta,
+      notes: g.requests || undefined,
+      promoCode: quote?.promo?.code,
+      extras,
+    })
+    setReserving(false)
+    if (!r.ok) {
+      setError(r.error)
+      load()
+      return
+    }
+    setReserved({ code: r.code, total: r.total, until: r.until, payUrl: r.payUrl })
+    setStep('done')
+    top()
   }
 
   if (!info)
@@ -172,7 +211,7 @@ export function BookingEngine() {
               <label className="flex flex-col border-t border-line px-5 py-3 sm:border-t-0 sm:border-l">
                 <span className="eyebrow text-[10px] text-ink-3">Guests</span>
                 <select value={adults} onChange={(e) => setAdults(Number(e.target.value))} className="mt-1 bg-surface text-[15px] font-medium outline-none">
-                  {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{plural(n, 'adult')}</option>)}
+                  {[1, 2].map((n) => <option key={n} value={n}>{plural(n, 'adult')}</option>)}
                 </select>
               </label>
               <div className="flex flex-col justify-center border-t border-line bg-gold-soft px-5 py-3 sm:border-t-0 sm:border-l">
@@ -190,7 +229,7 @@ export function BookingEngine() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="font-display text-[34px] leading-tight">Choose your room</h2>
-                <p className="mt-1 text-[14px] text-ink-2">{nights > 0 ? `${fmtDate(checkIn, 'EEE d MMM')} – ${fmtDate(checkOut, 'EEE d MMM')} · prices per night, before tax` : 'Choose your dates above'}</p>
+                <p className="mt-1 text-[14px] text-ink-2">{nights > 0 ? `${fmtDate(checkIn, 'EEE d MMM')} – ${fmtDate(checkOut, 'EEE d MMM')} · direct rates, per room per night, before tax` : 'Choose your dates above'}</p>
               </div>
               {loading && <Spinner className="text-gold" />}
             </div>
@@ -210,10 +249,10 @@ export function BookingEngine() {
                         <div>
                           <h3 className="font-display text-[28px] leading-tight">{t.name}</h3>
                           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-                            <span className="flex items-center gap-1"><Maximize2 className="size-3.5" />{t.size} m²</span>
-                            <span className="flex items-center gap-1"><BedDouble className="size-3.5" />{t.bed}</span>
-                            <span className="flex items-center gap-1"><Users className="size-3.5" />Up to {t.capacity}</span>
-                            <span className="flex items-center gap-1"><Mountain className="size-3.5" />{t.view}</span>
+                            {!!t.size && <span className="flex items-center gap-1"><Maximize2 className="size-3.5" />{t.size} m²</span>}
+                            {t.bed && <span className="flex items-center gap-1"><BedDouble className="size-3.5" />{t.bed}</span>}
+                            <span className="flex items-center gap-1"><Users className="size-3.5" />Up to {t.capacity} guests</span>
+                            {t.view && <span className="flex items-center gap-1"><Mountain className="size-3.5" />{t.view}</span>}
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -234,7 +273,7 @@ export function BookingEngine() {
                             <div key={p.id} className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
                               <div className="min-w-0">
                                 <div className="text-[14px] font-semibold">{p.name}</div>
-                                <div className="text-xs text-ink-3">{p.description} {planMin ? `Needs ${p.minNights}+ nights.` : `Free cancellation until ${info.cancellation.freeHours} hours before arrival.`}</div>
+                                <div className="text-xs text-ink-3">{p.description}{planMin ? ` Needs ${p.minNights}+ nights.` : ''}</div>
                               </div>
                               <div className="flex items-center gap-4">
                                 <div className="text-right">
@@ -309,16 +348,27 @@ export function BookingEngine() {
                 <>
                   <button type="button" onClick={() => setStep('details')} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="size-4" />Back to your details</button>
                   <h2 className="mt-4 font-display text-[32px]">How would you like to pay?</h2>
-                  <div className="grid-cols-1 mt-5 grid gap-3 sm:grid-cols-2">
-                    {([['full', 'Pay in full now', totals.total, 'Nothing to pay at the hotel'], ['deposit', 'Pay first night now', deposit, `Balance of ${naira(totals.total - deposit)} at check-in`]] as const).map(([v, label, amt, note]) => (
-                      <button key={v} type="button" onClick={() => setPay(v)} className={cn('rounded-xl border p-5 text-left', pay === v ? 'border-gold bg-gold-soft/50 ring-2 ring-gold/30' : 'border-line bg-surface')}>
-                        <div className="text-[14px] font-semibold">{label}</div>
-                        <div className="num mt-1 font-display text-[26px]">{naira(amt)}</div>
-                        <div className="text-xs text-ink-3">{note}</div>
-                      </button>
-                    ))}
+                  <div className="grid-cols-1 mt-5 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment option">
+                    {([
+                      ['pay', 'Pay now', totals.total, 'Your booking is confirmed immediately'],
+                      ['reserve', 'Reserve', 0, holdUntil ? `Pay ${naira(totals.total)} by ${fmtDeadline(holdUntil)}` : info.checkout?.mode === 'off' ? 'Not available right now' : 'Not available: arrival is too soon'],
+                    ] as const).map(([v, label, amt, note]) => {
+                      const off = v === 'reserve' && !holdUntil
+                      return (
+                        <button key={v} type="button" role="radio" aria-checked={pay === v} disabled={off || !!paying || reserving} onClick={() => { setPay(v); setError(undefined); setNotice(undefined) }} className={cn('rounded-xl border p-5 text-left disabled:cursor-not-allowed disabled:opacity-50', pay === v ? 'border-gold bg-gold-soft/50 ring-2 ring-gold/30' : 'border-line bg-surface')}>
+                          <div className="text-[14px] font-semibold">{label}</div>
+                          <div className="num mt-1 font-display text-[26px]">{naira(amt)}{v === 'reserve' && <span className="ml-1 font-sans text-xs font-normal text-ink-3">today</span>}</div>
+                          <div className="text-xs text-ink-3">{note}</div>
+                        </button>
+                      )
+                    })}
                   </div>
-                  <PayPanel mode={info.checkout?.mode ?? 'simulated'} amount={dueNow} paying={paying} error={error} notice={notice} onPay={book} />
+                  {pay === 'reserve' && holdUntil ? (
+                    <ReservePanel until={holdUntil} total={totals.total} email={g.email} busy={reserving} error={error} onReserve={reserve} />
+                  ) : (
+                    <PayPanel mode={info.checkout?.mode ?? 'simulated'} amount={totals.total} paying={paying} error={error} notice={notice} onPay={book} />
+                  )}
+                  <p className="mt-4 text-xs leading-relaxed text-ink-3">{cancellationSummary(hotel.checkInTime)} <Link href="/policies" className="underline hover:text-ink">Hotel policies</Link></p>
                 </>
               )}
             </div>
@@ -328,8 +378,8 @@ export function BookingEngine() {
                 <h3 className="font-display text-[26px] leading-tight">{chosen.type.name}</h3>
                 <p className="text-[13px] text-ink-2">{chosen.plan.name} · {plural(adults, 'adult')}</p>
                 <div className="mt-4 grid grid-cols-2 gap-3 border-y border-line py-4 text-[13px]">
-                  <div><div className="text-xs text-ink-3">Check-in</div><div className="font-medium">{fmtDate(checkIn, 'EEE d MMM')}</div><div className="text-xs text-ink-3">from {hotel.checkInTime}</div></div>
-                  <div><div className="text-xs text-ink-3">Check-out</div><div className="font-medium">{fmtDate(checkOut, 'EEE d MMM')}</div><div className="text-xs text-ink-3">by {hotel.checkOutTime}</div></div>
+                  <div><div className="text-xs text-ink-3">Check-in</div><div className="font-medium">{fmtDate(checkIn, 'EEE d MMM')}</div><div className="text-xs text-ink-3">from {clock(hotel.checkInTime)}</div></div>
+                  <div><div className="text-xs text-ink-3">Check-out</div><div className="font-medium">{fmtDate(checkOut, 'EEE d MMM')}</div><div className="text-xs text-ink-3">by {clock(hotel.checkOutTime)}</div></div>
                 </div>
                 <dl className="mt-4 space-y-1.5 text-[13px]">
                   <div className="flex justify-between"><dt className="text-ink-2">{chosen.plan.varies ? `Room, ${plural(nights, 'night')}` : `${naira(chosen.plan.average + (chosen.plan.discount ? Math.round(chosen.plan.discount / nights) : 0))} × ${plural(nights, 'night')}`}</dt><dd className="num">{naira(chosen.plan.gross)}</dd></div>
@@ -345,13 +395,38 @@ export function BookingEngine() {
           </div>
         )}
 
+        {step === 'done' && reserved && chosen && (
+          <div className="mx-auto max-w-2xl pt-10">
+            <div className="text-center">
+              <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-gold-soft text-gold-ink"><BookmarkCheck className="size-8" /></span>
+              <h1 className="mt-6 font-display text-[44px] leading-tight">Your room is reserved, {g.firstName}.</h1>
+              <p className="mt-3 text-[15px] text-ink-2">Reservation <span className="font-semibold text-ink">{reserved.code}</span>. We&apos;ve emailed the details and a secure payment link to {g.email}.</p>
+            </div>
+            <HoldBanner until={reserved.until} className="mt-8 text-left" />
+            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-left sm:grid-cols-3">
+              {[['Room', chosen.type.name], ['Dates', `${fmtDate(checkIn, 'd MMM')} – ${fmtDate(checkOut, 'd MMM')}`], ['Guests', plural(adults, 'adult')], ['Total to pay', naira(reserved.total)], ['Pay by', fmtDeadline(reserved.until)], ['Paid so far', naira(0)]].map(([k, v]) => (
+                <div key={k} className="bg-surface px-5 py-4"><div className="text-xs text-ink-3">{k}</div><div className="mt-1 text-[14px] font-medium">{v}</div></div>
+              ))}
+            </div>
+            <ol className="mt-6 space-y-2 rounded-2xl border border-line bg-surface p-5 text-[13.5px] text-ink-2">
+              <li><span className="font-semibold text-ink">1. Pay {naira(reserved.total)} before the deadline</span>, using the button below, the link in your email, or Manage booking.</li>
+              <li><span className="font-semibold text-ink">2. Your booking is guaranteed</span> the moment payment arrives, and we email your confirmation.</li>
+              <li><span className="font-semibold text-ink">3. Not paid in time?</span> The reservation is cancelled automatically at no cost, and the room is released.</li>
+            </ol>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <a href={reserved.payUrl} className="inline-flex h-12 items-center gap-2 rounded-full bg-gold px-6 text-[14px] font-semibold text-on-gold hover:bg-gold-hover"><CreditCard className="size-4" />Complete payment now</a>
+              <Link href={`/manage?ref=${reserved.code}`} className="inline-flex h-12 items-center rounded-full border border-line-strong px-6 text-[14px] font-semibold hover:bg-sunken">Manage reservation</Link>
+            </div>
+          </div>
+        )}
+
         {step === 'done' && result && chosen && (
           <div className="mx-auto max-w-2xl pt-10 text-center">
             <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-ok-soft text-ok"><CheckCircle2 className="size-8" /></span>
             <h1 className="mt-6 font-display text-[44px] leading-tight">You&apos;re booked, {g.firstName}.</h1>
             <p className="mt-3 text-[15px] text-ink-2">Booking reference <span className="font-semibold text-ink">{result.code}</span>. We&apos;ve sent your confirmation to {g.email}.</p>
             <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-left sm:grid-cols-3">
-              {[['Room', chosen.type.name], ['Dates', `${fmtDate(checkIn, 'd MMM')} – ${fmtDate(checkOut, 'd MMM')}`], ['Guests', plural(adults, 'adult')], ['Paid now', naira(result.paid)], ['Due at hotel', naira(Math.max(0, result.total - result.paid))], ['Arrival', `from ${hotel.checkInTime}`]].map(([k, v]) => (
+              {[['Room', chosen.type.name], ['Dates', `${fmtDate(checkIn, 'd MMM')} – ${fmtDate(checkOut, 'd MMM')}`], ['Guests', plural(adults, 'adult')], ['Paid', naira(result.paid)], ['Check-in', `from ${clock(hotel.checkInTime)}`], ['Check-out', `by ${clock(hotel.checkOutTime)}`]].map(([k, v]) => (
                 <div key={k} className="bg-surface px-5 py-4"><div className="text-xs text-ink-3">{k}</div><div className="mt-1 text-[14px] font-medium">{v}</div></div>
               ))}
             </div>
@@ -361,6 +436,31 @@ export function BookingEngine() {
             </div>
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+function ReservePanel({ until, total, email, busy, error, onReserve }: { until: Date; total: number; email: string; busy: boolean; error?: string; onReserve: () => void }) {
+  return (
+    <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex items-center gap-2 border-b border-line bg-sunken px-5 py-3 text-[13px] font-semibold"><BookmarkCheck className="size-4 text-gold-ink" />Reserve now, pay before the deadline</div>
+      <div className="p-5">
+        <div className="rounded-xl border border-gold-line bg-gold-soft px-4 py-3">
+          <div className="text-xs text-gold-ink">Your room is held free until</div>
+          <div className="mt-0.5 text-[17px] font-semibold">{fmtDeadline(until)}</div>
+        </div>
+        <ul className="mt-4 space-y-2 text-[13.5px] leading-relaxed text-ink-2">
+          <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" />Nothing is charged today. We hold this room for you for up to {HOLD_HOURS} hours{until.getTime() < Date.now() + HOLD_HOURS * 3_600_000 - 60_000 ? ', until your arrival' : ''}.</li>
+          <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" />Pay the full {naira(total)} any time before the deadline. We email a secure payment link to {email || 'you'}.</li>
+          <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" />Your reservation is guaranteed only once it is paid, and confirmed the moment your payment arrives.</li>
+          <li className="flex gap-2"><span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-warn">!</span><span><span className="font-semibold text-ink">If we haven&apos;t received payment by the deadline, the reservation is cancelled automatically</span> and the room goes back on sale. There is no fee.</span></li>
+        </ul>
+        {error && <Callout tone="danger" className="mt-4">{error}</Callout>}
+        <button type="button" disabled={busy} onClick={onReserve} aria-busy={busy} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-canvas hover:opacity-90 disabled:opacity-70">
+          {busy ? <><Spinner />Reserving your room…</> : <><BookmarkCheck className="size-4" />Reserve without paying</>}
+        </button>
+        <p className="mt-3 text-xs text-ink-3">Prices are locked for this reservation. Until you pay, you can cancel it free of charge from Manage booking. Once paid, payments are non-refundable.</p>
       </div>
     </div>
   )
@@ -393,7 +493,7 @@ function PayPanel({ mode, amount, paying, error, notice, onPay }: { mode: PayMod
         <button type="button" disabled={!!paying || mode === 'off'} onClick={onPay} aria-busy={!!paying} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold text-[15px] font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-70">
           {paying ? <><Spinner />{PAY_LABEL[paying]}</> : <><Lock className="size-4" />Pay {naira(amount)} securely</>}
         </button>
-        <p className="mt-3 text-xs text-ink-3">Your room is confirmed the moment Paystack confirms your payment. If the room sells out while you pay, you get a full automatic refund.</p>
+        <p className="mt-3 text-xs text-ink-3">Your booking is confirmed the moment Paystack confirms your payment. If the room sells out while you pay, you get a full automatic refund.</p>
       </div>
     </div>
   )

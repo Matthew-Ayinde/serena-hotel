@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
+    qualities: [75, 95],
     remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
   },
   serverExternalPackages: ["mongodb", "nodemailer", "cloudinary"],

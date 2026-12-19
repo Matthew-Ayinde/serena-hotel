@@ -4,15 +4,16 @@ import { env } from '@/lib/server/env'
 import { bad, handle, json, ready } from '@/lib/server/http'
 import { emails, sendMail } from '@/lib/server/mailer'
 import { portalUrl } from '@/lib/server/commands/reservations'
+import { sweepHolds } from '@/lib/server/holds'
 import { reconcilePending } from '@/lib/server/payments'
 
-/** Vercel Cron (07:00 Lagos): pre-arrival emails, maintenance reminders, and Paystack payments left unconfirmed. */
+/** Vercel Cron (07:00 Lagos): pre-arrival emails, maintenance reminders, Paystack payments left unconfirmed, and unpaid reservation holds. */
 export const GET = handle(async (req: Request) => {
   if (!env.cronSecret || req.headers.get('authorization') !== `Bearer ${env.cronSecret}`) return bad('Unauthorized', 401)
   const db = await ready()
   const settings = (await getSettings())!
   const target = shift(settings.businessDate, 2)
-  const arrivals = await db.collection('reservations').find({ status: 'confirmed', checkIn: target, preArrivalSent: { $ne: true } }).toArray()
+  const arrivals = await db.collection('reservations').find({ status: 'confirmed', checkIn: target, preArrivalSent: { $ne: true }, hold: { $exists: false } }).toArray()
   let sent = 0
   for (const r of arrivals) {
     const g = await db.collection('guests').findOne({ _id: r.guestId })
@@ -28,5 +29,6 @@ export const GET = handle(async (req: Request) => {
     await sendMail({ to: settings.notifyEmail, ...emails.hotelAlert(settings.hotel, 'Preventive maintenance due', due.map((j) => [j.title as string, `${j.area} · every ${j.everyDays} days`])) })
   }
   const payments = await reconcilePending().catch((e) => ({ error: String((e as Error).message) }))
-  return json({ ok: true, preArrival: sent, maintenanceDue: due.length, payments })
+  const holds = await sweepHolds({ force: true })
+  return json({ ok: true, preArrival: sent, maintenanceDue: due.length, payments, holds })
 })

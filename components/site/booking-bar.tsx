@@ -28,7 +28,8 @@ export function BookingBar({ className, compact }: { className?: string; compact
         e.preventDefault()
         router.push(`/book?in=${checkIn}&out=${checkOut}&adults=${adults}`)
       }}
-      className={cn('flex w-full flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-pop md:flex-row md:divide-x md:divide-y-0', className)}
+      // `cn` does not resolve conflicting Tailwind classes, so the compact (stacked) layout is chosen here, not overridden by callers.
+      className={cn('flex w-full flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-pop', !compact && 'md:flex-row md:divide-x md:divide-y-0', className)}
     >
       <label className={field}>
         <span className={label}><CalendarDays className="size-3" />Check-in</span>
@@ -38,10 +39,10 @@ export function BookingBar({ className, compact }: { className?: string; compact
         <span className={label}><CalendarDays className="size-3" />Check-out</span>
         <input type="date" required min={checkIn ? shift(checkIn, 1) : today} value={checkOut} onChange={(e) => setOut(e.target.value)} className={input} aria-label="Check-out date" />
       </label>
-      <label className={cn(field, 'md:max-w-44')}>
+      <label className={cn(field, !compact && 'md:max-w-44')}>
         <span className={label}><Users className="size-3" />Guests</span>
         <select value={adults} onChange={(e) => setAdults(e.target.value)} className={cn(input, 'appearance-none bg-surface')} aria-label="Guests">
-          {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} adult{n > 1 ? 's' : ''}</option>)}
+          {[1, 2].map((n) => <option key={n} value={n}>{n} adult{n > 1 ? 's' : ''}</option>)}
         </select>
       </label>
       <button type="submit" className={cn('flex items-center justify-center gap-2 bg-gold px-7 py-4 text-[14px] font-semibold text-on-gold transition-colors hover:bg-gold-hover', compact ? '' : 'md:min-w-52')}>

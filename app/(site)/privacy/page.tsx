@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { siteData } from "@/lib/server/site";
 
-export const metadata: Metadata = { title: "Privacy policy", description: "How Serena Hotel and Suites collects, uses and protects your personal data under the Nigeria Data Protection Act.", alternates: { canonical: "/privacy" } };
+export const metadata: Metadata = { title: "Privacy policy", description: "How Serena Hotel & Suites collects, uses and protects your personal data under the Nigeria Data Protection Act.", alternates: { canonical: "/privacy" } };
 
 export default async function PrivacyPage() {
   const { hotel } = await siteData();

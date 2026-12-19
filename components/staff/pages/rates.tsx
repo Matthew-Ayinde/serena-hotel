@@ -119,7 +119,7 @@ function Calendar() {
           </tbody>
         </table>
       </div>
-      <p className="border-t border-line px-4 py-3 text-xs text-ink-3">Prices are room-only, per night, before service charge and VAT. Rate plans (breakfast, corporate, long stay) adjust these. Click a day to change it.</p>
+      <p className="border-t border-line px-4 py-3 text-xs text-ink-3">Prices are per night (breakfast included), before service charge and VAT. Staff-only rate plans (corporate, long stay) adjust these. Click a day to change it.</p>
       {cell && <DayEditor typeId={cell.typeId} date={cell.date} onClose={() => setCell(null)} />}
       {bulk && <BulkModal onClose={() => setBulk(false)} />}
     </Panel>
@@ -181,7 +181,7 @@ function DayEditor({ typeId, date, onClose }: { typeId: string; date: string; on
           <span className="num">{naira(p.derived)}</span>
         </div>
       </div>
-      <Field label="Price for this day (₦, room only)" hint={value && value !== p.derived ? 'Special rate. It overrides the standard price.' : 'Matches the standard price.'} className="mt-4">
+      <Field label="Price for this day (₦)" hint={value && value !== p.derived ? 'Special rate. It overrides the standard price.' : 'Matches the standard price.'} className="mt-4">
         <div className="flex gap-2">
           <Input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} />
           <Button onClick={() => setPrice(String(p.derived))}>Use standard</Button>

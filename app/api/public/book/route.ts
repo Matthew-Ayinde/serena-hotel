@@ -2,7 +2,7 @@ import { bad, body, handle, json, ready } from '@/lib/server/http'
 import { startBookingCheckout } from '@/lib/server/payments'
 import { clientIp, rateLimit } from '@/lib/server/ratelimit'
 
-/** Starts Paystack checkout for a website booking. The booking is only created once the payment is verified. */
+/** Starts Paystack checkout for a website booking. The room is held while the guest pays; the booking is confirmed once the payment is verified. */
 export const POST = handle(async (req: Request) => {
   await ready()
   const rl = await rateLimit(`book:${clientIp(req)}`, 10, 600)
