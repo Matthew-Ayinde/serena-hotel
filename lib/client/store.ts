@@ -19,7 +19,7 @@ interface Queued {
 type Lists = Omit<WorkingSet, 'settings' | 'dayRules' | 'counters'>
 const LIST_KEYS: (keyof Lists)[] = [
   'roomTypes', 'rooms', 'reservations', 'guests', 'charges', 'payments', 'tasks', 'tickets', 'menu', 'staff', 'seasons', 'promos',
-  'companies', 'requests', 'maintenance', 'groups', 'waitlist', 'services', 'serviceBookings', 'shifts',
+  'requests', 'maintenance', 'groups', 'waitlist', 'services', 'serviceBookings',
 ]
 
 const EMPTY: Lists = Object.fromEntries(LIST_KEYS.map((k) => [k, []])) as unknown as Lists

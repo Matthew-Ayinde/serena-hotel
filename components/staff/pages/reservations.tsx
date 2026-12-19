@@ -299,9 +299,8 @@ export default function Reservations() {
 function GroupModal({ onClose }: { onClose: () => void }) {
   const today = useToday()
   const types = useSortedTypes()
-  const companies = useHotel((s) => s.companies)
   const run = useHotel((s) => s.run)
-  const [f, setF] = useState({ name: '', companyId: '', contact: '', phone: '', email: '', typeId: types[0]?.id ?? '', checkIn: shift(today, 14), checkOut: shift(today, 16), rooms: '10', rate: String(Math.round((types[0]?.rate ?? 0) * 0.85)), cutoff: shift(today, 7) })
+  const [f, setF] = useState({ name: '', contact: '', phone: '', email: '', typeId: types[0]?.id ?? '', checkIn: shift(today, 14), checkOut: shift(today, 16), rooms: '10', rate: String(Math.round((types[0]?.rate ?? 0) * 0.85)), cutoff: shift(today, 7) })
   const [busy, setBusy] = useState(false)
   return (
     <Modal
@@ -319,7 +318,7 @@ function GroupModal({ onClose }: { onClose: () => void }) {
             disabled={!f.name || !f.contact || !Number(f.rooms)}
             onClick={async () => {
               setBusy(true)
-              const r = await run('group.create', { ...f, companyId: f.companyId || undefined, rooms: Number(f.rooms), rate: Number(f.rate) })
+              const r = await run('group.create', { ...f, rooms: Number(f.rooms), rate: Number(f.rate) })
               setBusy(false)
               if (!r.ok) return toast.error('Group not created', r.error)
               toast.success(`${f.name} blocked`, `${f.rooms} rooms held in the Unassigned lane.`)
@@ -332,18 +331,8 @@ function GroupModal({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="grid-cols-1 grid gap-3 sm:grid-cols-2">
-        <Field label="Group name">
+        <Field label="Group name" className="sm:col-span-2">
           <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Okafor–Bello wedding party" />
-        </Field>
-        <Field label="Company account (optional)">
-          <Select value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value })}>
-            <option value="">None</option>
-            {companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
         </Field>
         <Field label="Contact person">
           <Input value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} />

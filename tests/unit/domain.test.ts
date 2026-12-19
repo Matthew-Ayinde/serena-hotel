@@ -75,7 +75,7 @@ describe('rooms, guests, permissions, formatting', () => {
     expect(roomState(room({ hk: 'inspected' }), undefined)).toBe('inspected')
   })
   it('flags duplicates by phone (local or international format) or exact name', () => {
-    const g = (id: string, firstName: string, lastName: string, phone: string) => ({ id, firstName, lastName, phone, email: '', nationality: '', stays: 0, preferences: [] }) as Guest
+    const g = (id: string, firstName: string, lastName: string, phone: string) => ({ id, firstName, lastName, phone, email: '', stays: 0, preferences: [] }) as Guest
     const d = findDuplicates([g('a', 'Chiamaka', 'Nwosu', '+234 809 774 1203'), g('b', 'C.', 'Nwosu', '0809 774 1203'), g('c', 'Ada', 'Obi', '+234 1')])
     expect(d.get('a')).toEqual(['b'])
     expect(d.has('c')).toBe(false)

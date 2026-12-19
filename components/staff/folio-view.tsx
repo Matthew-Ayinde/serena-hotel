@@ -221,7 +221,6 @@ export function FolioView() {
               <KeyValue label="Email">
                 <span className="break-all">{guest?.email || '—'}</span>
               </KeyValue>
-              {guest?.company && <KeyValue label="Bill to">{guest.company}</KeyValue>}
               <KeyValue label="Source">
                 <SourceLabel source={res.source} />
               </KeyValue>
@@ -263,7 +262,7 @@ export function FolioView() {
       </div>
 
       {modal === 'charge' && <AddChargeModal resId={res.id} onClose={() => setModal(null)} />}
-      {modal === 'pay' && <PaymentModal res={res} guest={guest} due={Math.max(projected, 0)} onClose={() => setModal(null)} />}
+      {modal === 'pay' && <PaymentModal res={res} due={Math.max(projected, 0)} onClose={() => setModal(null)} />}
       {modal === 'discount' && <DiscountModal resId={res.id} onClose={() => setModal(null)} />}
       {modal === 'refund' && <RefundModal resId={res.id} max={Math.max(-projected, 0) || totals.paid} onClose={() => setModal(null)} />}
       {modal === 'link' && <PaymentLinkModal resId={res.id} suggested={Math.max(projected, 0)} onClose={() => setModal(null)} />}
@@ -382,9 +381,9 @@ function AddChargeModal({ resId, onClose }: { resId: string; onClose: () => void
   )
 }
 
-function PaymentModal({ res, guest, due, onClose }: { res: Reservation; guest: Guest | null; due: number; onClose: () => void }) {
+function PaymentModal({ res, due, onClose }: { res: Reservation; due: number; onClose: () => void }) {
   const run = useHotel((s) => s.run)
-  const methods: PayMethod[] = ['Cash', 'Card', 'Bank transfer', 'Mobile money', ...(guest?.company ? (['City ledger'] as PayMethod[]) : [])]
+  const methods: PayMethod[] = ['Cash', 'Card', 'Bank transfer', 'Mobile money']
   const [rows, setRows] = useState<{ method: PayMethod; amount: string; ref: string }[]>([{ method: 'Card', amount: String(due || ''), ref: '' }])
   const [busy, setBusy] = useState(false)
   const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0)
@@ -434,7 +433,7 @@ function PaymentModal({ res, guest, due, onClose }: { res: Reservation; guest: G
               <Input inputMode="numeric" value={row.amount} onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, amount: e.target.value.replace(/\D/g, '') } : r)))} />
             </Field>
             <Field label={i === 0 ? 'Reference' : ''} className="col-span-2 sm:col-span-1">
-              <Input value={row.ref} onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, ref: e.target.value } : r)))} placeholder={row.method === 'Cash' ? 'Optional' : row.method === 'City ledger' ? guest?.company : 'Approval / transfer ref.'} />
+              <Input value={row.ref} onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, ref: e.target.value } : r)))} placeholder={row.method === 'Cash' ? 'Optional' : 'Approval / transfer ref.'} />
             </Field>
             {rows.length > 1 ? (
               <button type="button" aria-label="Remove row" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="mb-1.5 rounded p-1.5 text-ink-3 hover:bg-sunken hover:text-ink">
@@ -450,7 +449,6 @@ function PaymentModal({ res, guest, due, onClose }: { res: Reservation; guest: G
             + Split payment
           </button>
         )}
-        {rows.some((r) => r.method === 'City ledger') && <Callout tone="info">City ledger moves the balance to {guest?.company}&apos;s account for monthly invoicing.</Callout>}
       </div>
     </Modal>
   )
@@ -720,7 +718,7 @@ function CheckoutModal({ res, guest, room, due, pendingNights, onClose, onPay, o
       {due > 0 ? (
         <div className="rounded-lg border border-danger/25 bg-danger-soft p-3 text-[13px] text-danger">
           <div className="font-semibold">Outstanding balance of {naira(due)}</div>
-          <div className="mt-1 opacity-90">The guest can&apos;t be checked out until the folio is settled. Take payment, or move it to the company account if this is a corporate guest.</div>
+          <div className="mt-1 opacity-90">The guest can&apos;t be checked out until the folio is settled. Take payment to clear the balance.</div>
         </div>
       ) : (
         <div className="text-[13px]">
@@ -809,7 +807,7 @@ function InvoiceModal({ res, guest, room, charges, payments, onClose }: { res: R
           <div>
             <div className="text-xs text-[#8a8272]">Billed to</div>
             <div className="font-medium">{guest ? `${guest.firstName} ${guest.lastName}` : 'Guest'}</div>
-            {guest?.company && <div>{guest.company}</div>}
+            {Array.from(new Set(payments.map((p) => p.company).filter(Boolean))).map((name) => <div key={name}>{name}</div>)}
             <div className="text-[#5a5345]">{guest?.email}</div>
             <div className="text-[#5a5345]">{guest?.phone}</div>
           </div>

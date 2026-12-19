@@ -189,7 +189,6 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
             <div className="flex justify-between"><span className="text-ink-3">Source</span>{res.source}</div>
             <div className="flex justify-between"><span className="text-ink-3">Guests</span>{res.adults + res.children}</div>
             <div className="flex justify-between"><span className="text-ink-3">Previous stays</span>{guest.stays}</div>
-            {guest.company && <div className="flex justify-between gap-2"><span className="text-ink-3">Company</span><span className="truncate">{guest.company}</span></div>}
             <div className="pt-1 text-[11px] font-semibold tracking-[0.08em] text-ink-3 uppercase">Preferences & notes</div>
             {guest.preferences.length ? <div className="text-xs">{guest.preferences.join(' · ')}</div> : null}
             {res.notes ? <div className="rounded-md bg-gold-soft px-2 py-1.5 text-xs text-gold-ink">{res.notes}</div> : !guest.preferences.length && <div className="text-xs text-ink-3">None</div>}

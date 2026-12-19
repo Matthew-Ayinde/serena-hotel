@@ -248,37 +248,4 @@ export const frontdeskCommands = {
       ctx.log('Billing', 'Charge transferred', `${charge.desc} ${naira(charge.amount)} · ${from.code} → ${to.code}`, to.code)
     },
   }),
-
-  'shift.open': def({
-    screens: ['front-desk', 'pos', 'folio'],
-    schema: z.object({ float: z.number().int().min(0).max(10_000_000) }),
-    async run(ctx, { float }) {
-      const open = await ctx.tx.find('shifts', { userId: ctx.user.id, closedAt: { $exists: false } }, { limit: 1 })
-      if (open.length) fail('You already have an open cashier shift.')
-      await ctx.tx.insert('shifts', { id: newId('sh_'), userId: ctx.user.id, openedAt: nowISO(), float })
-      ctx.log('Billing', 'Cashier shift opened', `Float ${naira(float)}`)
-    },
-  }),
-
-  'shift.close': def({
-    screens: ['front-desk', 'pos', 'folio'],
-    schema: z.object({ counted: z.number().int().min(0), note: z.string().max(300).optional() }),
-    async run(ctx, { counted, note }) {
-      const [shift] = await ctx.tx.find<{ id: string; float: number; openedAt: string }>('shifts', { userId: ctx.user.id, closedAt: { $exists: false } }, { limit: 1 })
-      if (!shift) fail('No open shift.')
-      const cashPayments = await ctx.tx.find<Payment>('payments', { shiftId: shift!.id, method: 'Cash' })
-      const cashTickets = await ctx.tx.find<{ payments?: { method: string; amount: number }[] }>('tickets', { by: ctx.user.id, closedAt: { $gte: shift!.openedAt }, status: 'settled' })
-      const posCash = cashTickets.reduce((s, t) => s + (t.payments ?? []).filter((p) => p.method === 'Cash').reduce((a, p) => a + p.amount, 0), 0)
-      const expected = shift!.float + cashPayments.reduce((s, p) => s + p.amount, 0) + posCash
-      const variance = counted - expected
-      await ctx.tx.set('shifts', shift!.id, { closedAt: nowISO(), counted, expectedCash: expected, variance, note })
-      ctx.log('Billing', 'Cashier shift closed', `Expected ${naira(expected)} · counted ${naira(counted)} · ${variance === 0 ? 'balanced' : `variance ${naira(variance)}`}`)
-      if (variance !== 0 && ctx.settings.notifyEmail) {
-        const mail = emails.hotelAlert(ctx.settings.hotel, 'Cash variance at shift close', [['Cashier', ctx.user.name], ['Expected', naira(expected)], ['Counted', naira(counted)], ['Variance', naira(variance)]], note)
-        const to = ctx.settings.notifyEmail
-        ctx.after(() => sendMail({ to, ...mail }))
-      }
-      return { expected, variance }
-    },
-  }),
 }

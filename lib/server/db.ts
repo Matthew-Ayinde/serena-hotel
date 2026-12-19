@@ -47,8 +47,8 @@ export async function getDb(): Promise<Db> {
 /** Collections whose documents carry `_u` (last update) for delta sync. */
 export const SYNCED = [
   'roomTypes', 'rooms', 'reservations', 'guests', 'charges', 'payments', 'tasks', 'tickets', 'menu', 'staff',
-  'seasons', 'dayRules', 'promos', 'companies', 'requests', 'maintenance', 'groups', 'waitlist', 'services',
-  'serviceBookings', 'shifts',
+  'seasons', 'dayRules', 'promos', 'requests', 'maintenance', 'groups', 'waitlist', 'services',
+  'serviceBookings',
 ] as const
 
 /**

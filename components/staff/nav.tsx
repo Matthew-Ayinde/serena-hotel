@@ -1,5 +1,5 @@
 import {
-  BarChart3, BedDouble, CalendarRange, ConciergeBell, Landmark, LayoutGrid, LifeBuoy, Network, Package, PartyPopper, Receipt, ScrollText, Settings, Sparkles,
+  BarChart3, BedDouble, CalendarRange, ConciergeBell, Landmark, LayoutGrid, LifeBuoy, Package, Receipt, ScrollText, Settings, Sparkles,
   Tags, UserCog, UserRound, Users, UtensilsCrossed, Wrench,
 } from 'lucide-react'
 import type { IconType } from '@/components/ui'
@@ -24,17 +24,15 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Business',
     items: [
       { href: '/staff/inventory', label: 'Inventory', icon: Package, keywords: 'stock purchase orders' },
-      { href: '/staff/accounting', label: 'Accounting', icon: Landmark, keywords: 'ledger expenses cashier' },
+      { href: '/staff/accounting', label: 'Accounting', icon: Landmark, keywords: 'expenses payments journal profit loss' },
       { href: '/staff/reports', label: 'Reports', icon: BarChart3, keywords: 'analytics revenue occupancy' },
-      { href: '/staff/events', label: 'Events & banquets', icon: PartyPopper, keywords: 'halls weddings conferences' },
-      { href: '/staff/channels', label: 'Channel manager', icon: Network, keywords: 'ota booking.com expedia' },
     ],
   },
   {
     label: 'Administration',
     items: [
       { href: '/staff/rates', label: 'Rooms & rates', icon: Tags, keywords: 'pricing seasons promos' },
-      { href: '/staff/hr', label: 'Staff & HR', icon: UserCog, keywords: 'roster leave payroll' },
+      { href: '/staff/hr', label: 'Staff & HR', icon: UserCog, keywords: 'roster payroll' },
       { href: '/staff/audit', label: 'Audit log', icon: ScrollText, keywords: 'history activity' },
       { href: '/staff/settings', label: 'Settings', icon: Settings, keywords: 'permissions taxes security' },
     ],
@@ -54,7 +52,7 @@ export function isActive(pathname: string, href: string) {
 
 /** The group and item a path belongs to, for the breadcrumb and the page-header icon. */
 export function navFor(pathname: string): { group: string; item: NavItem } | null {
-  for (const x of EXTRA) if (pathname.startsWith(x.prefix)) return { group: x.group, item: x.item }
+  for (const x of EXTRA) if (isActive(pathname, x.prefix)) return { group: x.group, item: x.item }
   for (const g of NAV_GROUPS) for (const item of g.items) if (isActive(pathname, item.href)) return { group: g.label, item }
   return null
 }

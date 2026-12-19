@@ -26,15 +26,15 @@ export const METRICS = [
 
 export const DINING = [
   { name: 'Breakfast', kind: 'Complimentary', hours: '7:00 AM – 10:00 AM daily', body: 'Breakfast is included for every staying guest, served each morning before you head out into Lagos.', image: '/images/serena/lounge.png' },
-  { name: 'VIP restaurant & bar', kind: 'Dining & drinks', hours: 'Ask at reception', body: 'A more private setting for a quiet dinner, a business meal or drinks with friends.', image: '/images/serena/reception.png' },
+  { name: 'VIP restaurant & bar', kind: 'Dining & drinks', hours: 'Ask at reception', body: 'A more private setting for a quiet dinner, a business meal or drinks with friends.', image: '/images/bar.jpg' },
   { name: 'Outdoor bar', kind: 'Drinks in the open air', hours: 'Ask at reception', body: 'Relax in the evening breeze with a cold drink and good company.', image: '/images/serena/exterior.jpg' },
 ]
 
 export const SERVICES = [
-  { id: 'dining', title: 'Restaurant & bars', body: 'Our restaurant, the VIP restaurant and bar, and the outdoor bar, with complimentary breakfast every morning from 7:00 to 10:00 AM.', image: '/images/serena/lounge.png' },
-  { id: 'spa', title: 'Spa', body: 'Unwind with a treatment at our spa. Ask at reception for the menu and prices.', image: '/images/serena/bedroom.png' },
+  { id: 'dining', title: 'Restaurant & bars', body: 'Our restaurant, the VIP restaurant and bar, and the outdoor bar, with complimentary breakfast every morning from 7:00 to 10:00 AM.', image: '/images/bar.jpg' },
+  { id: 'spa', title: 'Spa', body: 'Unwind with a treatment at our spa. Ask at reception for the menu and prices.', image: '/images/spa.jpg' },
   { id: 'laundry', title: '24-hour laundry', body: 'Clothes washed, pressed and returned quickly, any time of day or night.', image: '/images/serena/reception.png' },
-  { id: 'events', title: 'Boardroom', body: 'A private boardroom for meetings, interviews and training sessions, with refreshments from our kitchen.', image: '/images/serena/boardroom.jpg' },
+  { id: 'events', title: 'Boardroom', body: 'A private boardroom for up to 16 people for meetings, interviews and training sessions, with refreshments from our kitchen.', image: '/images/serena/boardroom.jpg' },
   { id: 'transport', title: 'Airport pickup & drop-off', body: 'Tell us your flight and we will meet you at the airport, or take you there when it is time to go.', image: '/images/serena/exterior.jpg' },
 ]
 

@@ -9,7 +9,7 @@ const ONLY = process.env.ONLY?.split(',')
 mkdirSync(OUT, { recursive: true })
 
 const PUBLIC = ['/', '/rooms', '/rooms/cls', '/rooms/exs', '/services', '/about', '/contact', '/policies', '/book', '/manage', '/staff/login']
-const STAFF = ['dashboard', 'front-desk', 'reservations', 'guests', 'housekeeping', 'maintenance', 'pos', 'services', 'inventory', 'accounting', 'reports', 'rates', 'events', 'channels', 'hr', 'audit', 'settings', 'account']
+const STAFF = ['dashboard', 'front-desk', 'reservations', 'guests', 'housekeeping', 'maintenance', 'pos', 'services', 'inventory', 'accounting', 'reports', 'rates', 'hr', 'audit', 'settings', 'account']
 const WIDTHS = (process.env.WIDTHS || '360,768,1440').split(',').map(Number)
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {})

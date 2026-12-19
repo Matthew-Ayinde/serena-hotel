@@ -1,11 +1,10 @@
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import Image from "@/components/site/hotel-image";
 import Link from "next/link";
 import { PageHero, SectionHeading } from "@/components/site/bits";
 import { Facilities } from "@/components/site/facilities";
 import { FAQ, SERVICES, SMALL_SERVICES } from "@/lib/content";
-import { HALLS_DEFAULT } from "@/lib/defaults";
 
 export const metadata: Metadata = {
   title: "Our Services",
@@ -32,13 +31,6 @@ export default function ServicesPage() {
               <div className="eyebrow text-gold-ink dark:text-gold">0{i + 1}</div>
               <h2 className="mt-3 font-display text-[40px] leading-tight font-medium">{s.title}</h2>
               <p className="mt-4 text-[15.5px] leading-relaxed text-ink-2">{s.body}</p>
-              {s.id === "events" && (
-                <ul className="mt-6 space-y-2 text-[14px]">
-                  {HALLS_DEFAULT.map((h) => (
-                    <li key={h.id} className="flex items-center gap-2"><Check className="size-4 text-gold-ink" /><span className="font-medium">{h.name}</span><span className="text-ink-3">· {h.capacity}</span></li>
-                  ))}
-                </ul>
-              )}
               <Link href={s.id === "events" ? "/contact?subject=Boardroom%20enquiry" : s.id === "transport" ? "/book" : "/contact"} className="group mt-7 inline-flex items-center gap-2 text-[14px] font-semibold">
                 {s.id === "events" ? "Request a quote" : s.id === "transport" ? "Add to your booking" : "Ask reception"} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
               </Link>

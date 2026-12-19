@@ -16,7 +16,7 @@ export function invoiceHtml(settings: Settings, res: Reservation, guest: Guest, 
     .join('')
   const row = (k: string, v: string, bold = false) => `<tr><td style="padding:5px 0;color:${bold ? '#17140e' : '#8a8272'};${bold ? 'font-weight:bold' : ''}">${esc(k)}</td><td style="padding:5px 0;text-align:right;${bold ? 'font-weight:bold' : ''}">${v}</td></tr>`
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;margin:6px 0 4px">
-  <tr><td style="color:#8a8272;padding-bottom:10px">Billed to<br><span style="color:#17140e">${esc(`${guest.firstName} ${guest.lastName}`)}${guest.company ? `<br>${esc(guest.company)}` : ''}</span></td>
+  <tr><td style="color:#8a8272;padding-bottom:10px">Billed to<br><span style="color:#17140e">${esc(`${guest.firstName} ${guest.lastName}`)}${Array.from(new Set(payments.map((p) => p.company))).map((name) => name ? `<br>${esc(name)}` : '').join('')}</span></td>
   <td style="text-align:right;color:#8a8272;padding-bottom:10px">Stay<br><span style="color:#17140e">Room ${esc(roomNo)} · ${fmtDate(res.checkIn, 'd MMM')} – ${fmtDate(res.checkOut, 'd MMM yyyy')} · ${nightsBetween(res.checkIn, res.checkOut)} nights</span></td></tr></table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px">${lines}</table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;margin-top:10px">

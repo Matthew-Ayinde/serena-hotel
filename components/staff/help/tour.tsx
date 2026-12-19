@@ -20,7 +20,7 @@ function stepsFor(roleTitle: string, mission: string): Step[] {
     { target: 'status', title: 'Live or offline', body: 'Live means every desk sees changes instantly. If it says Offline, housekeeping and till actions are saved and sent when you reconnect.' },
     { target: 'date', title: 'The business date', body: 'The hotel’s working day. It moves on when the night audit closes the day, not at midnight.' },
     { target: 'help', title: 'Help on every screen', body: 'Stuck? Click here, or press ? on your keyboard, for step-by-step help with the screen you’re on.' },
-    { target: 'account', title: 'Your account', body: 'Change your password, see your roster and request leave. Managers set their approval PIN here.' },
+    { target: 'account', title: 'Your account', body: 'Change your password and see your roster. Managers set their approval PIN here.' },
     { title: 'You’re all set', body: 'Your role guide in the Help centre has a daily checklist and step-by-step walkthroughs for every task.' },
   ]
 }

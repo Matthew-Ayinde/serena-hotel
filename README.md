@@ -68,21 +68,21 @@ Guests pay in Paystack's popup, with a fallback to Paystack's hosted page. This 
 
 ## 3. What the system does
 
-**Front office** — dashboard, arrivals/departures/in-house lists, room board, guest requests and complaints, shift handover; drag-and-drop tape chart with an Unassigned lane, group blocks and a waitlist; reservations with live availability and double-booking prevention (enforced in database transactions, safe under simultaneous bookings); 3-step check-in with ID upload and signature; folios with split payments, city ledger, discounts, voids and refunds (manager PIN), payment links, pro-forma and final invoices; check-out blocked until settled.
+**Front office** — dashboard, arrivals/departures/in-house lists, room board, guest requests and complaints, shift handover; drag-and-drop tape chart with an Unassigned lane, group blocks and a waitlist; reservations with live availability and double-booking prevention (enforced in database transactions, safe under simultaneous bookings); 3-step check-in with ID upload and signature; folios with split payments, discounts, voids and refunds (manager PIN), payment links, pro-forma and final invoices; check-out blocked until settled.
 
 **Operations** — mobile housekeeping board (tasks, inspection checklists with photos, minibar, lost & found); maintenance tickets that block rooms, preventive schedule; restaurant & bar till with kitchen/bar tickets, happy hour, split bills, post-to-room with surname check, 58/80 mm thermal receipts and logged reprints, recipe-based stock deduction; spa, gym, tours and transport bookings charged to the room.
 
-**Business** — inventory across four stores (movements, counts, wastage, purchase orders and receiving, reorder alerts); accounting (P&L, payments by method for reconciliation, city ledger, expenses, cashier shifts, journal CSV export); reports (occupancy, ADR, RevPAR, length of stay, revenue by department, source and rate plan, 30-night forecast, best sellers, housekeeping productivity, CSV and PDF); events & banquets (hall calendar, BEO, deposit schedule); channel manager (test mode until a certified provider is subscribed); staff & HR (records, rosters, leave, payroll preparation and payslips, staff log).
+**Business** — inventory across four stores (movements, counts, wastage, purchase orders and receiving, reorder alerts); accounting (P&L, payments by method for reconciliation, expenses, journal CSV export); reports (occupancy, ADR, RevPAR, length of stay, revenue by department, source and rate plan, 30-night forecast, best sellers, housekeeping productivity, CSV and PDF); staff & HR (records, rosters, payroll preparation and payslips, staff log).
 
 **Administration** — rooms, room types, rate calendar, seasons, rate plans, promo codes; property settings, taxes and policies; per-role screen access; staff accounts, password resets and manager PINs; sign-in policy (session length, idle sign-out, which roles need email codes); approval rules; full JSON backup; an immutable audit log of every change.
 
-**Guests** — profiles with stay history, preferences, VIP and blacklist, duplicate detection and merging, loyalty points, NDPA export and erasure, company accounts, post-stay surveys (low scores open a complaint).
+**Guests** — profiles with stay history, preferences, VIP and blacklist, duplicate detection and merging, loyalty points, NDPA export and erasure, post-stay surveys (low scores open a complaint).
 
 **Platform** — installable PWA, offline page, housekeeping and till actions queued while offline; light and dark themes; responsive from phones to wide screens; SEO (per-page metadata, Open Graph, JSON-LD, sitemap, robots).
 
 ### Simulated for now
 
-WhatsApp messages, key-card encoding, OTA channel connections, and the kitchen/bar ticket printers (receipts print through the browser on any installed thermal printer).
+WhatsApp messages, key-card encoding, and the kitchen/bar ticket printers (receipts print through the browser on any installed thermal printer).
 
 ## 4. Tests
 

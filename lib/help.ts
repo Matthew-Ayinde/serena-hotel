@@ -59,7 +59,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       'Approve voids, discounts and refunds with your personal PIN',
       'Set room prices, seasons, rate plans and promo codes',
       'Manage staff accounts, roles and screen access',
-      'Prepare and approve payroll, approve leave',
+      'Prepare and approve payroll',
       'Make sure the night audit closes every day',
       'Watch the audit log for unusual activity',
     ],
@@ -80,14 +80,12 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
           { id: 'm-ooo', text: 'Check rooms out of order and urgent maintenance', href: '/staff/maintenance' },
           { id: 'm-rates', text: 'Look at the 30-night forecast and adjust rates if needed', href: '/staff/rates' },
           { id: 'm-po', text: 'Review purchase orders and stock below par', href: '/staff/inventory' },
-          { id: 'm-leave', text: 'Approve pending leave requests', href: '/staff/hr' },
         ],
       },
       {
         phase: 'End of shift',
         items: [
           { id: 'm-log', text: 'Skim the audit log for voids, refunds and discounts', href: '/staff/audit' },
-          { id: 'm-cash', text: 'Check cashier shifts balanced in Accounting', href: '/staff/accounting' },
         ],
       },
     ],
@@ -138,9 +136,9 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
         ],
       },
     ],
-    focus: ['front-desk', 'reservations', 'folio', 'guests', 'housekeeping', 'services', 'events', 'dashboard'],
+    focus: ['front-desk', 'reservations', 'folio', 'guests', 'housekeeping', 'services', 'dashboard'],
     watchOut: [
-      'Check-out is blocked until the folio balance is zero. Take payment or move the balance to the company’s city ledger.',
+      'Check-out is blocked until the folio balance is zero. Take payment.',
       'Voids, discounts and refunds may need a manager’s PIN. Ask the manager to type it in themselves.',
       'Blacklisted guests show a warning. Only a manager can accept their bookings.',
     ],
@@ -267,12 +265,10 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
   accountant: {
     role: 'accountant',
     title: 'Accounts',
-    mission: 'You make sure every naira is accounted for: reconcile payments with the bank and cash drawers, chase company accounts, record expenses, and export the books.',
+    mission: 'You make sure every naira is accounted for: reconcile payments with the bank and cash drawers, record expenses, and export the books.',
     responsibilities: [
       'Reconcile payments by method against bank statements and cash',
-      'Chase city ledger balances owed by companies',
       'Record expenses',
-      'Check cashier shifts for variances',
       'Export journals and reports for the accounting package',
     ],
     routine: [
@@ -280,14 +276,12 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
         phase: 'Start of shift',
         items: [
           { id: 'a-pnl', text: 'Review yesterday in Profit & loss', href: '/staff/accounting' },
-          { id: 'a-shifts', text: 'Check cashier shifts for variances', href: '/staff/accounting' },
         ],
       },
       {
         phase: 'During the shift',
         items: [
           { id: 'a-recon', text: 'Reconcile Payments by method with the bank', href: '/staff/accounting' },
-          { id: 'a-ledger', text: 'Record company payments on the city ledger', href: '/staff/accounting' },
           { id: 'a-exp', text: 'Record supplier invoices as expenses', href: '/staff/accounting' },
         ],
       },
@@ -339,7 +333,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       { name: 'Search (⌘K / Ctrl K)', body: 'Jump to any screen, guest, booking code or room number. Type 2 or more digits to find a room.' },
       { name: 'Top bar', body: 'Where you are, whether you are Live or Offline, the business date and time, and whether tonight’s night audit is open or closed.' },
       { name: 'Help (?)', body: 'Opens help for the screen you are on. Press ? on your keyboard anywhere.' },
-      { name: 'Your name', body: 'Bottom of the sidebar. Opens My account (password, PIN, roster, leave). The moon/sun switches light and dark mode.' },
+      { name: 'Your name', body: 'Bottom of the sidebar. Opens My account (password, PIN, roster). The moon/sun switches light and dark mode.' },
     ],
     tasks: [
       {
@@ -434,7 +428,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         steps: [
           'On **Departures**, click **Folio** next to the guest',
           'Check every charge with the guest. Add anything missing with **Add charge**',
-          'Click **Take payment** and settle the balance. You can split it across methods, or bill a company with **City ledger**',
+          'Click **Take payment** and settle the balance. You can split it across methods',
           'When the balance reads **Paid in full**, click **Check out**',
           'Choose whether to add loyalty points and send the feedback survey, then **Confirm check-out**',
           'The room becomes dirty and a cleaning task is created automatically',
@@ -474,7 +468,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         title: 'Create a reservation',
         steps: [
           'Click **New reservation**, or click an empty cell on the calendar to start with that room and date',
-          'Choose **Returning guest** (search by name, phone, email or company) or **New guest**',
+          'Choose **Returning guest** (search by name, phone or email) or **New guest**',
           'Set **Check-in**, **Check-out**, **Adults**, **Children**, **Room type**, **Room** and **Rate plan**',
           'Set the **Source**. Enter an **Agreed rate** only if a different price was negotiated',
           'If the guest paid a deposit, enter **Deposit received**, **Method** and **Reference**',
@@ -495,7 +489,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'group',
         title: 'Block rooms for a group',
-        steps: ['Click **Group block**', 'Enter the **Group name**, contact, dates, **Room type**, number of **Rooms** and **Group rate (₦)**', 'Optionally link a **Company account** and set a **Rooming list cut-off**', 'Click **Block rooms**'],
+        steps: ['Click **Group block**', 'Enter the **Group name**, contact, dates, **Room type**, number of **Rooms** and **Group rate (₦)**', 'Set a **Rooming list cut-off**', 'Click **Block rooms**'],
       },
       {
         id: 'waitlist',
@@ -526,7 +520,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'pay',
         title: 'Take a payment (including split payments)',
-        steps: ['Click **Take payment**', 'Enter the **Amount (₦)**, **Method** and **Reference** (POS approval code or transfer reference)', 'Add another row to split across methods, e.g. part cash, part card', 'Choose **City ledger** to bill the guest’s company instead', 'Click **Take payment**'],
+        steps: ['Click **Take payment**', 'Enter the **Amount (₦)**, **Method** and **Reference** (POS approval code or transfer reference)', 'Add another row to split across methods, e.g. part cash, part card', 'Click **Take payment**'],
       },
       {
         id: 'void',
@@ -561,12 +555,11 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
   },
   {
     key: 'guests',
-    title: 'Guests & companies',
+    title: 'Guests',
     href: '/staff/guests',
-    summary: 'One profile per person, shared by every desk: stay history, spend, preferences, VIP and blacklist, privacy requests, company accounts and post-stay feedback.',
+    summary: 'One profile per person, shared by every desk: stay history, spend, preferences, VIP and blacklist, privacy requests and post-stay feedback.',
     layout: [
-      { name: 'Profiles', body: 'All guests, filterable by In house, VIP, Corporate, Blacklisted and Possible duplicates.' },
-      { name: 'Companies & agents', body: 'Corporate and agent accounts with negotiated discount, credit limit and commission.' },
+      { name: 'Profiles', body: 'All guests, filterable by In house, VIP, Blacklisted and Possible duplicates.' },
       { name: 'Feedback', body: 'Post-stay survey scores. Scores of 3 or less open a complaint.' },
     ],
     tasks: [
@@ -584,11 +577,6 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         id: 'vip',
         title: 'Mark a VIP or blacklist a guest',
         steps: ['On the profile, switch **VIP** on to flag them everywhere', 'To blacklist, click **Blacklist** and write a clear reason (e.g. damaged furniture, unpaid bill)', 'Front desk is warned, and only a manager can accept their future bookings'],
-      },
-      {
-        id: 'company',
-        title: 'Set up a company account',
-        steps: ['Open **Companies & agents** and click **New account**', 'Enter the name, contact, **Discount on room rate (%)**, **Credit limit (₦)** and for agents **Commission (%)**', 'Save. Guests from this company can now settle to the city ledger'],
       },
       {
         id: 'ndpa',
@@ -788,24 +776,17 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'accounting',
     title: 'Accounting',
     href: '/staff/accounting',
-    summary: 'Revenue by department, expenses, payments by method, company accounts and cashier shifts, exportable as CSV for your accounting package.',
+    summary: 'Revenue by department, expenses and payments by method, exportable as CSV for your accounting package.',
     layout: [
       { name: 'Profit & loss', body: 'Net revenue, VAT collected, expenses and operating profit for the period.' },
       { name: 'Payments by method', body: 'Cash, card, transfer and online payments, for reconciling the drawer and bank statements.' },
-      { name: 'Company accounts', body: 'The city ledger: balances moved to companies at check-out, less what they have paid.' },
       { name: 'Expenses', body: 'Recorded expenses by category and supplier.' },
-      { name: 'Cashier shifts', body: 'Float, expected and counted cash, and any variance per shift.' },
     ],
     tasks: [
       {
         id: 'expense',
         title: 'Record an expense',
         steps: ['Open **Expenses** and fill in **Record an expense**', 'Enter **Date**, **Category**, **Description**, **Supplier**, **Amount (₦)**, **Paid by** and **Reference**', 'Save'],
-      },
-      {
-        id: 'ledger',
-        title: 'Record a company payment',
-        steps: ['Open **Company accounts**', 'Click the company with an outstanding balance', 'Enter the amount, **Method** and **Reference** and save. Its balance goes down'],
       },
       {
         id: 'recon',
@@ -877,66 +858,21 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       },
     ],
     tips: ['Existing bookings keep the price they were booked at.', 'Stop-sell closes a date to new bookings without touching existing ones.'],
-    related: ['reports', 'channels', 'reservations'],
-  },
-  {
-    key: 'events',
-    title: 'Events & banquets',
-    href: '/staff/events',
-    summary: 'Hall bookings, quotes, banquet event orders (BEO) and deposit schedules.',
-    layout: [
-      { name: 'Hall calendar · next 14 days', body: 'Solid bars are confirmed or contracted. Dashed bars are enquiries, quotes or tentative holds.' },
-      { name: 'Events', body: 'Every event with space, date, guests, value, deposits paid and status.' },
-      { name: 'Banquet event order', body: 'The BEO for the selected event: set-up, menu, times and notes for the kitchen and banqueting team.' },
-    ],
-    tasks: [
-      {
-        id: 'new',
-        title: 'Book an event',
-        steps: ['Click **New enquiry** and enter the **Event name**, **Client**, **Email**, **Phone**', 'Choose the **Hall**, **Date**, **Days**, **Times** and **Guests expected**', 'Enter the **Quote value (₦)** and **Status** (enquiry, quote, tentative, confirmed)', 'Fill in **Set-up** and **Menu** for the BEO and save'],
-      },
-      {
-        id: 'deposit',
-        title: 'Record a deposit',
-        steps: ['Open the event and find the **Deposit schedule** (50% on signing, 50% balance)', 'Record the payment with **Amount (₦)**, **Method** and **Reference**', 'Overdue deposits are flagged'],
-      },
-    ],
-    tips: ['Print the BEO for the kitchen and banqueting teams before the event.'],
-    related: ['accounting'],
-  },
-  {
-    key: 'channels',
-    title: 'Channel manager',
-    href: '/staff/channels',
-    summary: 'One place to manage prices and availability on every booking site (Booking.com, Expedia and others), so the hotel never sells the same room twice.',
-    layout: [
-      { name: 'Channels', body: 'Each OTA with status, commission and share of room revenue.' },
-      { name: 'Room mapping', body: 'How each channel names your room types.' },
-      { name: 'Availability that would be sent', body: 'Rooms left per night, from the live calendar.' },
-      { name: 'Rate parity, next 7 days', body: 'Your website price compared with what each OTA shows.' },
-    ],
-    tasks: [
-      { id: 'map', title: 'Map room types to a channel', steps: ['Open **Room mapping**', 'Match each OTA room name to **Your room type**', 'Save'] },
-      { id: 'parity', title: 'Check rate parity', steps: ['Look at **Rate parity, next 7 days**', 'Any channel not **In parity** is showing a different price. Fix it in Rooms & rates or on the OTA'] },
-    ],
-    tips: ['Runs in test mode until a certified channel provider is subscribed. Nothing is sent to OTAs yet.'],
-    related: ['rates', 'reports'],
+    related: ['reports', 'reservations'],
   },
   {
     key: 'hr',
     title: 'Staff & HR',
     href: '/staff/hr',
-    summary: 'Staff records, duty rosters, leave, payroll preparation with payslips, and the staff log.',
+    summary: 'Staff records, duty rosters, payroll preparation with payslips, and the staff log.',
     layout: [
       { name: 'People', body: 'Every staff member with role, department, start date and salary.' },
       { name: 'Roster', body: 'The duty roster. Tap a cell to change the shift.' },
-      { name: 'Leave', body: 'Leave requests from staff, to approve or reject.' },
       { name: 'Payroll', body: 'Prepare a month’s payroll, review, approve and print payslips.' },
       { name: 'Staff log', body: 'Commendations, warnings and incidents.' },
     ],
     tasks: [
       { id: 'roster', title: 'Set the duty roster', steps: ['Open **Roster**', 'Tap a cell to change that person’s shift for that day', 'Changes save straight away. Staff see their next 7 days in My account'] },
-      { id: 'leave', title: 'Approve leave', steps: ['Open **Leave**', 'Review the dates and reason', 'Click **Approve** or reject. Approved leave clears their roster'] },
       {
         id: 'payroll',
         title: 'Run payroll',
@@ -1004,18 +940,16 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'account',
     title: 'My account',
     href: '/staff/account',
-    summary: 'Your own password, approval PIN (managers), roster for the next 7 days, and leave requests.',
+    summary: 'Your own password, approval PIN (managers) and roster for the next 7 days.',
     layout: [
       { name: 'Profile', body: 'Your name, role and email.' },
       { name: 'Change password', body: 'Change your sign-in password.' },
       { name: 'Approval PIN', body: 'Managers: the PIN other staff ask you to enter to approve voids, discounts and refunds.' },
       { name: 'My roster · next 7 days', body: 'Your shifts.' },
-      { name: 'Request leave', body: 'Ask for leave. The manager approves it in Staff & HR.' },
     ],
     tasks: [
       { id: 'password', title: 'Change your password', steps: ['Open **My account** (click your name in the sidebar)', 'Enter your current password and the new one twice', 'Save'] },
       { id: 'pin', title: 'Set your approval PIN', roles: ['manager'], steps: ['Under **Approval PIN**, enter a **New PIN (4–6 digits)** and **Repeat PIN**', 'Save. Never tell staff your PIN. Type it in yourself'] },
-      { id: 'leave', title: 'Request leave', steps: ['Under **Request leave**, choose the **Type**, dates and **Reason**', 'Submit. You’ll see the status here once the manager decides'] },
     ],
     tips: ['Forgot your password? Use “Forgot password” on the sign-in page.'],
     related: ['basics', 'hr'],
@@ -1050,7 +984,7 @@ export const FLOWS: { id: string; title: string; summary: string; stages: FlowSt
       { id: 'book', label: 'Booked', body: 'Created from the website, a phone call, an OTA or a walk-in. Shows on the calendar as Confirmed. The guest gets a confirmation email, and two days before arrival an online check-in link.', who: 'Front office · website', href: '/staff/reservations' },
       { id: 'arrive', label: 'Arriving', body: 'Appears in today’s Arrivals. Housekeeping prioritises the room. A balance due on arrival is highlighted.', who: 'Front office · housekeeping', href: '/staff/front-desk' },
       { id: 'in', label: 'In house', body: 'Checked in with ID, signature and deposit. Charges from the restaurant, minibar and spa land on the folio. The night audit posts the room charge each night.', who: 'Every department', href: '/staff/front-desk?tab=inhouse' },
-      { id: 'settle', label: 'Settling', body: 'On the departure day the folio is reviewed and paid, or moved to the company’s city ledger. Check-out is blocked until the balance is zero.', who: 'Front office', href: '/staff/front-desk?tab=departures' },
+      { id: 'settle', label: 'Settling', body: 'On the departure day the folio is reviewed and paid. Check-out is blocked until the balance is zero.', who: 'Front office', href: '/staff/front-desk?tab=departures' },
       { id: 'out', label: 'Checked out', body: 'The final invoice is issued, loyalty points are added and a survey is sent. The room turns dirty and a cleaning task appears.', who: 'Front office → housekeeping' },
       { id: 'feedback', label: 'Feedback', body: 'Survey scores appear in Guests → Feedback and on the dashboard. A score of 3 or less opens a complaint.', who: 'Management', href: '/staff/guests' },
     ],
@@ -1074,8 +1008,7 @@ export const FLOWS: { id: string; title: string; summary: string; stages: FlowSt
     stages: [
       { id: 'charge', label: 'Charge', body: 'Posted by the night audit (room), the till (restaurant/bar), housekeeping (minibar), services or the front desk. Always net of tax.', who: 'Every department' },
       { id: 'folio', label: 'Folio', body: 'The guest’s running bill. Service charge, VAT and levy are calculated on the total.', who: 'Front office', href: '/staff/front-desk?tab=inhouse' },
-      { id: 'pay', label: 'Payment', body: 'Cash, card, transfer, Paystack online link, or split. Company guests can go to the city ledger.', who: 'Front office · guest online' },
-      { id: 'ledger', label: 'City ledger', body: 'Balances owed by companies. Accounts records their payments.', who: 'Accounts', href: '/staff/accounting' },
+      { id: 'pay', label: 'Payment', body: 'Cash, card, transfer, Paystack online link, or split.', who: 'Front office · guest online' },
       { id: 'books', label: 'Books', body: 'Night audit locks the day. Accounting shows P&L and payments by method. Reports show ADR and RevPAR. Export to CSV.', who: 'Accounts · management', href: '/staff/reports' },
     ],
   },
@@ -1088,7 +1021,6 @@ export const GLOSSARY: { term: string; body: string; guide?: GuideKey }[] = [
   { term: 'RevPAR', body: 'Revenue per available room. Room revenue ÷ rooms available. Combines how full you are with how much you charge.', guide: 'reports' },
   { term: 'Occupancy', body: 'Rooms sold ÷ rooms available, as a percentage. Out-of-order rooms are not available.', guide: 'reports' },
   { term: 'Folio', body: 'A guest’s bill for their stay: all charges, payments and the balance.', guide: 'folio' },
-  { term: 'City ledger', body: 'Money owed to the hotel by companies and agents, moved there from folios at check-out.', guide: 'accounting' },
   { term: 'Night audit', body: 'The daily close. Posts room charges, releases no-shows, locks the figures, emails the report and moves the business date on. Runs at 03:00 automatically if nobody runs it.', guide: 'dashboard' },
   { term: 'Business date', body: 'The hotel’s working day. It changes when the night audit runs, not at midnight.', guide: 'dashboard' },
   { term: 'No-show', body: 'A guest who didn’t arrive by the night audit. The booking is released and the room goes back on sale.' },
@@ -1103,17 +1035,14 @@ export const GLOSSARY: { term: string; body: string; guide?: GuideKey }[] = [
   { term: 'Stop-sell', body: 'Closing a date to new bookings. Existing bookings are untouched.', guide: 'rates' },
   { term: 'Minimum stay', body: 'The fewest nights a guest arriving on that date must book.', guide: 'rates' },
   { term: 'Promo code', body: 'A discount code guests type on the booking website.', guide: 'rates' },
-  { term: 'OTA', body: 'Online travel agency, such as Booking.com or Expedia. They charge commission, usually 15–18%.', guide: 'channels' },
-  { term: 'Rate parity', body: 'Your price being the same on every channel as on your own website.', guide: 'channels' },
+  { term: 'OTA', body: 'Online travel agency, such as Booking.com or Expedia. They charge commission, usually 15–18%.', guide: 'reports' },
   { term: 'Group block', body: 'Rooms held for a group (wedding, conference) until a rooming list cut-off.', guide: 'reservations' },
   { term: 'Waitlist', body: 'Guests waiting for a sold-out date, contacted when a room opens.', guide: 'reservations' },
   { term: 'Tape chart', body: 'The reservations calendar: rooms down the side, nights across the top.', guide: 'reservations' },
-  { term: 'BEO', body: 'Banquet event order. The working sheet for an event: set-up, menu, times and notes.', guide: 'events' },
   { term: 'Par level', body: 'The minimum stock you want to hold. Below par triggers a reorder alert.', guide: 'inventory' },
   { term: 'Purchase order (PO)', body: 'An order sent to a supplier. Received against when the delivery arrives.', guide: 'inventory' },
   { term: 'Recipe', body: 'The ingredients a menu item uses. Selling it deducts them from stock.', guide: 'inventory' },
-  { term: 'Variance', body: 'The difference between what the system expected and what was counted, for stock or cash.', guide: 'accounting' },
-  { term: 'Cashier shift', body: 'A period of handling cash, from opening float to counted close. Differences show as variance.', guide: 'accounting' },
+  { term: 'Variance', body: 'The difference between what the system expected and what was counted, for stock.', guide: 'inventory' },
   { term: 'Service charge & VAT', body: 'Added on top of net prices on every folio, quote and receipt. Rates are set in Settings.', guide: 'settings' },
   { term: 'Loyalty points', body: 'Earned per ₦1,000 spent and added at check-out. Can be redeemed on the folio.', guide: 'folio' },
   { term: 'NDPA', body: 'Nigeria Data Protection Act. Guests can ask for their data or for it to be erased.', guide: 'guests' },
@@ -1124,7 +1053,7 @@ export const GLOSSARY: { term: string; body: string; guide?: GuideKey }[] = [
 
 export const FAQ: { q: string; a: string; roles?: Role[] }[] = [
   { q: 'I see “Not available for your role”.', a: 'Your role can’t open that screen. The general manager decides access in Settings → Roles & permissions. Use Go to my workspace to get back.' },
-  { q: 'Check-out won’t let me finish.', a: 'The folio still has a balance. Take payment, or move it to the company’s city ledger, until it reads Paid in full.', roles: ['frontdesk', 'manager'] },
+  { q: 'Check-out won’t let me finish.', a: 'The folio still has a balance. Take payment until it reads Paid in full.', roles: ['frontdesk', 'manager'] },
   { q: 'It asks for a manager PIN.', a: 'Voids, discounts and refunds need a manager’s approval when the hotel has switched it on. Ask a manager to type their own PIN. Never share PINs.', roles: ['frontdesk', 'restaurant', 'manager'] },
   { q: 'A room I need shows as dirty.', a: 'Check the housekeeping board. If it’s urgent, ask housekeeping to start it, or assign it as a task.', roles: ['frontdesk', 'manager'] },
   { q: 'Post to room can’t find the guest.', a: 'Only guests who are checked in appear. Check the room number and the surname spelling.', roles: ['restaurant', 'manager'] },

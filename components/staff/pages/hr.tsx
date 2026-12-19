@@ -1,19 +1,19 @@
 'use client'
 
-import { BanknoteIcon, Check, NotebookPenIcon, PlaneIcon, Plus, PlusIcon, Printer, X } from 'lucide-react'
+import { BanknoteIcon, NotebookPenIcon, Plus, PlusIcon, Printer } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Avatar, Badge, Button, Field, Input, Panel, PageHeader, Select, Table, Tabs, Td, Textarea, Th, cn } from '@/components/ui'
 import { dateRange, fmtDate, shift } from '@/lib/dates'
 import { naira } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
-import type { Incident, LeaveRequest, PayrollRun, RosterShift, StaffUser } from '@/lib/types'
+import type { Incident, PayrollRun, RosterShift, StaffUser } from '@/lib/types'
 import { useHotelProfile, useLookups, useQuery, useToday } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
 import { StaffModal } from '@/components/staff/staff-modal'
 
-type Data = { staff: StaffUser[]; roster: RosterShift[]; leave: LeaveRequest[]; incidents: Incident[]; payroll: PayrollRun[] }
+type Data = { staff: StaffUser[]; roster: RosterShift[]; incidents: Incident[]; payroll: PayrollRun[] }
 const SHIFTS: RosterShift['shift'][] = ['Morning', 'Afternoon', 'Night', 'Off']
 const SHIFT_STYLE: Record<RosterShift['shift'], string> = { Morning: 'bg-gold-soft text-gold-ink', Afternoon: 'bg-info-soft text-info', Night: 'bg-ink text-canvas', Off: 'bg-sunken text-ink-3' }
 
@@ -21,15 +21,14 @@ export default function Hr() {
   const today = useToday()
   const [from, setFrom] = useState(today)
   const { data, reload } = useQuery<Data>({ type: 'hr', from })
-  const [tab, setTab] = useState<'people' | 'roster' | 'leave' | 'payroll' | 'log'>('people')
+  const [tab, setTab] = useState<'people' | 'roster' | 'payroll' | 'log'>('people')
   const [edit, setEdit] = useState<Partial<StaffUser> | null>(null)
   const staff = (data?.staff ?? []).filter((s) => s.active !== false)
-  const pending = (data?.leave ?? []).filter((l) => l.status === 'pending')
 
   return (
     <div className="mx-auto max-w-[1500px]">
-      <PageHeader title="Staff & HR" description="Staff records, duty rosters, leave, payroll preparation and the staff log." actions={<Button variant="primary" onClick={() => setEdit({ role: 'frontdesk', active: true })}><Plus className="size-4" />Add staff</Button>} />
-      <Tabs value={tab} onChange={setTab} items={[{ value: 'people', label: 'People', count: staff.length }, { value: 'roster', label: 'Roster' }, { value: 'leave', label: 'Leave', count: pending.length }, { value: 'payroll', label: 'Payroll' }, { value: 'log', label: 'Staff log' }]} />
+      <PageHeader title="Staff & HR" description="Staff records, duty rosters, payroll preparation and the staff log." actions={<Button variant="primary" onClick={() => setEdit({ role: 'frontdesk', active: true })}><Plus className="size-4" />Add staff</Button>} />
+      <Tabs value={tab} onChange={setTab} items={[{ value: 'people', label: 'People', count: staff.length }, { value: 'roster', label: 'Roster' }, { value: 'payroll', label: 'Payroll' }, { value: 'log', label: 'Staff log' }]} />
       <div className="mt-5">
         {tab === 'people' && (
           <Panel>
@@ -74,7 +73,6 @@ export default function Hr() {
           </Panel>
         )}
         {tab === 'roster' && <Roster from={from} setFrom={setFrom} staff={staff} roster={data?.roster ?? []} onChange={reload} />}
-        {tab === 'leave' && <Leave data={data} onChange={reload} />}
         {tab === 'payroll' && <Payroll runs={data?.payroll ?? []} onChange={reload} />}
         {tab === 'log' && <StaffLog staff={staff} incidents={data?.incidents ?? []} onChange={reload} />}
       </div>
@@ -142,54 +140,6 @@ function Roster({ from, setFrom, staff, roster, onChange }: { from: string; setF
           </tbody>
         </table>
       </div>
-    </Panel>
-  )
-}
-
-function Leave({ data, onChange }: { data: Data | null; onChange: () => void }) {
-  const run = useHotel((s) => s.run)
-  const look = useLookups()
-  return (
-    <Panel icon={PlaneIcon} title="Leave requests" subtitle="Staff request leave from My account. Approved leave clears their roster.">
-      <Table minWidth={720}>
-        <thead>
-          <tr>
-            <Th>Staff</Th>
-            <Th>Type</Th>
-            <Th>Dates</Th>
-            <Th>Reason</Th>
-            <Th>Status</Th>
-            <Th />
-          </tr>
-        </thead>
-        <tbody>
-          {(data?.leave ?? []).map((l) => (
-            <tr key={l.id}>
-              <Td className="font-medium">{data?.staff.find((s) => s.id === l.staffId)?.name ?? look.actor(l.staffId)}</Td>
-              <Td>{l.kind}</Td>
-              <Td className="whitespace-nowrap">
-                {fmtDate(l.start)} – {fmtDate(l.end)}
-              </Td>
-              <Td className="text-ink-2">{l.reason}</Td>
-              <Td>
-                <Badge tone={l.status === 'approved' ? 'ok' : l.status === 'rejected' ? 'danger' : 'warn'}>{l.status}</Badge>
-              </Td>
-              <Td className="text-right whitespace-nowrap">
-                {l.status === 'pending' && (
-                  <>
-                    <Button size="sm" variant="primary" onClick={async () => { const r = await run('leave.decide', { id: l.id, approve: true }); if (r.ok) { toast.success('Leave approved'); onChange() } else toast.error('Not saved', r.error) }}>
-                      <Check className="size-3.5" /> Approve
-                    </Button>{' '}
-                    <Button size="sm" variant="ghost" onClick={async () => { const r = await run('leave.decide', { id: l.id, approve: false }); if (r.ok) onChange() }}>
-                      <X className="size-3.5" /> Reject
-                    </Button>
-                  </>
-                )}
-              </Td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
     </Panel>
   )
 }

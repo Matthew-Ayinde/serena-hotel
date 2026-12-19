@@ -1,7 +1,7 @@
 'use client'
 
 import { CalendarClock, CheckCircle2, CreditCard, KeyRound, LogIn, XCircle } from 'lucide-react'
-import Image from 'next/image'
+import Image from '@/components/site/hotel-image'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Callout, Checkbox, Field, Input, Select, Spinner, Textarea, cn } from '@/components/ui'

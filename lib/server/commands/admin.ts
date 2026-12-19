@@ -28,8 +28,6 @@ const guestPatch = z.object({
   lastName: z.string().trim().min(1).max(60).optional(),
   phone: z.string().trim().max(30).optional(),
   email: z.string().trim().max(120).optional(),
-  nationality: z.string().trim().max(40).optional(),
-  company: z.string().trim().max(80).nullable().optional(),
   preferences: z.array(z.string().max(80)).max(30).optional(),
   notes: z.string().max(2000).optional(),
   marketing: z.boolean().optional(),
@@ -43,7 +41,7 @@ export const adminCommands = {
     screens: ['guests', 'front-desk', 'reservations'],
     schema: guestPatch.required({ firstName: true, lastName: true, phone: true }),
     async run(ctx, p) {
-      const g: Guest = { id: newId('g_'), firstName: p.firstName, lastName: p.lastName, phone: p.phone, email: (p.email ?? '').toLowerCase(), nationality: p.nationality || 'Nigerian', company: p.company || undefined, stays: 0, preferences: p.preferences ?? [], marketing: !!p.marketing, loyaltyPoints: 0, createdAt: nowISO() }
+      const g: Guest = { id: newId('g_'), firstName: p.firstName, lastName: p.lastName, phone: p.phone, email: (p.email ?? '').toLowerCase(), stays: 0, preferences: p.preferences ?? [], marketing: !!p.marketing, loyaltyPoints: 0, createdAt: nowISO() }
       await ctx.tx.insert('guests', { ...g, phoneKey: phoneKey(g.phone) })
       ctx.log('Guests', 'Profile created', gname(g))
       return { guest: g }
@@ -57,17 +55,14 @@ export const adminCommands = {
       const g = await mustGet<Guest>(ctx, 'guests', id, 'Guest')
       if (g.anonymised) fail('This profile was erased.')
       const set: Record<string, unknown> = {}
-      const unset: string[] = []
       for (const [k, v] of Object.entries(patch)) {
         if (v === undefined) continue
-        if (v === null || v === '') {
-          if (k === 'company') unset.push(k)
-          else set[k] = v ?? ''
-        } else set[k] = k === 'email' ? String(v).toLowerCase() : v
+        set[k] = k === 'email' ? String(v).toLowerCase() : v
       }
       if (set.phone) set.phoneKey = phoneKey(String(set.phone))
-      await ctx.tx.set('guests', id, set, unset)
-      ctx.log('Guests', 'Profile updated', `${gname({ ...g, ...set } as Guest)} · ${[...Object.keys(set).filter((k) => k !== 'phoneKey'), ...unset].join(', ')}`)
+      if (!Object.keys(set).length) return
+      await ctx.tx.set('guests', id, set)
+      ctx.log('Guests', 'Profile updated', `${gname({ ...g, ...set } as Guest)} · ${Object.keys(set).filter((k) => k !== 'phoneKey').join(', ')}`)
     },
   }),
 
@@ -105,7 +100,6 @@ export const adminCommands = {
         stays: keep.stays + drop.stays,
         preferences: [...new Set([...keep.preferences, ...drop.preferences])],
         vip: !!(keep.vip || drop.vip),
-        company: keep.company ?? drop.company,
         idType: keep.idType ?? drop.idType,
         idNumber: keep.idNumber ?? drop.idNumber,
         loyaltyPoints: (keep.loyaltyPoints ?? 0) + (drop.loyaltyPoints ?? 0),
@@ -126,7 +120,7 @@ export const adminCommands = {
       const g = await mustGet<Guest>(ctx, 'guests', id, 'Guest')
       const active = await ctx.tx.count('reservations', { guestId: id, status: { $in: ['confirmed', 'checked_in'] } })
       if (active) fail('This guest has an upcoming or current stay. Erase their data after they check out.')
-      await ctx.tx.set('guests', id, { firstName: 'Deleted', lastName: `guest ${id.toUpperCase()}`, phone: '—', email: '—', preferences: [], marketing: false, vip: false, anonymised: true, phoneKey: '' }, ['idType', 'idNumber', 'notes', 'company'])
+      await ctx.tx.set('guests', id, { firstName: 'Deleted', lastName: `guest ${id.toUpperCase()}`, phone: '—', email: '—', preferences: [], marketing: false, vip: false, anonymised: true, phoneKey: '' }, ['idType', 'idNumber', 'notes', 'company', 'nationality'])
       await ctx.tx.update('reservations', { guestId: id }, { $unset: { signature: '', idFile: '', preCheckIn: '' } }, true)
       ctx.log('Guests', 'Personal data erased', `${gname(g)}: contact details, ID and preferences removed on request (NDPA). Financial records kept for tax.`)
     },

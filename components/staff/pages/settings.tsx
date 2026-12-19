@@ -599,7 +599,7 @@ function Security() {
           ))}
           {[
             ['Booking a blacklisted guest needs a manager', 'Front desk sees the reason and can’t save the booking.'],
-            ['Checking out with a balance is blocked', 'The bill must be settled, or moved to a company account, before check-out.'],
+            ['Checking out with a balance is blocked', 'The bill must be settled before check-out.'],
           ].map(([title, body]) => (
             <li key={title} className="flex items-start justify-between gap-4 px-4 py-3">
               <div>

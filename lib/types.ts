@@ -71,8 +71,6 @@ export interface Guest {
   lastName: string
   phone: string
   email: string
-  nationality: string
-  company?: string
   vip?: boolean
   /** Stays before this system went live (imported history). */
   stays: number
@@ -181,20 +179,19 @@ export interface Charge {
   void?: { reason: string; by: string; approvedBy: string; at: string }
 }
 
-export type PayMethod = 'Cash' | 'Card' | 'Bank transfer' | 'Mobile money' | 'Paystack' | 'City ledger'
-export const PAY_METHODS: PayMethod[] = ['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack', 'City ledger']
+export type PayMethod = 'Cash' | 'Card' | 'Bank transfer' | 'Mobile money' | 'Paystack'
+export const PAY_METHODS: PayMethod[] = ['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']
 
 export interface Payment {
   id: string
   resId: string
   time: string
   date?: string
-  method: PayMethod
+  method: PayMethod | 'City ledger' // Historical payments only
   /** Positive for money received, negative for a refund. */
   amount: number
   ref?: string
   by: string
-  shiftId?: string
   refund?: { reason: string; approvedBy: string }
   company?: string
 }
@@ -332,24 +329,9 @@ export interface Promo {
   note?: string
 }
 
-export interface Company {
-  id: string
-  name: string
-  contact: string
-  email: string
-  phone: string
-  address?: string
-  creditLimit: number
-  /** Discount off the room rate in percent for the corporate rate plan. */
-  discount: number
-  kind: 'Corporate' | 'Agent'
-  commission?: number
-}
-
 export interface Group {
   id: string
   name: string
-  companyId?: string
   contact: string
   checkIn: string
   checkOut: string
@@ -495,18 +477,6 @@ export interface Expense {
   ref?: string
 }
 
-export interface CashierShift {
-  id: string
-  userId: string
-  openedAt: string
-  closedAt?: string
-  float: number
-  counted?: number
-  expectedCash?: number
-  variance?: number
-  note?: string
-}
-
 export interface ServiceItem {
   id: string
   name: string
@@ -532,53 +502,11 @@ export interface ServiceBooking {
   by: string
 }
 
-export interface Hall {
-  id: string
-  name: string
-  capacity: string
-  rate: number
-}
-
-export type EventStatus = 'Enquiry' | 'Quote sent' | 'Tentative' | 'Contract signed' | 'Confirmed' | 'Cancelled'
-
-export interface HotelEvent {
-  id: string
-  name: string
-  client: string
-  email?: string
-  phone?: string
-  hallId: string
-  start: string
-  days: number
-  pax: number
-  status: EventStatus
-  value: number
-  paid: number
-  times: string
-  menu: string
-  setup: string
-  av: string
-  notes?: string
-  createdAt: string
-}
-
 export interface RosterShift {
   id: string
   staffId: string
   date: string
   shift: 'Morning' | 'Afternoon' | 'Night' | 'Off'
-}
-
-export interface LeaveRequest {
-  id: string
-  staffId: string
-  kind: 'Annual' | 'Sick' | 'Compassionate' | 'Unpaid'
-  start: string
-  end: string
-  reason?: string
-  status: 'pending' | 'approved' | 'rejected'
-  createdAt: string
-  decidedBy?: string
 }
 
 export interface Incident {
@@ -609,14 +537,6 @@ export interface Survey {
   service: number
   food: number
   comment?: string
-}
-
-export interface ChannelState {
-  id: 'Booking.com' | 'Expedia' | 'Airbnb'
-  connected: boolean
-  commission: number
-  mapping: Record<string, string>
-  lastSync?: string
 }
 
 export interface StaffNote {
@@ -708,14 +628,12 @@ export interface WorkingSet {
   seasons: Season[]
   dayRules: Record<string, DayRule>
   promos: Promo[]
-  companies: Company[]
   requests: GuestRequest[]
   maintenance: MaintenanceTicket[]
   groups: Group[]
   waitlist: WaitlistEntry[]
   services: ServiceItem[]
   serviceBookings: ServiceBooking[]
-  shifts: CashierShift[]
   counters: { reservation: number; check: number; invoice: number }
 }
 

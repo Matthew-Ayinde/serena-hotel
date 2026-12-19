@@ -3,7 +3,6 @@ import type { Db, Document } from 'mongodb'
 import { dateRange, isWeekend, nightsBetween, shift, todayISO } from '../dates'
 import {
   DEFAULT_HOTEL,
-  HALLS_DEFAULT,
   INSPECTION_CHECKLIST,
   MENU_DEFAULT,
   ROOM_COUNTS,
@@ -19,12 +18,10 @@ import { planPrice } from '../rates'
 import type {
   AuditEntry,
   Charge,
-  Company,
   DailyStat,
   Dept,
   Guest,
   HkStatus,
-  HotelEvent,
   PayMethod,
   Payment,
   Reservation,
@@ -51,31 +48,24 @@ function mulberry32(seed: number) {
 
 const FIRST = ['Adebayo', 'Chiamaka', 'Oluwaseun', 'Emeka', 'Fatima', 'Ngozi', 'Kunle', 'Halima', 'Folake', 'Tobi', 'Aisha', 'Yusuf', 'Amaka', 'Bayo', 'Chidi', 'Segun', 'Zainab', 'Victor', 'Lola', 'Ifeoma', 'Bisi', 'Kelechi', 'Adebola', 'Nnamdi', 'Bukola', 'Ifeanyi', 'Temitope', 'Grace', 'Usman', 'Chioma', 'Damilola', 'Uche', 'Hauwa', 'Tunde', 'Funke', 'Obinna', 'Sade', 'Musa', 'Ebere', 'Kayode']
 const LAST = ['Okafor', 'Nwosu', 'Adeyemi', 'Okonkwo', 'Bello', 'Eze', 'Ogunleye', 'Sule', 'Adebayo', 'Akinola', 'Abubakar', 'Danjuma', 'Obi', 'Adekunle', 'Anyanwu', 'Afolabi', 'Lawal', 'Martins', 'Chukwu', 'Nnaji', 'Ogunbiyi', 'Okeke', 'Alade', 'Umeh', 'Ajayi', 'Okoro', 'Garba', 'Balogun', 'Oyelaran', 'Ibekwe', 'Usman', 'Onyeka', 'Fashola', 'Bankole', 'Nwachukwu']
-const INTL: [string, string, string, string][] = [
-  ['Daniel', 'Mensah', 'Ghanaian', '+233 24 418 2290'],
-  ['Sarah', 'Whitfield', 'British', '+44 7700 900412'],
-  ['Michael', 'Brennan', 'American', '+1 617 555 0193'],
-  ['Pierre', 'Lambert', 'French', '+33 6 12 44 80 19'],
-  ['Elena', 'Petrova', 'German', '+49 151 2233 8841'],
-  ['Hannah', 'Koenig', 'Swiss', '+41 79 334 12 09'],
-  ['Thomas', 'Reid', 'British', '+44 7911 123456'],
-  ['Samuel', 'Owusu', 'Ghanaian', '+233 24 667 1092'],
-  ['Olivia', 'Hartmann', 'German', '+49 160 552 7718'],
-  ['Marco', 'Bianchi', 'Italian', '+39 347 112 9083'],
-  ['Kofi', 'Boateng', 'Ghanaian', '+233 50 118 2245'],
-  ['Ahmed', 'Saleh', 'Emirati', '+971 50 334 8812'],
-  ['Wei', 'Chen', 'Chinese', '+86 138 0013 4421'],
-  ['Amara', 'Diallo', 'Senegalese', '+221 77 412 0098'],
-  ['James', 'Carter', 'American', '+1 202 555 0147'],
+const INTL: [string, string, string][] = [
+  ['Daniel', 'Mensah', '+233 24 418 2290'],
+  ['Sarah', 'Whitfield', '+44 7700 900412'],
+  ['Michael', 'Brennan', '+1 617 555 0193'],
+  ['Pierre', 'Lambert', '+33 6 12 44 80 19'],
+  ['Elena', 'Petrova', '+49 151 2233 8841'],
+  ['Hannah', 'Koenig', '+41 79 334 12 09'],
+  ['Thomas', 'Reid', '+44 7911 123456'],
+  ['Samuel', 'Owusu', '+233 24 667 1092'],
+  ['Olivia', 'Hartmann', '+49 160 552 7718'],
+  ['Marco', 'Bianchi', '+39 347 112 9083'],
+  ['Kofi', 'Boateng', '+233 50 118 2245'],
+  ['Ahmed', 'Saleh', '+971 50 334 8812'],
+  ['Wei', 'Chen', '+86 138 0013 4421'],
+  ['Amara', 'Diallo', '+221 77 412 0098'],
+  ['James', 'Carter', '+1 202 555 0147'],
 ]
 const PREFS = ['High floor', 'Quiet room away from lift', 'Extra pillows', 'Non-smoking', 'Feather-free pillows', 'Late check-out if possible', 'Still water on arrival', 'Halal meals', 'Vegetarian', 'Airport transfer', 'Ground floor', 'Extra towels']
-const COMPANIES: Omit<Company, 'id'>[] = [
-  { name: 'Kestrel Energy Ltd', contact: 'Mrs Ronke Ade', email: 'travel@kestrelenergy.ng', phone: '+234 1 270 4410', address: 'Plot 12, Admiralty Way, Lekki', creditLimit: 5_000_000, discount: 15, kind: 'Corporate' },
-  { name: 'Atlas Grid Nigeria', contact: 'David Ojo', email: 'admin@atlasgrid.ng', phone: '+234 1 631 2200', creditLimit: 3_000_000, discount: 12, kind: 'Corporate' },
-  { name: 'Meridian Bank Plc', contact: 'Ada Nwankwo', email: 'protocol@meridianbank.ng', phone: '+234 1 448 9000', creditLimit: 8_000_000, discount: 18, kind: 'Corporate' },
-  { name: 'Horizon Travels', contact: 'Femi Lawal', email: 'bookings@horizontravels.ng', phone: '+234 809 221 4433', creditLimit: 1_500_000, discount: 10, kind: 'Agent', commission: 8 },
-]
-
 export async function seedDatabase(db: Db) {
   const today = todayISO()
   const rand = mulberry32(20261202)
@@ -161,17 +151,9 @@ export async function seedDatabase(db: Db) {
   /* Catalogues */
   for (const m of MENU_DEFAULT) add('menu', { ...m, active: true })
   for (const s of SERVICES_DEFAULT) add('services', { ...s, active: true })
-  for (const h of HALLS_DEFAULT) add('halls', h)
+
   const onHand: Record<string, number> = { st1: 14, st2: 52, st3: 38, st4: 4, st5: 18, st6: 2, st7: 3, st8: 46, st9: 12, st10: 5, st11: 64, st12: 420, st13: 262, st14: 30, st15: 9, st16: 26, st17: 34 }
   for (const s of STOCK_DEFAULT) add('stock', { ...s, onHand: sample ? onHand[s.id] ?? s.par : 0 })
-  const companies = COMPANIES.map((c, i) => ({ id: `co${i + 1}`, ...c }))
-  for (const c of companies) add('companies', c)
-  for (const ch of [
-    { id: 'Booking.com', connected: false, commission: 0.17, mapping: { CLS: 'Classic Room', DLX: 'Deluxe Room', SDX: 'Super Deluxe Room', EDX: 'Executive Deluxe Room', EXS: 'Executive Suite' } },
-    { id: 'Expedia', connected: false, commission: 0.18, mapping: { CLS: 'Classic Room', DLX: 'Deluxe Room', SDX: 'Superior Room', EDX: 'Executive Room', EXS: 'Executive Suite' } },
-    { id: 'Airbnb', connected: false, commission: 0.15, mapping: { CLS: 'Classic room in Okota', DLX: 'Deluxe room in Okota', SDX: 'Super deluxe room', EDX: 'Executive deluxe room', EXS: 'Executive suite' } },
-  ])
-    add('channels', ch)
 
   const counters = { reservation: 0, check: 0, invoice: 0, po: 0, receipt: 0 }
 
@@ -179,7 +161,7 @@ export async function seedDatabase(db: Db) {
     /* Guests */
     const guests: Guest[] = []
     const usedNames = new Set<string>()
-    const mkGuest = (g: Partial<Guest> & Pick<Guest, 'firstName' | 'lastName' | 'phone' | 'nationality'>): Guest => {
+    const mkGuest = (g: Partial<Guest> & Pick<Guest, 'firstName' | 'lastName' | 'phone'>): Guest => {
       const id = `g${guests.length + 1}`
       const guest: Guest = {
         id,
@@ -197,18 +179,17 @@ export async function seedDatabase(db: Db) {
       return guest
     }
     // Story guests first.
-    const vip = mkGuest({ firstName: 'Folake', lastName: 'Adebayo', phone: '+234 803 990 1146', email: 'folake@adebayoarchitects.com', nationality: 'Nigerian', vip: true, stays: 8, preferences: ['Executive Suite', 'Fresh fruit in room', 'Feather-free pillows'], idType: 'International passport', idNumber: 'A11938205' })
-    const dupA = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '+234 809 774 1203', email: 'chiamaka@nwosulegal.com', nationality: 'Nigerian', vip: true, stays: 6, preferences: ['High floor', 'Still water on arrival'], idType: "Driver's licence", idNumber: 'LAG-AKW-77213' })
-    const dupB = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '0809 774 1203', email: 'chiamaka.nwosu@gmail.com', nationality: 'Nigerian', stays: 2, preferences: ['Extra towels'] })
-    mkGuest({ firstName: 'Peter', lastName: 'Adamu', phone: '+234 807 115 6623', email: 'p.adamu@yahoo.com', nationality: 'Nigerian', stays: 1, blacklist: { reason: 'Left without settling a ₦145,000 bill (Room 206, March 2026)', at: '2026-03-14T09:30:00.000Z', by: 'u-gm' } })
-    const corp = mkGuest({ firstName: 'Oluwaseun', lastName: 'Adeyemi', phone: '+234 806 553 0981', email: 'seun.adeyemi@kestrelenergy.ng', nationality: 'Nigerian', company: 'Kestrel Energy Ltd', stays: 9, preferences: ['Invoice to company'] })
-    for (const [f, l, nat, ph] of INTL) mkGuest({ firstName: f, lastName: l, nationality: nat, phone: ph })
+    const vip = mkGuest({ firstName: 'Folake', lastName: 'Adebayo', phone: '+234 803 990 1146', email: 'folake@adebayoarchitects.com', vip: true, stays: 8, preferences: ['Executive Suite', 'Fresh fruit in room', 'Feather-free pillows'], idType: 'International passport', idNumber: 'A11938205' })
+    const dupA = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '+234 809 774 1203', email: 'chiamaka@nwosulegal.com', vip: true, stays: 6, preferences: ['High floor', 'Still water on arrival'], idType: "Driver's licence", idNumber: 'LAG-AKW-77213' })
+    const dupB = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '0809 774 1203', email: 'chiamaka.nwosu@gmail.com', stays: 2, preferences: ['Extra towels'] })
+    mkGuest({ firstName: 'Peter', lastName: 'Adamu', phone: '+234 807 115 6623', email: 'p.adamu@yahoo.com', stays: 1, blacklist: { reason: 'Left without settling a ₦145,000 bill (Room 206, March 2026)', at: '2026-03-14T09:30:00.000Z', by: 'u-gm' } })
+    const corp = mkGuest({ firstName: 'Oluwaseun', lastName: 'Adeyemi', phone: '+234 806 553 0981', email: 'seun.adeyemi@kestrelenergy.ng', stays: 9, preferences: [] })
+    for (const [f, l, ph] of INTL) mkGuest({ firstName: f, lastName: l, phone: ph })
     while (guests.length < 150) {
       const f = pick(FIRST)
       const l = pick(LAST)
       if (usedNames.has(`${f} ${l}`)) continue
-      const company = rand() < 0.12 ? pick(companies.filter((c) => c.kind === 'Corporate')).name : undefined
-      mkGuest({ firstName: f, lastName: l, nationality: 'Nigerian', phone: `+234 ${pick(['803', '805', '806', '807', '809', '810', '813', '816', '818'])} ${Math.floor(100 + rand() * 899)} ${Math.floor(1000 + rand() * 8999)}`, company, vip: rand() < 0.05 })
+      mkGuest({ firstName: f, lastName: l, phone: `+234 ${pick(['803', '805', '806', '807', '809', '810', '813', '816', '818'])} ${Math.floor(100 + rand() * 899)} ${Math.floor(1000 + rand() * 8999)}`, vip: rand() < 0.05 })
     }
     guests.forEach((g) => add('guests', { ...g, phoneKey: phoneKey(g.phone) }))
 
@@ -249,7 +230,7 @@ export async function seedDatabase(db: Db) {
         const status: Reservation['status'] = outD < 0 ? 'checked_out' : inD < 0 ? 'checked_in' : inD === 0 ? (rand() < 0.12 ? 'checked_in' : 'confirmed') : 'confirmed'
         const finalStatus = outD === 0 && status === 'checked_in' && rand() < 0.22 ? 'checked_out' : status
         const source = pickSource()
-        const guest = source === 'Corporate' ? pick(guests.filter((g) => g.company)) : nextGuest()
+        const guest = nextGuest()
         const planId = source === 'Corporate' ? 'CORP' : len >= 7 ? 'LONG' : 'RO'
         const rate = planPrice(settings.ratePlans, planId, typeOf(room.typeId).rate)
         const id = `res${reservations.length + 1}`
@@ -269,7 +250,7 @@ export async function seedDatabase(db: Db) {
           ratePlan: planId,
           rate,
           eta: finalStatus === 'confirmed' ? pick(['13:00', '14:00', '15:30', '16:30', '18:00', '19:00', '21:00']) : undefined,
-          notes: source === 'Corporate' ? `Bill to ${guest.company ?? 'company'} (city ledger)` : source === 'Booking.com' ? 'Pay at hotel (Booking.com)' : undefined,
+          notes: source === 'Booking.com' ? 'Pay at hotel (Booking.com)' : undefined,
           createdAt: `${shift(today, Math.min(inD, 0) - 3 - Math.floor(rand() * 20))}T10:${String(Math.floor(rand() * 59)).padStart(2, '0')}:00.000Z`,
           createdBy: source === 'Website' ? 'web' : 'u-fd',
           checkedInAt: finalStatus === 'checked_in' || finalStatus === 'checked_out' ? `${checkIn}T14:${String(10 + Math.floor(rand() * 49)).padStart(2, '0')}:00.000Z` : undefined,
@@ -309,9 +290,8 @@ export async function seedDatabase(db: Db) {
         const payAt = (date: string, method: PayMethod, amount: number, ref?: string, by = 'u-fd') =>
           payments.push({ id: `p${payments.length + 1}`, resId: id, time: `${date}T11:20:00.000Z`, date, method, amount, ref, by })
         if (finalStatus === 'checked_out') {
-          const method: PayMethod = source === 'Corporate' ? 'City ledger' : source === 'Website' ? 'Paystack' : pick(['Card', 'Cash', 'Bank transfer'] as PayMethod[])
+          const method: PayMethod = source === 'Corporate' ? 'Bank transfer' : source === 'Website' ? 'Paystack' : pick(['Card', 'Cash', 'Bank transfer'] as PayMethod[])
           payAt(checkOut, method, withTaxes(postedNet).total, method === 'Paystack' ? `PSK-T${88000000 + Math.floor(rand() * 999999)}` : method === 'Card' ? `POS-AUTH ${400000 + Math.floor(rand() * 99999)}` : undefined, method === 'Paystack' ? 'web' : 'u-fd')
-          if (method === 'City ledger') payments.at(-1)!.company = guest.company
           res.invoiceNo = `INV-${String(COUNTER_START.invoice + counters.invoice++).padStart(6, '0')}`
         } else if (source === 'Website') {
           payAt(shift(today, Math.min(inD, 0) - 2), 'Paystack', rand() < 0.5 ? fullStay : withTaxes(rate).total, `PSK-T${88000000 + Math.floor(rand() * 999999)}`, 'web')
@@ -457,14 +437,6 @@ export async function seedDatabase(db: Db) {
       if (rand() < 0.08) add('expenses', { id: `ex${ei++}`, date: d, category: 'Repairs & maintenance', description: 'AC servicing', amount: 120000, method: 'Bank transfer', supplier: 'CoolAir Services', by: 'u-acc' })
     }
 
-    /* Events */
-    const events: Omit<HotelEvent, 'id' | 'createdAt'>[] = [
-      { name: 'Kestrel Energy board meeting', client: 'Kestrel Energy Ltd', hallId: 'h3', start: shift(today, 2), days: 1, pax: 12, status: 'Confirmed', value: 450_000, paid: 450_000, times: '09:00 – 16:00', menu: 'Two tea breaks, working lunch', setup: 'Boardroom table', av: 'Screen with HDMI, conference phone' },
-      { name: 'Fintech founders breakfast', client: 'Lekki Founders Circle', hallId: 'h3', start: shift(today, 1), days: 1, pax: 14, status: 'Tentative', value: 380_000, paid: 0, times: '07:30 – 10:00', menu: 'Continental breakfast, fresh juice', setup: 'Boardroom table', av: 'Screen with HDMI, video-call camera' },
-      { name: 'Legal team strategy day', client: 'Victoria Island Law Society', hallId: 'h3', start: shift(today, 9), days: 2, pax: 10, status: 'Quote sent', value: 520_000, paid: 0, times: '09:00 – 17:00', menu: 'Tea breaks and lunch', setup: 'Boardroom table', av: 'Screen, flip chart' },
-    ]
-    events.forEach((e, i) => add('events', { id: `ev${i + 1}`, ...e, createdAt: hoursAgo(100 + i * 20) }))
-
     /* HR */
     for (const s of staff) {
       for (const d of dateRange(today, 7)) {
@@ -472,8 +444,6 @@ export async function seedDatabase(db: Db) {
         add('roster', { id: `ro-${s.id}-${d}`, staffId: s.id, date: d, shift: w === 0 ? 'Off' : (['Morning', 'Afternoon', 'Night'] as const)[w % 3] })
       }
     }
-    add('leave', { id: 'lv1', staffId: 'hk-2', kind: 'Annual', start: shift(today, 10), end: shift(today, 14), reason: 'Family wedding in Enugu', status: 'pending', createdAt: hoursAgo(30) })
-    add('leave', { id: 'lv2', staffId: 'u-fd2', kind: 'Sick', start: shift(today, -6), end: shift(today, -5), status: 'approved', createdAt: hoursAgo(160), decidedBy: 'u-gm' })
     add('incidents', { id: 'in1', staffId: 'u-fd', date: shift(today, -3), kind: 'Commendation', note: 'Guest letter praising quick help with a lost passport.', by: 'u-gm' })
 
     /* Service bookings */

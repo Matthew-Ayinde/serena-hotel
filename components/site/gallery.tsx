@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react'
-import Image from 'next/image'
+import Image from '@/components/site/hotel-image'
 import { useCallback, useEffect, useState } from 'react'
 import type { GalleryImage } from '@/lib/types'
 import { cn } from '@/lib/cn'

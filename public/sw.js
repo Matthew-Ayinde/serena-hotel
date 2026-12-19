@@ -1,7 +1,7 @@
 /* Serena service worker: makes the app installable and keeps the shell usable on a flaky connection.
    API calls are never cached (live data always comes from the server); the staff app queues
    housekeeping and till actions itself while offline. */
-const VERSION = 'serena-v1'
+const VERSION = 'serena-v2'
 const STATIC = `${VERSION}-static`
 const PAGES = `${VERSION}-pages`
 

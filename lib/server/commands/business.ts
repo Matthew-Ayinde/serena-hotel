@@ -3,10 +3,10 @@ import { z } from 'zod'
 import { fmtDate, nowISO } from '../../dates'
 import { naira, plural } from '../../format'
 import type { Screen } from '../../permissions'
-import type { HotelEvent, LeaveRequest, Module, PayrollRun, PurchaseOrder, ServiceBooking, ServiceItem, StaffUser, StockItem, StockMovement, StoreName } from '../../types'
+import type { Module, PayrollRun, PurchaseOrder, ServiceBooking, ServiceItem, StaffUser, StockItem, StockMovement, StoreName } from '../../types'
 import { STORES } from '../../types'
 import { newId } from '../db'
-import { def, fail, getRes, mustGet, type Ctx, isoDate } from './context'
+import { def, fail, getRes, mustGet, isoDate } from './context'
 
 const storeEnum = z.enum(STORES as [StoreName, ...StoreName[]])
 
@@ -24,21 +24,9 @@ const ENTITIES: Record<string, { coll: string; screens: Screen[]; module: Module
     coll: 'services', screens: ['services'], module: 'Services', label: 'Service', name: (d) => String(d.name),
     schema: z.object({ name: z.string().min(2).max(80), category: z.enum(['Spa', 'Gym', 'Tour', 'Transport', 'Laundry', 'Other']), price: z.number().int().min(0), duration: z.number().int().min(0).optional(), description: z.string().max(300).optional(), active: z.boolean() }),
   },
-  company: {
-    coll: 'companies', screens: ['guests', 'accounting'], module: 'Guests', label: 'Account', name: (d) => String(d.name),
-    schema: z.object({ name: z.string().min(2).max(80), contact: z.string().max(80), email: z.string().max(120), phone: z.string().max(30), address: z.string().max(200).optional(), creditLimit: z.number().int().min(0), discount: z.number().min(0).max(60), kind: z.enum(['Corporate', 'Agent']), commission: z.number().min(0).max(40).optional() }),
-  },
-  hall: {
-    coll: 'halls', screens: ['events'], module: 'Events', label: 'Hall', name: (d) => String(d.name),
-    schema: z.object({ name: z.string().min(2).max(60), capacity: z.string().max(80), rate: z.number().int().min(0) }),
-  },
-  event: {
-    coll: 'events', screens: ['events'], module: 'Events', label: 'Event', name: (d) => String(d.name),
-    schema: z.object({ name: z.string().min(2).max(100), client: z.string().min(2).max(100), email: z.string().max(120).optional(), phone: z.string().max(30).optional(), hallId: z.string(), start: isoDate, days: z.number().int().min(1).max(14), pax: z.number().int().min(1).max(5000), status: z.enum(['Enquiry', 'Quote sent', 'Tentative', 'Contract signed', 'Confirmed', 'Cancelled']), value: z.number().int().min(0), paid: z.number().int().min(0), times: z.string().max(40), menu: z.string().max(300), setup: z.string().max(300), av: z.string().max(300), notes: z.string().max(1000).optional() }),
-  },
   expense: {
     coll: 'expenses', screens: ['accounting'], module: 'Accounting', label: 'Expense', name: (d) => `${d.description} ${naira(Number(d.amount))}`,
-    schema: z.object({ date: isoDate, category: z.string().max(60), description: z.string().min(2).max(160), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack', 'City ledger']), supplier: z.string().max(80).optional(), ref: z.string().max(60).optional() }),
+    schema: z.object({ date: isoDate, category: z.string().max(60), description: z.string().min(2).max(160), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']), supplier: z.string().max(80).optional(), ref: z.string().max(60).optional() }),
   },
   request: {
     coll: 'requests', screens: ['front-desk', 'housekeeping', 'maintenance', 'guests'], module: 'Front desk', label: 'Guest request', name: (d) => `${d.kind}: ${d.text}`,
@@ -183,16 +171,6 @@ export const businessCommands = {
     },
   }),
 
-  /* ── Accounting ── */
-  'ledger.settle': def({
-    screens: ['accounting'],
-    schema: z.object({ company: z.string().min(2), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']), ref: z.string().max(60).optional(), date: isoDate }),
-    async run(ctx, p) {
-      await ctx.tx.insert('ledgerPayments', { id: newId('lp_'), ...p, at: nowISO(), by: ctx.user.id })
-      ctx.log('Accounting', 'City ledger payment', `${p.company} paid ${naira(p.amount)} by ${p.method}${p.ref ? ` (${p.ref})` : ''}`)
-    },
-  }),
-
   /* ── Services ── */
   'service.book': def({
     screens: ['services', 'front-desk'],
@@ -225,18 +203,6 @@ export const businessCommands = {
     },
   }),
 
-  /* ── Events ── */
-  'event.payment': def({
-    screens: ['events'],
-    schema: z.object({ id: z.string(), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']), ref: z.string().max(60).optional() }),
-    async run(ctx, { id, amount, method, ref }) {
-      const ev = await mustGet<HotelEvent>(ctx, 'events', id, 'Event')
-      const paid = ev.paid + amount
-      await ctx.tx.set('events', id, { paid, status: ev.status === 'Contract signed' && paid >= ev.value ? 'Confirmed' : ev.status })
-      ctx.log('Events', 'Event payment received', `${ev.name} · ${naira(amount)} by ${method}${ref ? ` (${ref})` : ''} · ${naira(paid)} of ${naira(ev.value)} paid`)
-    },
-  }),
-
   /* ── HR ── */
   'roster.set': def({
     screens: ['hr'],
@@ -248,38 +214,6 @@ export const businessCommands = {
       else await ctx.tx.insert('roster', { id, ...p })
       const s = await ctx.tx.get<StaffUser>('staff', p.staffId)
       ctx.log('HR', 'Roster changed', `${s?.name ?? p.staffId} · ${fmtDate(p.date, 'EEE d MMM')} · ${p.shift}`)
-    },
-  }),
-
-  'leave.request': def({
-    schema: z.object({ staffId: z.string().optional(), kind: z.enum(['Annual', 'Sick', 'Compassionate', 'Unpaid']), start: isoDate, end: isoDate, reason: z.string().max(300).optional() }),
-    async run(ctx, p) {
-      const staffId = ctx.user.role === 'manager' && p.staffId ? p.staffId : ctx.user.id
-      if (p.end < p.start) fail('Leave must end after it starts.')
-      const leave: LeaveRequest = { id: newId('lv_'), staffId, kind: p.kind, start: p.start, end: p.end, reason: p.reason, status: 'pending', createdAt: nowISO() }
-      await ctx.tx.insert('leave', leave)
-      ctx.log('HR', 'Leave requested', `${p.kind} · ${fmtDate(p.start)} – ${fmtDate(p.end)}`)
-    },
-  }),
-
-  'leave.decide': def({
-    screens: ['hr'],
-    roles: ['manager'],
-    schema: z.object({ id: z.string(), approve: z.boolean() }),
-    async run(ctx, { id, approve }) {
-      const l = await mustGet<LeaveRequest>(ctx, 'leave', id, 'Leave request')
-      await ctx.tx.set('leave', id, { status: approve ? 'approved' : 'rejected', decidedBy: ctx.user.id })
-      const s = await ctx.tx.get<StaffUser>('staff', l.staffId)
-      ctx.log('HR', approve ? 'Leave approved' : 'Leave rejected', `${s?.name ?? l.staffId} · ${l.kind} · ${fmtDate(l.start)} – ${fmtDate(l.end)}`)
-      if (approve) {
-        for (let d = l.start; d <= l.end; ) {
-          const rid = `ro-${l.staffId}-${d}`
-          if (await ctx.tx.get('roster', rid)) await ctx.tx.set('roster', rid, { shift: 'Off' })
-          const next = new Date(`${d}T00:00:00Z`)
-          next.setUTCDate(next.getUTCDate() + 1)
-          d = next.toISOString().slice(0, 10)
-        }
-      }
     },
   }),
 
@@ -315,27 +249,6 @@ export const businessCommands = {
       const net = run.lines.reduce((s, l) => s + l.net, 0)
       await ctx.tx.insert('expenses', { id: newId('ex_'), date: ctx.today, category: 'Salaries & wages', description: `Payroll ${run.month}`, amount: net, method: 'Bank transfer', by: ctx.user.id, ref: run.id })
       ctx.log('HR', 'Payroll approved', `${run.month} · ${naira(net)} net · posted to expenses`)
-    },
-  }),
-
-  /* ── Channels (simulated connectivity) ── */
-  'channel.update': def({
-    screens: ['channels'],
-    roles: ['manager'],
-    schema: z.object({ id: z.enum(['Booking.com', 'Expedia', 'Airbnb']), connected: z.boolean().optional(), commission: z.number().min(0).max(0.4).optional(), mapping: z.record(z.string(), z.string().max(80)).optional() }),
-    async run(ctx, { id, ...p }) {
-      await mustGet(ctx, 'channels', id, 'Channel')
-      await ctx.tx.set('channels', id, p)
-      ctx.log('Channels', 'Channel settings changed', `${id}${p.connected !== undefined ? (p.connected ? ' · connected (test mode)' : ' · disconnected') : ''}`)
-    },
-  }),
-
-  'channel.sync': def({
-    screens: ['channels'],
-    schema: z.object({}),
-    async run(ctx: Ctx) {
-      await ctx.tx.update('channels', {}, { $set: { lastSync: nowISO() } }, true)
-      ctx.log('Channels', 'Availability pushed', 'Rates and availability for the next 365 days sent to connected channels (simulated until the certified provider is live)')
     },
   }),
 }

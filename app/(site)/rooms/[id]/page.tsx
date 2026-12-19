@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, BedDouble, Check, Clock, Maximize2, Mountain, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import Image from "@/components/site/hotel-image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -87,8 +87,8 @@ async function RoomDetail({ params }: { params: PageProps<"/rooms/[id]">["params
             ))}
           </ul>
           <div className="grid-cols-1 mt-10 grid gap-4 sm:grid-cols-2">
-            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl"><Image src="/images/bathroom.jpg" alt="Bathroom" fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" /></div>
-            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl"><Image src="/images/dining.jpg" alt="Dining at the hotel restaurant" fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" /></div>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl"><Image src="/images/spa.jpg" alt="Hotel spa treatment room" fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" /></div>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl"><Image src="/images/bar.jpg" alt="Seating at the hotel bar" fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" /></div>
           </div>
         </div>
         <aside className="h-fit rounded-[24px] border border-line bg-surface p-7 lg:sticky lg:top-24">

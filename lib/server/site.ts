@@ -1,6 +1,6 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { DEFAULT_GALLERY, DEFAULT_TESTIMONIALS, DEFAULT_HOTEL, DEFAULT_RATE_PLANS, ROOM_TYPES_DEFAULT } from '../defaults'
+import { siteGallery, DEFAULT_GALLERY, DEFAULT_TESTIMONIALS, DEFAULT_HOTEL, DEFAULT_RATE_PLANS, ROOM_TYPES_DEFAULT } from '../defaults'
 import type { GalleryImage, Testimonial, HotelProfile, RatePlanDef, RoomType } from '../types'
 import { getDb, outAll } from './db'
 
@@ -30,7 +30,7 @@ export async function siteData(): Promise<SiteData> {
     if (!settings) return FALLBACK
     return {
       hotel: { ...DEFAULT_HOTEL, ...(settings.hotel as HotelProfile) },
-      gallery: (settings.gallery as GalleryImage[] | undefined) ?? DEFAULT_GALLERY,
+      gallery: siteGallery(settings.gallery as GalleryImage[] | undefined),
       testimonials: (settings.testimonials as Testimonial[] | undefined) ?? DEFAULT_TESTIMONIALS,
       roomTypes: types.length ? outAll<RoomType>(types) : ROOM_TYPES_DEFAULT,
       plans: ((settings.ratePlans as RatePlanDef[]) ?? DEFAULT_RATE_PLANS).filter((p) => p.online),

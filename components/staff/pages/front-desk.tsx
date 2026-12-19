@@ -145,7 +145,6 @@ export default function FrontDesk() {
                             </span>
                             <span className="block text-xs text-ink-3">
                               {r.code}
-                              {g?.company ? ` · ${g.company}` : ''}
                               {r.checkIn < today && <span className="text-warn"> · due {fmtDate(r.checkIn)}</span>}
                               {r.preCheckIn && <span className="text-ok"> · checked in online</span>}
                             </span>

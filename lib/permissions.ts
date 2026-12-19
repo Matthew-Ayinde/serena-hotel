@@ -25,8 +25,6 @@ export type Screen =
   | 'accounting'
   | 'reports'
   | 'rates'
-  | 'events'
-  | 'channels'
   | 'hr'
   | 'audit'
   | 'settings'
@@ -36,7 +34,7 @@ export const SCREEN_LABELS: Record<Screen, string> = {
   'front-desk': 'Front desk',
   reservations: 'Reservations calendar',
   folio: 'Guest bills (folios)',
-  guests: 'Guests & companies',
+  guests: 'Guests',
   housekeeping: 'Housekeeping',
   maintenance: 'Maintenance',
   pos: 'Restaurant & bar till',
@@ -45,8 +43,6 @@ export const SCREEN_LABELS: Record<Screen, string> = {
   accounting: 'Accounting',
   reports: 'Reports',
   rates: 'Rooms & rates',
-  events: 'Events & banquets',
-  channels: 'Channel manager',
   hr: 'Staff & HR',
   audit: 'Audit log',
   settings: 'Settings',
@@ -69,8 +65,6 @@ export const DEFAULT_PERMISSIONS: Record<Screen, Role[]> = {
   accounting: ['manager', 'accountant'],
   reports: ['manager', 'accountant'],
   rates: ['manager'],
-  events: ['manager', 'frontdesk'],
-  channels: ['manager'],
   hr: ['manager'],
   audit: ['manager'],
   settings: ['manager'],

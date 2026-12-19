@@ -141,7 +141,7 @@ export interface PaymentInput {
 }
 
 export const paymentSchema = z.object({
-  method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack', 'City ledger']),
+  method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']),
   amount: z.number().finite(),
   ref: z.string().max(80).optional(),
 })
@@ -150,9 +150,7 @@ export async function recordPayments(ctx: Ctx, res: Reservation, items: PaymentI
   const valid = items.filter((i) => i.amount > 0)
   if (!valid.length) return 0
   const guest = await ctx.tx.get<Guest>('guests', res.guestId)
-  const shift = await ctx.tx.find<{ id: string }>('shifts', { userId: by, closedAt: { $exists: false } }, { limit: 1 })
   for (const p of valid) {
-    if (p.method === 'City ledger' && !guest?.company) fail('City ledger needs a company on the guest profile.')
     await ctx.tx.insert('payments', {
       id: newId('p_'),
       resId: res.id,
@@ -162,8 +160,6 @@ export async function recordPayments(ctx: Ctx, res: Reservation, items: PaymentI
       amount: Math.round(p.amount),
       ref: p.ref?.trim() || undefined,
       by,
-      shiftId: shift[0]?.id,
-      company: p.method === 'City ledger' ? guest?.company : undefined,
     })
   }
   const total = valid.reduce((s, p) => s + Math.round(p.amount), 0)

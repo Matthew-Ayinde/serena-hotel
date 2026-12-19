@@ -56,8 +56,6 @@ const guestInput = z.object({
   lastName: z.string().trim().max(60),
   phone: z.string().trim().max(30),
   email: z.string().trim().max(120),
-  nationality: z.string().trim().max(40).optional(),
-  company: z.string().trim().max(80).optional(),
   marketing: z.boolean().optional(),
 })
 
@@ -140,8 +138,6 @@ export async function createReservationCore(ctx: Ctx, input: NewReservationInput
       lastName: input.guest.lastName.trim(),
       phone: input.guest.phone.trim(),
       email: input.guest.email.trim().toLowerCase(),
-      nationality: input.guest.nationality?.trim() || 'Nigerian',
-      company: input.guest.company?.trim() || undefined,
       stays: 0,
       preferences: [],
       marketing: !!input.guest.marketing,
@@ -466,7 +462,6 @@ export const reservationCommands = {
     screens: ['reservations'],
     schema: z.object({
       name: z.string().min(2).max(80),
-      companyId: z.string().optional(),
       contact: z.string().min(2).max(80),
       phone: z.string().max(30),
       email: z.string().max(120),
@@ -484,16 +479,16 @@ export const reservationCommands = {
       await ctx.tx.lock('roomTypes', p.typeId)
       const left = await typeLeft(ctx, p.typeId, p.checkIn, p.checkOut)
       if (left < p.rooms) fail(`Only ${left} ${type.name} rooms are free for those dates.`)
-      const group: Group = { id: newId('grp_'), name: p.name, companyId: p.companyId, contact: p.contact, checkIn: p.checkIn, checkOut: p.checkOut, typeId: p.typeId, rooms: p.rooms, rate: p.rate, cutoff: p.cutoff, createdAt: nowISO(), createdBy: ctx.user.id }
+      const group: Group = { id: newId('grp_'), name: p.name, contact: p.contact, checkIn: p.checkIn, checkOut: p.checkOut, typeId: p.typeId, rooms: p.rooms, rate: p.rate, cutoff: p.cutoff, createdAt: nowISO(), createdBy: ctx.user.id }
       await ctx.tx.insert('groups', group)
       const [first, ...rest] = p.contact.split(' ')
-      const contact: Guest = { id: newId('g_'), firstName: first || p.contact, lastName: rest.join(' ') || p.name, phone: p.phone, email: p.email.toLowerCase(), nationality: 'Nigerian', stays: 0, preferences: [], createdAt: nowISO(), company: p.companyId ? (await ctx.tx.get<{ name: string }>('companies', p.companyId))?.name : undefined }
+      const contact: Guest = { id: newId('g_'), firstName: first || p.contact, lastName: rest.join(' ') || p.name, phone: p.phone, email: p.email.toLowerCase(), stays: 0, preferences: [], createdAt: nowISO() }
       await ctx.tx.insert('guests', { ...contact, phoneKey: phoneKey(contact.phone) })
       for (let i = 0; i < p.rooms; i++) {
         const code = `${ctx.settings.hotel.codePrefix}-${await ctx.tx.counter('reservation', 24811)}`
         await ctx.tx.insert('reservations', {
           id: newId('res_'), code, guestId: contact.id, typeId: p.typeId, roomId: null, checkIn: p.checkIn, checkOut: p.checkOut, adults: 1, children: 0,
-          status: 'confirmed', source: p.companyId ? 'Corporate' : 'Phone', ratePlan: p.companyId ? 'CORP' : 'RO', rate: p.rate, createdAt: nowISO(), createdBy: ctx.user.id,
+          status: 'confirmed', source: 'Phone', ratePlan: 'RO', rate: p.rate, createdAt: nowISO(), createdBy: ctx.user.id,
           postedNights: [], groupId: group.id, notes: `Group: ${p.name} · rooming list due ${fmtDate(p.cutoff)}`,
         } satisfies Reservation)
       }

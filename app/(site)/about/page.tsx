@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import Image from "@/components/site/hotel-image";
 import Link from "next/link";
 import { PageHero, SectionHeading } from "@/components/site/bits";
 import { ABOUT } from "@/lib/content";

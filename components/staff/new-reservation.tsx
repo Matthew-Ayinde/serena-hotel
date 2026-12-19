@@ -48,7 +48,7 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
   const [search, setSearch] = useState('')
   const [results, setResults] = useState<Guest[]>([])
   const [picked, setPicked] = useState<Guest | null>(null)
-  const [g, setG] = useState({ firstName: defaults.guest?.firstName ?? '', lastName: defaults.guest?.lastName ?? '', phone: defaults.guest?.phone ?? '', email: defaults.guest?.email ?? '', nationality: 'Nigerian', company: '' })
+  const [g, setG] = useState({ firstName: defaults.guest?.firstName ?? '', lastName: defaults.guest?.lastName ?? '', phone: defaults.guest?.phone ?? '', email: defaults.guest?.email ?? '' })
   const initialIn = defaults.checkIn && defaults.checkIn >= today ? defaults.checkIn : today
   const [checkIn, setCheckIn] = useState(initialIn)
   const [checkOut, setCheckOut] = useState(defaults.checkOut ?? shift(initialIn, walkIn ? 1 : 2))
@@ -100,8 +100,8 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
 
   const warnings: string[] = []
   if (blacklisted && isManager) warnings.push(`Blacklisted guest: ${picked!.blacklist!.reason}. Booking as a manager override, which is logged.`)
-  if (stay.closed.length) warnings.push(`${type?.name} is closed to new bookings on ${stay.closed.map((d) => fmtDate(d)).join(', ')}. Staff can still book, but online channels can't.`)
-  if (stay.minStayViolated) warnings.push(`Minimum stay of ${stay.minStay} nights applies from ${fmtDate(checkIn)}. Online channels would refuse this booking.`)
+  if (stay.closed.length) warnings.push(`${type?.name} is closed to new bookings on ${stay.closed.map((d) => fmtDate(d)).join(', ')}. Staff can still book these dates. Website bookings are closed.`)
+  if (stay.minStayViolated) warnings.push(`Minimum stay of ${stay.minStay} nights applies from ${fmtDate(checkIn)}. This stay is too short for website booking.`)
 
   const guestErrors = mode === 'new' ? { firstName: !g.firstName.trim(), lastName: !g.lastName.trim(), phone: g.phone.replace(/\D/g, '').length < 7 } : { firstName: false, lastName: false, phone: false }
   const guestMissing = mode === 'returning' ? !picked : Object.values(guestErrors).some(Boolean)
@@ -122,7 +122,7 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
     if (invalid) return
     setBusy(true)
     const res = await run<{ reservation: Reservation }>('reservation.create', {
-      guest: mode === 'returning' ? { id: picked!.id, firstName: picked!.firstName, lastName: picked!.lastName, phone: picked!.phone, email: picked!.email } : { ...g, company: g.company || undefined },
+      guest: mode === 'returning' ? { id: picked!.id, firstName: picked!.firstName, lastName: picked!.lastName, phone: picked!.phone, email: picked!.email } : g,
       typeId,
       roomId: roomId || null,
       checkIn,
@@ -194,7 +194,7 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
               <div>
                 <div className="relative">
                   <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-3" />
-                  <Input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, phone, email or company" className="pl-8" />
+                  <Input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, phone or email" className="pl-8" />
                 </div>
                 <div className="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line">
                   {results.length ? (
@@ -204,7 +204,7 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
                           <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
                             {x.firstName} {x.lastName} {x.vip && <VipMark />} {x.blacklist && <BlacklistMark reason={x.blacklist.reason} />}
                           </span>
-                          <span className="block truncate text-xs text-ink-3">{x.company || x.phone} · {plural(x.stays, 'stay')}</span>
+                          <span className="block truncate text-xs text-ink-3">{x.phone} · {plural(x.stays, 'stay')}</span>
                         </span>
                         {picked?.id === x.id && <Check className="size-4 text-gold-ink" />}
                       </button>
@@ -228,12 +228,6 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
                 </Field>
                 <Field label="Email" hint="For the confirmation and invoice">
                   <Input type="email" value={g.email} onChange={(e) => setG({ ...g, email: e.target.value })} />
-                </Field>
-                <Field label="Nationality">
-                  <Input value={g.nationality} onChange={(e) => setG({ ...g, nationality: e.target.value })} />
-                </Field>
-                <Field label="Company (optional)">
-                  <Input value={g.company} onChange={(e) => setG({ ...g, company: e.target.value })} />
                 </Field>
               </div>
             )}

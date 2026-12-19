@@ -29,10 +29,9 @@ export const GET = handle(async (req: Request) => {
       if (term) {
         const rx = { $regex: esc(term), $options: 'i' }
         const digits = term.replace(/\D/g, '')
-        match.$or = [{ firstName: rx }, { lastName: rx }, { email: rx }, { company: rx }, ...(digits.length >= 4 ? [{ phoneKey: { $regex: esc(digits) } }] : []), ...(term.includes(' ') ? [{ $expr: { $regexMatch: { input: { $concat: ['$firstName', ' ', '$lastName'] }, regex: esc(term), options: 'i' } } }] : [])]
+        match.$or = [{ firstName: rx }, { lastName: rx }, { email: rx }, ...(digits.length >= 4 ? [{ phoneKey: { $regex: esc(digits) } }] : []), ...(term.includes(' ') ? [{ $expr: { $regexMatch: { input: { $concat: ['$firstName', ' ', '$lastName'] }, regex: esc(term), options: 'i' } } }] : [])]
       }
       if (filter === 'vip') match.vip = true
-      if (filter === 'corporate') match.company = { $exists: true, $nin: ['', null] }
       if (filter === 'blacklisted') match.blacklist = { $exists: true }
       // Duplicate detection runs over light projections of every live profile.
       const light = outAll<Guest>(await db.collection('guests').find({ anonymised: { $ne: true } }, { projection: { firstName: 1, lastName: 1, phone: 1 } }).toArray())
@@ -55,7 +54,7 @@ export const GET = handle(async (req: Request) => {
         .collection('guests')
         .aggregate([
           { $match: { anonymised: { $ne: true } } },
-          { $group: { _id: null, all: { $sum: 1 }, vip: { $sum: { $cond: ['$vip', 1, 0] } }, corporate: { $sum: { $cond: [{ $gt: [{ $strLenCP: { $ifNull: ['$company', ''] } }, 0] }, 1, 0] } }, marketing: { $sum: { $cond: ['$marketing', 1, 0] } }, blacklisted: { $sum: { $cond: [{ $ifNull: ['$blacklist', false] }, 1, 0] } } } },
+          { $group: { _id: null, all: { $sum: 1 }, vip: { $sum: { $cond: ['$vip', 1, 0] } }, marketing: { $sum: { $cond: ['$marketing', 1, 0] } }, blacklisted: { $sum: { $cond: [{ $ifNull: ['$blacklist', false] }, 1, 0] } } } },
         ])
         .toArray()
       const inHouse = (await db.collection('reservations').distinct('guestId', { status: 'checked_in' })).length
@@ -168,42 +167,31 @@ export const GET = handle(async (req: Request) => {
       if (!can('accounting')) return bad('Not available for your role.', 403)
       const from = p('from') || shift(bd, -30)
       const to = p('to') || bd
-      const [expenses, charges, payments, tickets, shifts, ledger, stats] = await Promise.all([
+      const [expenses, charges, payments, tickets, stats] = await Promise.all([
         db.collection('expenses').find({ date: { $gte: from, $lte: to } }).sort({ date: -1 }).toArray(),
         db.collection('charges').aggregate([{ $match: { date: { $gte: from, $lte: to }, void: { $exists: false } } }, { $group: { _id: { date: '$date', dept: '$dept' }, net: { $sum: '$amount' } } }]).toArray(),
         db.collection('payments').aggregate([{ $match: { date: { $gte: from, $lte: to } } }, { $group: { _id: { date: '$date', method: '$method' }, amount: { $sum: '$amount' } } }]).toArray(),
         db.collection('tickets').aggregate([{ $match: { date: { $gte: from, $lte: to }, status: 'settled' } }, { $unwind: '$payments' }, { $group: { _id: { date: '$date', method: '$payments.method' }, amount: { $sum: '$payments.amount' }, net: { $sum: '$net' } } }]).toArray(),
-        db.collection('shifts').find({ openedAt: { $gte: from } }).sort({ openedAt: -1 }).limit(40).toArray(),
-        db.collection('payments').aggregate([{ $match: { method: 'City ledger' } }, { $group: { _id: '$company', owed: { $sum: '$amount' }, count: { $sum: 1 } } }]).toArray(),
         db.collection('dailyStats').find({ date: { $gte: from, $lte: to } }).sort({ date: 1 }).toArray(),
       ])
-      const settled = await db.collection('ledgerPayments').aggregate([{ $group: { _id: '$company', paid: { $sum: '$amount' } } }]).toArray()
       const [posNet] = await db.collection('tickets').aggregate([{ $match: { date: { $gte: from, $lte: to }, status: 'settled' } }, { $group: { _id: null, net: { $sum: '$net' } } }]).toArray()
-      const ledgerPayments = outAll(await db.collection('ledgerPayments').find({}).sort({ date: -1 }).limit(50).toArray())
-      return json({ ok: true, from, to, expenses: outAll(expenses), charges, payments, tickets, shifts: outAll(shifts), ledger, settled, ledgerPayments, posNet: posNet?.net ?? 0, stats: outAll(stats), taxes })
-    }
-
-    case 'events': {
-      if (!can('events')) return bad('Not available for your role.', 403)
-      const [halls, events] = await Promise.all([db.collection('halls').find({}).toArray(), db.collection('events').find({ start: { $gte: shift(bd, -60) } }).sort({ start: 1 }).toArray()])
-      return json({ ok: true, halls: outAll(halls), events: outAll(events) })
+      return json({ ok: true, from, to, expenses: outAll(expenses), charges, payments, tickets, posNet: posNet?.net ?? 0, stats: outAll(stats), taxes })
     }
 
     case 'hr': {
       const manager = user.role === 'manager'
       if (!can('hr') && !manager) {
-        const [roster, leave] = await Promise.all([db.collection('roster').find({ staffId: user.id, date: { $gte: shift(bd, -7) } }).toArray(), db.collection('leave').find({ staffId: user.id }).sort({ createdAt: -1 }).toArray()])
-        return json({ ok: true, staff: [], roster: outAll(roster), leave: outAll(leave), incidents: [], payroll: [] })
+        const roster = await db.collection('roster').find({ staffId: user.id, date: { $gte: shift(bd, -7) } }).toArray()
+        return json({ ok: true, staff: [], roster: outAll(roster), incidents: [], payroll: [] })
       }
       const from = p('from') || bd
-      const [staff, roster, leave, incidents, payroll] = await Promise.all([
+      const [staff, roster, incidents, payroll] = await Promise.all([
         db.collection('staff').find({}, { projection: { passwordHash: 0, pinHash: 0 } }).sort({ name: 1 }).toArray(),
         db.collection('roster').find({ date: { $gte: from, $lte: shift(from, 13) } }).toArray(),
-        db.collection('leave').find({}).sort({ createdAt: -1 }).limit(100).toArray(),
         db.collection('incidents').find({}).sort({ date: -1 }).limit(100).toArray(),
         db.collection('payroll').find({}).sort({ month: -1 }).limit(12).toArray(),
       ])
-      return json({ ok: true, staff: outAll(staff), roster: outAll(roster), leave: outAll(leave), incidents: outAll(incidents), payroll: outAll(payroll) })
+      return json({ ok: true, staff: outAll(staff), roster: outAll(roster), incidents: outAll(incidents), payroll: outAll(payroll) })
     }
 
     case 'calendar': {
@@ -213,11 +201,6 @@ export const GET = handle(async (req: Request) => {
       const reservations = outAll<Reservation>(await db.collection('reservations').find({ status: { $in: ['confirmed', 'checked_in', 'checked_out'] }, checkIn: { $lte: to }, checkOut: { $gte: from } }, { projection: { signature: 0 } }).toArray())
       const guests = outAll<Guest>(await db.collection('guests').find({ _id: { $in: [...new Set(reservations.map((r) => r.guestId))] as never[] } }).toArray())
       return json({ ok: true, reservations, guests })
-    }
-
-    case 'channels': {
-      if (!can('channels')) return bad('Not available for your role.', 403)
-      return json({ ok: true, channels: outAll(await db.collection('channels').find({}).toArray()) })
     }
 
     case 'misc': {
@@ -232,7 +215,7 @@ export const GET = handle(async (req: Request) => {
 
     case 'export': {
       if (user.role !== 'manager') return bad('Only managers can export a backup.', 403)
-      const colls = ['settings', 'roomTypes', 'rooms', 'guests', 'reservations', 'charges', 'payments', 'tasks', 'tickets', 'menu', 'seasons', 'dayRules', 'promos', 'companies', 'groups', 'waitlist', 'requests', 'handovers', 'maintenance', 'preventive', 'lostFound', 'stock', 'movements', 'purchaseOrders', 'expenses', 'shifts', 'services', 'serviceBookings', 'halls', 'events', 'roster', 'leave', 'incidents', 'payroll', 'surveys', 'channels', 'dailyStats', 'audit']
+      const colls = ['settings', 'roomTypes', 'rooms', 'guests', 'reservations', 'charges', 'payments', 'tasks', 'tickets', 'menu', 'seasons', 'dayRules', 'promos', 'companies', 'ledgerPayments', 'groups', 'waitlist', 'requests', 'handovers', 'maintenance', 'preventive', 'lostFound', 'stock', 'movements', 'purchaseOrders', 'expenses', 'shifts', 'services', 'serviceBookings', 'halls', 'events', 'roster', 'leave', 'incidents', 'payroll', 'surveys', 'channels', 'dailyStats', 'audit']
       const dump: Record<string, unknown> = { exportedAt: new Date().toISOString(), hotel: settings.hotel.name }
       for (const c of colls) dump[c] = await db.collection(c).find({}, c === 'staff' ? { projection: { passwordHash: 0, pinHash: 0 } } : {}).toArray()
       dump.staff = await db.collection('staff').find({}, { projection: { passwordHash: 0, pinHash: 0 } }).toArray()

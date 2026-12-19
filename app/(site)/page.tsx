@@ -1,6 +1,6 @@
 import { ArrowRight, BedDouble, Car, Clock, Maximize2, ShieldCheck, Sparkles, Tag, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import Image from "@/components/site/hotel-image";
 import Link from "next/link";
 import { BookingBar } from "@/components/site/booking-bar";
 import { SectionHeading } from "@/components/site/bits";
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description:
     "32 comfortable rooms at a 3-star hotel in Okota, Lagos, with complimentary breakfast, free Wi-Fi and parking, 24-hour electricity, a restaurant, bars, spa and airport transfers. Book direct for the best rate.",
   alternates: { canonical: "/" },
-  openGraph: { images: [{ url: "/images/serena/lounge.png", width: 1024, height: 683, alt: "The guest lounge at Serena Hotel & Suites" }] },
+  openGraph: { images: [{ url: "/images/serena/exterior.jpg", width: 1280, height: 853, alt: "The entrance to Serena Hotel & Suites" }] },
 };
 
 export default async function HomePage() {
@@ -47,7 +47,7 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <section className="relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-noir text-cream">
-        <Image src="/images/serena/lounge.png" alt="The guest lounge at Serena Hotel & Suites" fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-10 object-cover" />
+        <Image src="/images/serena/exterior.jpg" alt="The entrance to Serena Hotel & Suites" fill loading="eager" fetchPriority="high" sizes="100vw" className="-z-10 object-cover" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-noir via-noir/35 to-noir/45" />
         <div className="mx-auto w-full max-w-7xl px-5 pt-32 pb-10 sm:px-8 sm:pb-14">
           {/* <Eyebrow className="text-gold">{hotel.tagline}</Eyebrow> */}
@@ -175,7 +175,7 @@ export default async function HomePage() {
         <section id="gallery" className="bg-sunken py-24 sm:py-32">
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <div className="flex flex-wrap items-end justify-between gap-6">
-              <SectionHeading eyebrow="Gallery" title={<>A look <em className="text-gold-ink dark:text-gold">around.</em></>} body="The rooms, the lounge, the food and the small moments in between. Tap any photo to see it full size." />
+              <SectionHeading eyebrow="Gallery" title={<>A look <em className="text-gold-ink dark:text-gold">around.</em></>} body="Explore our rooms, bar, spa and boardroom. Tap any photo to see it full size." />
               <span className="num text-[12px] tracking-[0.2em] text-ink-3">{String(gallery.length).padStart(2, "0")} PHOTOS</span>
             </div>
             <Gallery images={gallery} />

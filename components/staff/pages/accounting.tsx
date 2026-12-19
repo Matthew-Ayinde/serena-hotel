@@ -1,16 +1,16 @@
 'use client'
 
-import { BanknoteIcon, ChartPieIcon, CreditCardIcon, Download, LandmarkIcon, PercentIcon, Plus, TrendingUpIcon, WalletIcon } from 'lucide-react'
+import { BanknoteIcon, ChartPieIcon, CreditCardIcon, Download, PercentIcon, Plus, TrendingUpIcon, WalletIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
-import { Badge, Button, Field, Input, Panel, PageHeader, Select, Stat, StatGrid, Table, Tabs, Td, Th } from '@/components/ui'
+import { Button, Field, Input, Panel, PageHeader, Select, Stat, StatGrid, Table, Tabs, Td, Th } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { fmtDate, fmtDateTime, shift } from '@/lib/dates'
+import { fmtDate, shift } from '@/lib/dates'
 import { EXPENSE_CATEGORIES } from '@/lib/defaults'
 import { naira, nairaCompact } from '@/lib/format'
 import { withTaxes } from '@/lib/pricing'
-import type { CashierShift, Expense, PayMethod } from '@/lib/types'
-import { useLookups, useQuery, useTaxes, useToday } from '@/lib/client/hooks'
+import { PAY_METHODS, type Expense, type PayMethod } from '@/lib/types'
+import { useQuery, useTaxes, useToday } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
 
@@ -20,11 +20,7 @@ type Data = {
   charges: Agg<{ date: string; dept: string }>[]
   payments: Agg<{ date: string; method: string }>[]
   tickets: Agg<{ date: string; method: string }>[]
-  shifts: CashierShift[]
-  ledger: { _id: string; owed: number; count: number }[]
-  settled: { _id: string; paid: number }[]
   posNet: number
-  ledgerPayments: { id: string; company: string; amount: number; method: string; date: string; ref?: string }[]
 }
 
 export default function Accounting() {
@@ -33,10 +29,8 @@ export default function Accounting() {
   const [to, setTo] = useState(today)
   const { data, reload } = useQuery<Data>({ type: 'accounting', from, to })
   const taxes = useTaxes()
-  const look = useLookups()
-  const [tab, setTab] = useState<'pl' | 'cash' | 'ledger' | 'expenses' | 'shifts'>('pl')
+  const [tab, setTab] = useState<'pl' | 'cash' | 'expenses'>('pl')
   const [expense, setExpense] = useState(false)
-  const [settle, setSettle] = useState<string | null>(null)
 
   const revenue = useMemo(() => {
     const m = new Map<string, number>()
@@ -61,14 +55,14 @@ export default function Accounting() {
     }
     return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0]))
   }, [data])
-  const methods = ['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack', 'City ledger']
-  const receivables = (data?.ledger ?? []).filter((l) => l._id).map((l) => ({ company: l._id, owed: l.owed - (data?.settled.find((s) => s._id === l._id)?.paid ?? 0), count: l.count }))
+  // Include retired methods only when the period contains historical transactions.
+  const methods = Array.from(new Set([...PAY_METHODS, ...cash.flatMap(([, row]) => Object.keys(row))]))
 
   return (
     <div className="mx-auto max-w-[1400px]">
       <PageHeader
         title="Accounting"
-        description="Revenue by department, expenses, payments by method, company accounts and cashier shifts. Export to your accounting package as CSV."
+        description="Revenue by department, expenses and payments by method. Export to your accounting package as CSV."
         actions={
           <>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" aria-label="From" />
@@ -98,7 +92,7 @@ export default function Accounting() {
         <Stat icon={TrendingUpIcon} label="Operating profit" value={nairaCompact(totalRevenue - totalExp)} tone={totalRevenue - totalExp >= 0 ? 'ok' : 'danger'} />
         <Stat icon={PercentIcon} label="VAT collected" value={nairaCompact(tax.vat)} sub={`Service charge ${nairaCompact(tax.service)}`} />
       </StatGrid>
-      <Tabs className="mt-5" value={tab} onChange={setTab} items={[{ value: 'pl', label: 'Profit & loss' }, { value: 'cash', label: 'Payments by method' }, { value: 'ledger', label: 'Company accounts' }, { value: 'expenses', label: 'Expenses' }, { value: 'shifts', label: 'Cashier shifts' }]} />
+      <Tabs className="mt-5" value={tab} onChange={setTab} items={[{ value: 'pl', label: 'Profit & loss' }, { value: 'cash', label: 'Payments by method' }, { value: 'expenses', label: 'Expenses' }]} />
       <div className="mt-4">
         {tab === 'pl' && (
           <div className="grid-cols-1 grid gap-4 lg:grid-cols-2">
@@ -174,64 +168,6 @@ export default function Accounting() {
             </Table>
           </Panel>
         )}
-        {tab === 'ledger' && (
-          <div className="grid-cols-1 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-            <Panel icon={LandmarkIcon} title="City ledger" subtitle="Balances moved to company accounts at check-out, less what they have paid">
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Company</Th>
-                    <Th align="right">Stays</Th>
-                    <Th align="right">Outstanding</Th>
-                    <Th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {receivables.map((r) => (
-                    <tr key={r.company}>
-                      <Td className="font-medium">{r.company}</Td>
-                      <Td align="right">{r.count}</Td>
-                      <Td align="right" className={r.owed > 0 ? 'text-danger' : 'text-ok'}>
-                        {naira(r.owed)}
-                      </Td>
-                      <Td className="text-right">
-                        {r.owed > 0 && (
-                          <Button size="sm" onClick={() => setSettle(r.company)}>
-                            Record payment
-                          </Button>
-                        )}
-                      </Td>
-                    </tr>
-                  ))}
-                  {!receivables.length && (
-                    <tr>
-                      <Td colSpan={4} className="py-8 text-center text-ink-3">
-                        Nothing on the city ledger.
-                      </Td>
-                    </tr>
-                  )}
-                </tbody>
-              </Table>
-            </Panel>
-            <Panel icon={LandmarkIcon} title="Recent company payments">
-              <ul className="divide-y divide-line">
-                {(data?.ledgerPayments ?? []).map((p) => (
-                  <li key={p.id} className="flex justify-between px-4 py-2.5 text-[13px]">
-                    <span>
-                      {p.company}
-                      <span className="block text-xs text-ink-3">
-                        {fmtDate(p.date)} · {p.method}
-                        {p.ref ? ` · ${p.ref}` : ''}
-                      </span>
-                    </span>
-                    <span className="num text-ok">{naira(p.amount)}</span>
-                  </li>
-                ))}
-                {!data?.ledgerPayments.length && <li className="px-4 py-6 text-center text-xs text-ink-3">None yet.</li>}
-              </ul>
-            </Panel>
-          </div>
-        )}
         {tab === 'expenses' && (
           <Panel icon={WalletIcon} title="Expenses" subtitle={`${data?.expenses.length ?? 0} in this period`}>
             <Table minWidth={720}>
@@ -261,39 +197,8 @@ export default function Accounting() {
             </Table>
           </Panel>
         )}
-        {tab === 'shifts' && (
-          <Panel icon={WalletIcon} title="Cashier shifts" subtitle="Opened and closed at the front desk and tills">
-            <Table minWidth={720}>
-              <thead>
-                <tr>
-                  <Th>Cashier</Th>
-                  <Th>Opened</Th>
-                  <Th>Closed</Th>
-                  <Th align="right">Float</Th>
-                  <Th align="right">Expected</Th>
-                  <Th align="right">Counted</Th>
-                  <Th>Variance</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.shifts ?? []).map((s) => (
-                  <tr key={s.id}>
-                    <Td>{look.actor(s.userId)}</Td>
-                    <Td className="whitespace-nowrap">{fmtDateTime(s.openedAt)}</Td>
-                    <Td className="whitespace-nowrap">{s.closedAt ? fmtDateTime(s.closedAt) : <Badge tone="gold">Open</Badge>}</Td>
-                    <Td align="right">{naira(s.float)}</Td>
-                    <Td align="right">{s.expectedCash !== undefined ? naira(s.expectedCash) : '—'}</Td>
-                    <Td align="right">{s.counted !== undefined ? naira(s.counted) : '—'}</Td>
-                    <Td>{s.variance === undefined ? '—' : s.variance === 0 ? <Badge tone="ok">Balanced</Badge> : <Badge tone="danger">{naira(s.variance)}</Badge>}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </Panel>
-        )}
       </div>
       {expense && <ExpenseModal onClose={() => setExpense(false)} onDone={reload} />}
-      {settle && <SettleModal company={settle} onClose={() => setSettle(null)} onDone={reload} />}
     </div>
   )
 }
@@ -355,56 +260,6 @@ function ExpenseModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
         </Field>
         <Field label="Reference">
           <Input value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
-        </Field>
-      </div>
-    </Modal>
-  )
-}
-
-function SettleModal({ company, onClose, onDone }: { company: string; onClose: () => void; onDone: () => void }) {
-  const today = useToday()
-  const run = useHotel((s) => s.run)
-  const [amount, setAmount] = useState('')
-  const [method, setMethod] = useState('Bank transfer')
-  const [ref, setRef] = useState('')
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="sm"
-      title={`Payment from ${company}`}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            disabled={!Number(amount)}
-            onClick={async () => {
-              const r = await run('ledger.settle', { company, amount: Number(amount), method, ref: ref || undefined, date: today })
-              if (!r.ok) return toast.error('Not saved', r.error)
-              toast.success('Company payment recorded')
-              onDone()
-              onClose()
-            }}
-          >
-            Record {naira(Number(amount) || 0)}
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-3">
-        <Field label="Amount (₦)">
-          <Input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
-        </Field>
-        <Field label="Method">
-          <Select value={method} onChange={(e) => setMethod(e.target.value)}>
-            {['Bank transfer', 'Card', 'Cash', 'Mobile money'].map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Reference">
-          <Input value={ref} onChange={(e) => setRef(e.target.value)} />
         </Field>
       </div>
     </Modal>

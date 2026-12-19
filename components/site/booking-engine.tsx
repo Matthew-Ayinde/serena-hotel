@@ -1,7 +1,7 @@
 'use client'
 
 import { ArrowLeft, BedDouble, BookmarkCheck, Check, CheckCircle2, CreditCard, Lock, Maximize2, Mountain, Users } from 'lucide-react'
-import Image from 'next/image'
+import Image from '@/components/site/hotel-image'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -335,7 +335,7 @@ export function BookingEngine() {
                   </div>
                   {promo && quote?.promoError && <p className="mt-2 text-xs text-danger">{quote.promoError}</p>}
                   {quote?.promo && <p className="mt-2 text-xs text-ok">{quote.promo.code} applied: {quote.promo.percent}% off the room rate.</p>}
-                  <Checkbox className="mt-8" checked={g.marketing} onChange={(v) => setG({ ...g, marketing: v })} label={`Send me occasional offers from ${hotel.name}. You can unsubscribe at any time. We handle your data in line with the NDPA.`} />
+                  <Checkbox className="mt-8" checked={g.marketing} onChange={(v) => setG({ ...g, marketing: v })} label={`Send me occasional offers from ${hotel.name}. You can unsubscribe at any time.`} />
                   <button
                     type="button"
                     onClick={() => { setTried(true); if (!Object.values(errs).some(Boolean)) { setStep('pay'); top() } }}

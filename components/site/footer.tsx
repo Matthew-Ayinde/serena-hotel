@@ -51,7 +51,7 @@ export function SiteFooter({ hotel }: { hotel: HotelProfile }) {
               <li><Link href="/manage" className="text-cream/70 hover:text-gold">Online check-in</Link></li>
               <li><Link href="/policies" className="text-cream/70 hover:text-gold">Hotel policies</Link></li>
               <li><Link href="/privacy" className="text-cream/70 hover:text-gold">Privacy policy</Link></li>
-              <li><Link href="/staff/login" className="text-cream/40 hover:text-gold">Staff sign-in</Link></li>
+              {/* <li><Link href="/staff/login" className="text-cream/40 hover:text-gold">Staff sign-in</Link></li> */}
             </ul>
           </div>
           <div>

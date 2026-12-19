@@ -79,8 +79,7 @@ export function GuestProfile() {
               {g.anonymised && <Badge>Personal data erased</Badge>}
             </h1>
             <p className="mt-1 text-[13px] text-ink-2">
-              {g.nationality}
-              {g.company ? ` · ${g.company}` : ''} · {plural(stats.stays, 'stay')}
+              {plural(stats.stays, 'stay')}
               {stats.lastStay ? ` · last stayed ${fmtDate(stats.lastStay, 'd MMM yyyy')}` : ''} · <span className="inline-flex items-center gap-1"><Star className="size-3 text-gold" />{loyaltyTier(g.loyaltyPoints ?? 0)} · {(g.loyaltyPoints ?? 0).toLocaleString('en-NG')} pts</span>
             </p>
           </div>
@@ -212,8 +211,6 @@ export function GuestProfile() {
               <KeyValue label="Email">
                 <span className="break-all">{g.email || '—'}</span>
               </KeyValue>
-              <KeyValue label="Nationality">{g.nationality}</KeyValue>
-              <KeyValue label="Company">{g.company || '—'}</KeyValue>
               <KeyValue label="ID on file">{g.idNumber ? `${g.idType} · ${maskId(g.idNumber)}` : 'Taken at check-in'}</KeyValue>
             </dl>
           </Panel>
@@ -282,7 +279,7 @@ export function GuestProfile() {
 
 function EditModal({ g, onClose, onSaved }: { g: Guest; onClose: () => void; onSaved: () => void }) {
   const run = useHotel((s) => s.run)
-  const [f, setF] = useState({ firstName: g.firstName, lastName: g.lastName, phone: g.phone, email: g.email, nationality: g.nationality, company: g.company ?? '' })
+  const [f, setF] = useState({ firstName: g.firstName, lastName: g.lastName, phone: g.phone, email: g.email })
   const valid = f.firstName.trim() && f.lastName.trim() && f.phone.trim()
   return (
     <Modal
@@ -297,7 +294,7 @@ function EditModal({ g, onClose, onSaved }: { g: Guest; onClose: () => void; onS
             disabled={!valid}
             onClick={async () => {
               const patch: Record<string, unknown> = {}
-              for (const [k, v] of Object.entries(f)) if (v !== ((g as unknown as Record<string, unknown>)[k] ?? '')) patch[k] = k === 'company' && !v ? null : v
+              for (const [k, v] of Object.entries(f)) if (v !== ((g as unknown as Record<string, unknown>)[k] ?? '')) patch[k] = v
               if (!Object.keys(patch).length) return onClose()
               const r = await run('guest.update', { id: g.id, patch })
               if (!r.ok) return toast.error('Not saved', r.error)
@@ -318,8 +315,6 @@ function EditModal({ g, onClose, onSaved }: { g: Guest; onClose: () => void; onS
             ['lastName', 'Last name'],
             ['phone', 'Phone (WhatsApp)'],
             ['email', 'Email'],
-            ['nationality', 'Nationality'],
-            ['company', 'Company (bill-to account)'],
           ] as const
         ).map(([k, label]) => (
           <Field key={k} label={label}>
@@ -415,7 +410,6 @@ function MergeModal({ g, bookings, dupes, onClose }: { g: Guest; bookings: numbe
             <dl className="text-[13px]">
               <KeyValue label="Email">{x.email}</KeyValue>
               <KeyValue label="Phone">{x.phone}</KeyValue>
-              <KeyValue label="Company">{x.company || '—'}</KeyValue>
               <KeyValue label="VIP">{x.vip ? 'Yes' : 'No'}</KeyValue>
               <KeyValue label="Earlier stays">{x.stays}</KeyValue>
               <KeyValue label="Bookings here">{n}</KeyValue>

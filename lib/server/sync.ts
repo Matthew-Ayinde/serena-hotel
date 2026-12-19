@@ -13,12 +13,12 @@ function wanted(role: Role, settings: Settings): Set<Synced> {
   const set = new Set<Synced>(['roomTypes', 'rooms', 'staff', 'tasks', 'maintenance', 'requests'])
   const frontOffice = can('front-desk') || can('reservations') || can('dashboard') || can('folio') || can('guests')
   if (frontOffice || can('pos') || can('services')) ['reservations', 'guests'].forEach((c) => set.add(c as Synced))
-  if (frontOffice) ['charges', 'payments', 'seasons', 'dayRules', 'promos', 'companies', 'groups', 'waitlist', 'shifts', 'tickets', 'menu', 'services', 'serviceBookings'].forEach((c) => set.add(c as Synced))
-  if (can('pos')) ['tickets', 'menu', 'shifts'].forEach((c) => set.add(c as Synced))
+  if (frontOffice) ['charges', 'payments', 'seasons', 'dayRules', 'promos', 'groups', 'waitlist', 'tickets', 'menu', 'services', 'serviceBookings'].forEach((c) => set.add(c as Synced))
+  if (can('pos')) ['tickets', 'menu'].forEach((c) => set.add(c as Synced))
   if (can('services')) ['services', 'serviceBookings'].forEach((c) => set.add(c as Synced))
   if (can('rates')) ['seasons', 'dayRules', 'promos'].forEach((c) => set.add(c as Synced))
   if (can('inventory')) set.add('menu')
-  if (can('accounting')) ['companies', 'charges', 'payments'].forEach((c) => set.add(c as Synced))
+  if (can('accounting')) ['charges', 'payments'].forEach((c) => set.add(c as Synced))
   return set
 }
 
@@ -53,7 +53,6 @@ export async function loadSync(role: Role, settings: Settings, since: number) {
     q('seasons', { end: { $gte: shift(bd, -30) } }),
     q('dayRules', { date: { $gte: shift(bd, -2) } }),
     q('promos', {}),
-    q('companies', {}),
     q('services', {}),
     q('groups', { checkOut: { $gte: shift(bd, -7) } }),
     q('waitlist', { status: { $in: ['waiting', 'offered'] } }),
@@ -62,7 +61,6 @@ export async function loadSync(role: Role, settings: Settings, since: number) {
     q('requests', { $or: [{ status: { $ne: 'resolved' } }, { createdAt: { $gte: shift(bd, -3) } }] }),
     q('maintenance', { $or: [{ status: { $ne: 'resolved' } }, { createdAt: { $gte: shift(bd, -7) } }] }),
     q('serviceBookings', { date: { $gte: shift(bd, -1) } }),
-    q('shifts', { $or: [{ closedAt: { $exists: false } }, { openedAt: { $gte: shift(bd, -2) } }] }),
   ])
 
   // Reservations, and the guests and folio lines that belong to them.

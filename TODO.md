@@ -37,7 +37,7 @@ Base spec: `REBUILD_PROMPT.md` + proposal HMS-2026-014, with the agreed override
 - [x] Reservations tape chart (drag & drop, unassigned lane, groups, waitlist)
 - [x] New reservation / walk-in, reservation drawer, amend, cancel with policy fee
 - [x] Check-in (ID upload, room choice, deposit, signature, key cards simulated)
-- [x] Folio: charges, split payments, voids with PIN, refunds, discounts, city ledger, invoice, check-out, payment links
+- [x] Folio: charges, split payments, voids with PIN, refunds, discounts, invoice, check-out, payment links
 - [x] Guests: list, profile, merge, VIP, blacklist, consent, NDPA export/erase, corporate accounts, loyalty
 - [x] Rooms & rates: rate calendar, bulk update, room types (editable), rooms (add/edit), seasons, promos
 - [x] Reports: occupancy, ADR, RevPAR, LOS, revenue by dept/source/plan, forecast, CSV/PDF
@@ -50,14 +50,11 @@ Base spec: `REBUILD_PROMPT.md` + proposal HMS-2026-014, with the agreed override
 - [x] Restaurant & bar POS (tables, kitchen/bar tickets, split bills, happy hour, post to room, receipts 58/80 mm, reprints logged, stock deduction)
 - [x] Menu management
 - [x] Inventory (stores, movements, transfers, wastage, counts & variance, purchase orders, receiving, reorder alerts)
-- [x] Cashier shifts
 - [x] Extra services (spa, gym, tours, transport, laundry) posting to room
 - [x] Basic accounting (revenue by dept, expenses, receivables, cash/bank reconciliation, P&L, CSV export)
 
 ## 5. Staff app (Phase 3 â€” growth)
-- [x] Channel manager (simulated sync, mapping, parity alerts, commission report)
-- [x] Events & banquets (halls, quotes, BEO, deposit schedule)
-- [x] HR (staff records, rosters, leave, payroll prep & payslips, incidents)
+- [x] HR (staff records, rosters, payroll prep & payslips, incidents)
 - [x] Guest communication (surveys, complaints, loyalty, upsells)
 - [x] Key-lock (simulated encode/cancel at check-in/out)
 

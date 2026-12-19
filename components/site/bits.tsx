@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import Image from '@/components/site/hotel-image'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 

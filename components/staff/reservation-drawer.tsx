@@ -139,8 +139,6 @@ function Drawer({ resId, onClose }: { resId: string; onClose: () => void }) {
                   {guest.email || '—'}
                 </span>
               </KeyValue>
-              <KeyValue label="Nationality">{guest.nationality}</KeyValue>
-              {guest.company && <KeyValue label="Company">{guest.company}</KeyValue>}
               <KeyValue label="Previous stays">{guest.stays}</KeyValue>
               {guest.loyaltyPoints ? <KeyValue label="Loyalty points">{guest.loyaltyPoints.toLocaleString('en-NG')}</KeyValue> : null}
               {guest.idNumber && (

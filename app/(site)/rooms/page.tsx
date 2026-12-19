@@ -1,6 +1,6 @@
 import { ArrowRight, BedDouble, Check, Maximize2, Mountain, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import Image from "@/components/site/hotel-image";
 import Link from "next/link";
 import { PageHero } from "@/components/site/bits";
 import { naira } from "@/lib/format";

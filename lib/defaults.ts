@@ -1,5 +1,5 @@
 import { DEFAULT_PERMISSIONS } from './permissions'
-import type { GalleryImage, Testimonial, Hall, MenuItem, RatePlanDef, RoomType, ServiceItem, Settings, StockItem } from './types'
+import type { GalleryImage, Testimonial, MenuItem, RatePlanDef, RoomType, ServiceItem, Settings, StockItem } from './types'
 
 /* Starting configuration written by the seed. Everything here is editable in the app
    afterwards (Settings, Rooms & rates, Menu, Inventory), so these are only defaults. */
@@ -26,13 +26,33 @@ export const DEFAULT_HOTEL: Settings['hotel'] = {
 }
 
 /** The five photos the homepage gallery starts with. Managed in Settings → Website gallery. */
-export const DEFAULT_GALLERY: GalleryImage[] = [
+const originalGallery: GalleryImage[] = [
   { id: 'g1', url: '/images/serena/lounge.png', alt: 'The guest lounge, with sofas, artwork and a chandelier', caption: 'The lounge' },
   { id: 'g2', url: '/images/serena/exterior.jpg', alt: 'The hotel building on Asoge Street, Cele Okota', caption: 'Welcome to Serena' },
   { id: 'g3', url: '/images/serena/reception.png', alt: 'The front desk at reception', caption: 'Reception' },
   { id: 'g4', url: '/images/serena/bedroom.png', alt: 'A guest room with a work desk and TV', caption: 'Our rooms' },
   { id: 'g5', url: '/images/serena/boardroom.jpg', alt: 'The meeting room, set for a board meeting', caption: 'The meeting room' },
 ]
+
+export const DEFAULT_GALLERY: GalleryImage[] = [
+  originalGallery[1],
+  { id: 'room-classic', url: '/images/rooms/classic.jpg', alt: 'Classic at Serena Hotel & Suites', caption: 'Classic' },
+  { id: 'room-deluxe', url: '/images/rooms/deluxe.jpg', alt: 'Deluxe at Serena Hotel & Suites', caption: 'Deluxe' },
+  { id: 'room-super-deluxe', url: '/images/rooms/super-deluxe.jpg', alt: 'Super Deluxe at Serena Hotel & Suites', caption: 'Super Deluxe' },
+  { id: 'room-executive-deluxe', url: '/images/rooms/executive-deluxe.jpg', alt: 'Executive Deluxe at Serena Hotel & Suites', caption: 'Executive Deluxe' },
+  { id: 'room-executive-suite', url: '/images/rooms/executive-suite.jpg', alt: 'Executive Suite at Serena Hotel & Suites', caption: 'Executive Suite' },
+  { id: 'bar', url: '/images/bar.jpg', alt: 'The bar and lounge seating', caption: 'Bar' },
+  { id: 'spa', url: '/images/spa.jpg', alt: 'The spa treatment room', caption: 'Spa' },
+  originalGallery[4],
+]
+
+export function siteGallery(saved?: GalleryImage[]) {
+  // Upgrade only the original seed, preserving staff edits and intentionally empty galleries.
+  if (!saved || (saved.length === originalGallery.length && originalGallery.every(({ id, url, alt, caption }, i) =>
+    saved[i].id === id && saved[i].url === url && saved[i].alt === alt && saved[i].caption === caption
+  ))) return DEFAULT_GALLERY
+  return saved
+}
 
 /** Guest reviews the homepage starts with. Managed in Settings → Guest reviews. */
 export const DEFAULT_TESTIMONIALS: Testimonial[] = [
@@ -196,9 +216,6 @@ export const STOCK_DEFAULT: Omit<StockItem, 'onHand'>[] = [
   { id: 'st16', name: 'Printer paper (A4)', store: 'Main store', unit: 'ream', par: 20, cost: 6500, supplier: 'Office supplies, Ikeja', category: 'Office' },
   { id: 'st17', name: 'Thermal receipt rolls 80mm', store: 'Main store', unit: 'roll', par: 50, cost: 900, supplier: 'POS supplies, Computer Village', category: 'Office' },
 ]
-
-/** The boardroom is the hotel's only meeting space. Rate is a placeholder until confirmed. */
-export const HALLS_DEFAULT: Hall[] = [{ id: 'h3', name: 'The Boardroom', capacity: '16 boardroom', rate: 150000 }]
 
 export const EXPENSE_CATEGORIES = ['Food & beverage purchases', 'Utilities (power, diesel, water)', 'Salaries & wages', 'Repairs & maintenance', 'Marketing', 'OTA commission', 'Bank charges', 'Supplies', 'Rent & rates', 'Other']
 

@@ -1,4 +1,4 @@
-import { defaultSettings, HALLS_DEFAULT, ROOM_COUNTS, ROOM_TYPES_DEFAULT } from '../defaults'
+import { defaultSettings, ROOM_COUNTS, ROOM_TYPES_DEFAULT } from '../defaults'
 import { initialsOf } from '../format'
 import type { Room, StaffUser } from '../types'
 
@@ -15,7 +15,7 @@ export function cleanSeed(today: string, admin: { name: string; email: string; p
     initials: initialsOf(admin.name), title: 'Administrator', department: 'Management',
   }
   return {
-    roomTypes: ROOM_TYPES_DEFAULT, rooms, halls: HALLS_DEFAULT, staff: [manager],
+    roomTypes: ROOM_TYPES_DEFAULT, rooms, staff: [manager],
     settings: [{ id: 'main', ...defaultSettings(today), testimonials: [] }],
   }
 }
