@@ -53,3 +53,4 @@ next-env.d.ts
 /playwright/.cache/
 /VirtualStore/
 /card-helper/Serena-Reader-Trial.zip
+/card-helper/CardLock.lnk

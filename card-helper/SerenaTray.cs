@@ -4,7 +4,22 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
 class SerenaTray {
+    const string title = "Serena Reader v4";
+    static bool ChooseShortcut() {
+        using(var picker = new OpenFileDialog()) {
+            picker.Title = "Select the usual CardLock shortcut";
+            picker.Filter = "Windows shortcuts (*.lnk)|*.lnk";
+            picker.DereferenceLinks = false;
+            picker.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            if(picker.ShowDialog()!=DialogResult.OK) return false;
+            string dest = Path.Combine(dir,"CardLock.lnk");
+            if(!String.Equals(picker.FileName,dest,StringComparison.OrdinalIgnoreCase))
+                File.Copy(picker.FileName,dest,true);
+            return true;
+        }
+    }
     const string site = "https://staging-serena-hotel.vercel.app";
     static string dir = Application.StartupPath;
     static string link = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"Serena Reader.lnk");
@@ -66,8 +81,14 @@ class SerenaTray {
             using(var mutex=new System.Threading.Mutex(true,@"Local\SerenaReaderTrayV3",out first)) {
                 if (!first) { MessageBox.Show("Serena Reader is already in the notification area."); return 0; }
                 Application.EnableVisualStyles();
-                if (args.Length==0 && !File.Exists(link)) {
-                    if (MessageBox.Show("Start Serena Reader at each Windows sign-in for this user?\n\nUSB status only for "+site+"\n\nClose the old helper first. Keep this folder in place:\n"+dir,"Serena Reader v3",MessageBoxButtons.YesNo)!=DialogResult.Yes) return 0;
+                if (File.Exists(link)) {
+                    dynamic existing = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                    string target = existing.CreateShortcut(link).TargetPath;
+                    if(!String.Equals(target,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("Remove the previous Serena Reader startup shortcut first. See V4-Setup.txt.");
+                } else if (args.Length==0) {
+                    if (MessageBox.Show("Start Serena Reader at each Windows sign-in for this user?\n\nAllow USB status and opening CardLock from "+site+"\n\nSelect your usual CardLock shortcut next. Keep this folder in place:\n"+dir,title,MessageBoxButtons.YesNo)!=DialogResult.Yes) return 0;
+                    if(!ChooseShortcut()) return 0;
                     dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                     dynamic shortcut=shell.CreateShortcut(link);
                     shortcut.TargetPath=Application.ExecutablePath;
@@ -79,11 +100,15 @@ class SerenaTray {
                 using(var menu=new ContextMenuStrip())
                 using(var timer=new Timer()) {
                     icon.Icon=SystemIcons.Information;
-                    icon.Text="Serena Reader v3";
+                    icon.Text=title;
                     icon.ContextMenuStrip=menu;
                     state=menu.Items.Add("Starting helper...");
                     state.Enabled=false;
                     menu.Items.Add(site).Enabled=false;
+                    menu.Items.Add("Choose CardLock shortcut...",null,delegate {
+                        try { ChooseShortcut(); }
+                        catch(Exception e) { MessageBox.Show(e.Message,title); }
+                    });
                     menu.Items.Add("Retry",null,delegate { if(child==null){ failures=0; Run(); } });
                     menu.Items.Add("Disable startup and quit",null,delegate {
                         try {
@@ -103,7 +128,7 @@ class SerenaTray {
                     timer.Interval=4000;
                     timer.Tick+=delegate { Tick(); };
                     timer.Start();
-                    if(args.Length==0 && child!=null) icon.ShowBalloonTip(5000,"Serena Reader","Starting in the notification area. Use Check reader on staging to verify USB.",ToolTipIcon.Info);
+                    if(args.Length==0 && child!=null) icon.ShowBalloonTip(5000,title,"Use Open CardLock in a checked-in folio to test the shortcut.",ToolTipIcon.Info);
                     Application.Run();
                 }
             }

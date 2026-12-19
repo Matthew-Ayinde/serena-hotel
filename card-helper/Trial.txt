@@ -1,8 +1,9 @@
-Serena USB status v2 - Windows front desk
+﻿Serena reader and CardLock - Windows front desk
 1. Close the old Serena USB helper window. Leave CardLock unchanged.
 2. Extract this entire ZIP to a new folder. Keep all five files together.
-3. Double-click Start-Reader.cmd. Use the same Node.js installation as before.
-4. Enter https://staging-serena-hotel.vercel.app and confirm with YES.
+3. Copy the usual working CardLock shortcut into this folder. Rename the copy to CardLock (CardLock.lnk with extensions visible). Do not move the original.
+   Double-click Start-Reader.cmd. Use the same Node.js installation as before.
+4. Enter your trusted Serena HTTPS address and confirm with YES.
 5. Read the [USB] line. Leave this window open. Click Check reader in Serena.
    Each request prints another [USB] line. No card is needed.
    detected = Windows lists the matching reader. This does not test card writing.
@@ -11,3 +12,7 @@ Serena USB status v2 - Windows front desk
    unable to check = Report the [USB] lines for diagnosis.
    If no new line appears, check the allowed site address and browser local access.
 Stop with Ctrl+C. No changes to CardLock, drivers or the Windows service list.
+
+Allow local access for Serena. Test Open CardLock from a checked-in folio.
+Successful check-ins also open the shortcut. Log in and issue cards as usual.
+If the helper is unavailable, open CardLock manually. Do not repeat check-in.

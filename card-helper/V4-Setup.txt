@@ -1,0 +1,30 @@
+Serena Reader V4 for Windows | https://staging-serena-hotel.vercel.app
+
+Remove V3 first
+1. Sign in as the Windows user who installed V3. If you need to find its folder,
+   press Win+R, enter shell:startup and inspect Serena Reader > Properties > Target.
+2. In the taskbar hidden icons, right-click Serena Reader v3 and choose
+   Disable startup and quit. Quit until next sign-in keeps startup enabled.
+3. Check shell:startup again. If Serena Reader remains, verify its target points
+   to the old SerenaReader.exe and delete only that shortcut. If V3 is still
+   running, quit it from the tray or sign out and back in before continuing.
+4. Remove the V3-only folder. If shared, remove only SerenaReader.exe,
+   usb-status.mjs and usb-probe.mjs from the old installation. Preserve any
+   CardLock shortcut you need. Keep Node.js, CardLock, its database and drivers.
+   Repeat for any other Windows account that enabled V3.
+
+Install V4
+1. Keep Node.js 20+ installed. Extract the entire ZIP to a new permanent folder
+   such as Documents\Serena Reader V4. Close other Serena helper windows.
+2. Run SerenaReaderV4.exe. Choose Yes to enable startup for this Windows user.
+3. Select the Windows shortcut you normally use to open CardLock. V4 copies it
+   into this folder as CardLock.lnk. Cancelling selection cancels initial setup.
+4. Keep the folder in place. The helper starts in the tray at Windows sign-in.
+   To change the shortcut, right-click the tray icon and choose Choose CardLock shortcut.
+5. On the updated staging site, allow browser local access. In a checked-in
+   folio click Open CardLock. Verify the correct hotel before issuing cards.
+   Check reader tests USB detection only. After successful check-in Serena
+   requests CardLock automatically. Log in, issue cards and record them manually.
+   If launching fails, open CardLock manually. Do not repeat a saved check-in.
+6. Sign out and back in to verify the Serena Reader v4 tray icon returns.
+   To uninstall, choose Disable startup and quit, then remove the V4 folder.

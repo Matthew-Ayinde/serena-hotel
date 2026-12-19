@@ -3,7 +3,7 @@
 import { Camera, Check, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
-import { UsbStatus } from './usb-status'
+import { openCardLock, UsbStatus } from './usb-status'
 import { Badge, Button, Checkbox, Field, Input, Select, cn } from '@/components/ui'
 import { freeRooms } from '@/lib/availability'
 import { ID_TYPES } from '@/lib/defaults'
@@ -84,6 +84,9 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
     const r = await run('reservation.checkIn', { id: res.id, roomId, idType, idNumber: idNumber.trim(), idFile, signature, keyCards: keys, payment: amount > 0 ? { method, amount, ref: ref || undefined } : undefined })
     setBusy(false)
     if (!r.ok) return toast.error('Check-in failed', r.error)
+    void openCardLock().then(opened => {
+      if (!opened) toast.error('Check-in saved. CardLock could not open.', 'Open it manually or retry from the folio.')
+    })
     toast.success(`${guest.firstName} ${guest.lastName} checked in to Room ${room?.number}`, `${plural(keys, 'key card')} requested. Issue in CardLock and record each card in the folio.`)
     onClose()
     onDone?.()

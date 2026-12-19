@@ -236,7 +236,7 @@ export function FolioView() {
             {inHouse && room && (
               <div className="my-3 rounded-lg bg-sunken p-3 text-sm">
                 <strong>CardLock / Room {room.number}</strong>
-                <UsbStatus />
+                <UsbStatus allowLaunch />
                 <CardDetails stay={res} room={room.number} />
                 <p className="my-2">Departure {fmtDate(res.checkOut)}. CardLock defaults to 12:00{guest?.vip ? ' (14:00 for approved VIP checkout)' : ''}. Confirm the agreed time before issuing.</p>
                 <p className="my-2">Recorded for this room and departure: {res.cardsForCurrentStayDetails ?? 0}</p>

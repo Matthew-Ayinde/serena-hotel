@@ -21,3 +21,7 @@ Use a closed copy of the front desk database with Windows PowerShell and Microso
     .\card-helper\Test-RoomInventory.ps1 -Database 'C:\Backup\CardLock.mdb'
 
 The checker compares only room numbers and floors on a temporary copy. A match does not establish physical lock identifiers. Never replace the working front desk database with the one-room copy. Before enabling automatic issuance, obtain the matching vendor PMS interface documentation and confirm the configured inventory and physical reader with the installer.
+
+## Open CardLock
+
+Copy the working Windows shortcut as CardLock.lnk beside usb-status.mjs. The trusted site can POST /cardlock to open this fixed shortcut after check-in or from the folio. Windows handles the launch. Confirm the correct hotel in CardLock before issuing. See Trial.txt for hosted setup.
