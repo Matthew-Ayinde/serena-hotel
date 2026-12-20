@@ -9,7 +9,7 @@ import { fmtDate, shift } from '@/lib/dates'
 import { EXPENSE_CATEGORIES } from '@/lib/defaults'
 import { naira, nairaCompact } from '@/lib/format'
 import { withTaxes } from '@/lib/pricing'
-import { PAY_METHODS, type Expense, type PayMethod } from '@/lib/types'
+import { MANUAL_METHODS, PAY_METHODS, type Expense, type PayMethod } from '@/lib/types'
 import { useQuery, useTaxes, useToday } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
@@ -206,7 +206,7 @@ export default function Accounting() {
 function ExpenseModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const today = useToday()
   const run = useHotel((s) => s.run)
-  const [f, setF] = useState({ date: today, category: EXPENSE_CATEGORIES[0]!, description: '', amount: '', method: 'Bank transfer' as PayMethod, supplier: '', ref: '' })
+  const [f, setF] = useState({ date: today, category: EXPENSE_CATEGORIES[0]!, description: '', amount: '', method: 'Bank transfer' as PayMethod, supplier: '' })
   return (
     <Modal
       open
@@ -219,7 +219,7 @@ function ExpenseModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
             variant="primary"
             disabled={!f.description || !Number(f.amount)}
             onClick={async () => {
-              const r = await run('entity.save', { entity: 'expense', data: { ...f, amount: Number(f.amount), supplier: f.supplier || undefined, ref: f.ref || undefined } })
+              const r = await run('entity.save', { entity: 'expense', data: { ...f, amount: Number(f.amount), supplier: f.supplier || undefined } })
               if (!r.ok) return toast.error('Not saved', r.error)
               toast.success('Expense recorded')
               onDone()
@@ -250,16 +250,13 @@ function ExpenseModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
         </Field>
         <Field label="Paid by">
           <Select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as PayMethod })}>
-            {['Bank transfer', 'Cash', 'Card', 'Mobile money'].map((m) => (
+            {MANUAL_METHODS.map((m) => (
               <option key={m}>{m}</option>
             ))}
           </Select>
         </Field>
         <Field label="Supplier">
           <Input value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} />
-        </Field>
-        <Field label="Reference">
-          <Input value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
         </Field>
       </div>
     </Modal>

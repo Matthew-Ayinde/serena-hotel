@@ -81,7 +81,7 @@ check('concurrent bookings: exactly one wins', race.filter((r) => r.ok).length =
 // Arrival today → check in → POS to room → pay → check out.
 sync = await call('/api/staff/sync?since=0')
 const arrival = sync.data.reservations.find((r) => r.checkIn === bd && r.status === 'confirmed' && r.roomId)
-const ci = await action('reservation.checkIn', { id: arrival.id, roomId: arrival.roomId, idType: 'National ID card (NIN)', idNumber: '12345678', signature: 'data:image/png;base64,iVBORw0KGgo=', keyCards: 2 })
+const ci = await action('reservation.checkIn', { id: arrival.id, roomId: arrival.roomId, keyCards: 2 })
 check('check in arrival', ci.ok, ci)
 const guest = sync.data.guests.find((g) => g.id === arrival.guestId)
 const tk = await action('pos.save', { outlet: 'Restaurant', table: '4', lines: [{ itemId: 'm1', name: 'Jollof rice & grilled chicken', qty: 1, price: 9500, station: 'Kitchen' }, { itemId: 'm15', name: 'Chapman', qty: 1, price: 4500, station: 'Bar' }], send: true })
@@ -100,7 +100,7 @@ check('void as manager', (await action('folio.void', { chargeId: laundry.id, rea
 const early = await action('reservation.checkOut', { id: arrival.id })
 check('check-out blocked by balance', !early.ok && /Outstanding balance/.test(early.error), early)
 const due = Number(/₦([\d,]+)/.exec(early.error)?.[1].replace(/,/g, '') ?? 0)
-const paid = await action('folio.pay', { resId: arrival.id, items: [{ method: 'Card', amount: Math.ceil(due / 2), ref: 'POS1' }, { method: 'Cash', amount: due - Math.ceil(due / 2) }] })
+const paid = await action('folio.pay', { resId: arrival.id, items: [{ method: 'Card', amount: Math.ceil(due / 2) }, { method: 'Cash', amount: due - Math.ceil(due / 2) }] })
 check('split payment', paid.ok, paid)
 const out = await action('reservation.checkOut', { id: arrival.id })
 check('check out issues invoice', out.ok && /^INV-\d{6}$/.test(out.invoiceNo), out)
@@ -140,7 +140,7 @@ check('portal balance is the full total', bal.amount === reserved.total, bal)
 check('portal pay balance', (await call('/api/pay/verify', { reference: bal.reference })).status === 'done')
 const pb2 = await call('/api/portal/booking')
 check('paying in full secures the reservation', pb2.ok && !pb2.hold && pb2.totals.balance <= 0, pb2)
-check('portal online check-in', (await call('/api/portal/action', { type: 'portal.precheckin', payload: { eta: '14:00', idType: 'National ID card (NIN)', idNumber: '99887766', requests: 'High floor' } })).ok)
+check('portal online check-in', (await call('/api/portal/action', { type: 'portal.precheckin', payload: { eta: '14:00', requests: 'High floor' } })).ok)
 for (const [k, v] of savedJar) jar.set(k, v)
 
 // Permissions: a role without access is refused.

@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Avatar, Badge, Button, Callout, Checkbox, EmptyState, Field, Input, KeyValue, Panel, Stat, StatGrid, Table, Td, Textarea, Th, cn } from '@/components/ui'
 import { fmtDate, nightsBetween } from '@/lib/dates'
-import { maskId, naira, nairaCompact, plural } from '@/lib/format'
+import { naira, nairaCompact, plural } from '@/lib/format'
 import { guestStats, loyaltyTier } from '@/lib/guests'
 import { folioTotals, stayQuote } from '@/lib/pricing'
 import type { Charge, Guest, GuestRequest, Payment, Reservation, Survey } from '@/lib/types'
@@ -211,7 +211,6 @@ export function GuestProfile() {
               <KeyValue label="Email">
                 <span className="break-all">{g.email || '—'}</span>
               </KeyValue>
-              <KeyValue label="ID on file">{g.idNumber ? `${g.idType} · ${maskId(g.idNumber)}` : 'Taken at check-in'}</KeyValue>
             </dl>
           </Panel>
           <Panel icon={HeartIcon} title="Preferences" subtitle="Shown to the front desk and housekeeping" bodyClassName="p-4">
@@ -455,7 +454,7 @@ function EraseModal({ g, active, onClose, onSaved }: { g: Guest; active: boolean
         <Callout tone="warn">This guest has an upcoming or current stay. Erase their data after they check out.</Callout>
       ) : (
         <div className="space-y-3 text-[13px]">
-          <p className="text-ink-2">Removes name, phone, email, ID, preferences and notes. Invoices, payments and the audit trail are kept anonymously, as tax law requires.</p>
+          <p className="text-ink-2">Removes name, phone, email, preferences and notes. Invoices, payments and the audit trail are kept anonymously, as tax law requires.</p>
           <Field label={`Type "${g.lastName}" to confirm`}>
             <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </Field>

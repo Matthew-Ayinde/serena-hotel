@@ -5,9 +5,10 @@ export const POST = handle(async (req: Request) => {
   const auth = await requireStaff()
   if (auth instanceof Response) return auth
   const { dataUrl, folder } = await body<{ dataUrl?: string; folder?: string }>(req)
+  if (folder === 'ids') return bad('ID uploads are disabled.')
   if (!dataUrl) return bad('No file.')
   try {
-    const url = await storeImage(dataUrl, ['ids', 'inspections', 'maintenance', 'rooms', 'gallery', 'testimonials'].includes(folder ?? '') ? folder! : 'misc')
+    const url = await storeImage(dataUrl, ['inspections', 'maintenance', 'rooms', 'gallery', 'testimonials'].includes(folder ?? '') ? folder! : 'misc')
     return json({ ok: true, url })
   } catch (e) {
     return bad((e as Error).message)

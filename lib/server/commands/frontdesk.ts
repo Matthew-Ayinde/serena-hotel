@@ -41,10 +41,6 @@ export const frontdeskCommands = {
     schema: z.object({
       id: z.string(),
       roomId: z.string(),
-      idType: z.string().min(2).max(40),
-      idNumber: z.string().min(4).max(40),
-      idFile: z.string().max(500).optional(),
-      signature: z.string().max(400_000),
       keyCards: z.number().int().min(0).max(6).default(1),
       payment: paymentSchema.optional(),
     }),
@@ -53,6 +49,7 @@ export const frontdeskCommands = {
       if (res.status !== 'confirmed') fail('Only confirmed bookings can be checked in.')
       if (res.checkIn > ctx.today) fail(`This booking arrives on ${fmtDate(res.checkIn, 'd MMM yyyy')}.`)
       const room = await mustGet<Room>(ctx, 'rooms', p.roomId, 'Room')
+      if (room.typeId !== res.typeId) fail('Select a room of the booked type.')
       if (room.active === false || !room.typeId) fail('This room is not in service.')
       if (room.hk === 'ooo') fail(`Room ${room.number} is out of order.`)
       await ctx.tx.lock('rooms', room.id)
@@ -65,14 +62,11 @@ export const frontdeskCommands = {
         roomId: room.id,
         typeId: room.typeId,
         checkedInAt: nowISO(),
-        signature: p.signature || undefined,
-        idFile: p.idFile,
         requestedCards: p.keyCards, keyCards: 0,
         // A late arrival (after the arrival date) starts the stay today.
         ...(res.checkIn < ctx.today ? { checkIn: ctx.today } : {}),
       })
-      await ctx.tx.set('guests', guest.id, { idType: p.idType, idNumber: p.idNumber })
-      ctx.log('Front desk', 'Check-in', `${guest.firstName} ${guest.lastName} checked in to Room ${room.number} · ID ${p.idType} verified · signature captured · ${plural(p.keyCards, 'key card')} requested for CardLock`, res.code)
+      ctx.log('Front desk', 'Check-in', `${guest.firstName} ${guest.lastName} checked in to Room ${room.number} · ${plural(p.keyCards, 'key card')} requested for CardLock`, res.code)
       if (p.payment && p.payment.amount > 0) await recordPayments(ctx, res, [p.payment])
       return { room: room.number }
     },
@@ -212,7 +206,7 @@ export const frontdeskCommands = {
       const guest = await ctx.tx.get<Guest>('guests', res.guestId)
       if (emailReceipt !== false && guest?.email && /@/.test(guest.email)) {
         const f = await folio(ctx, resId)
-        const mail = emails.paymentReceipt(ctx.settings.hotel, { first: guest.firstName, code: res.code, amount: total, method: items.filter((i) => i.amount > 0).map((i) => i.method).join(' + '), ref: items[0]?.ref, balance: f.totals.balance })
+        const mail = emails.paymentReceipt(ctx.settings.hotel, { first: guest.firstName, code: res.code, amount: total, method: items.filter((i) => i.amount > 0).map((i) => i.method).join(' + '), balance: f.totals.balance })
         const to = guest.email
         ctx.after(() => sendMail({ to, ...mail }))
       }
@@ -222,7 +216,7 @@ export const frontdeskCommands = {
 
   'folio.refund': def({
     screens: ['folio', 'front-desk'],
-    schema: z.object({ resId: z.string(), amount: z.number().int().positive(), method: paymentSchema.shape.method, reason: z.string().min(3).max(140), ref: z.string().max(80).optional(), pin: z.string().optional() }),
+    schema: z.object({ resId: z.string(), amount: z.number().int().positive(), method: paymentSchema.shape.method, reason: z.string().min(3).max(140), pin: z.string().optional() }),
     async run(ctx, p) {
       const res = await getRes(ctx, p.resId)
       const f = await folio(ctx, p.resId)
@@ -230,7 +224,7 @@ export const frontdeskCommands = {
       if (p.amount > Math.max(credit, 0) && !(res.status === 'cancelled' || res.status === 'no_show')) fail(`Refund is larger than the guest's credit (${naira(Math.max(credit, 0))}).`)
       if (p.amount > f.totals.paid) fail('Refund is larger than the payments received.')
       const approvedBy = await approver(ctx, ctx.settings.approvals.refundNeedsApproval, p.pin)
-      await ctx.tx.insert('payments', { id: newId('p_'), resId: res.id, time: nowISO(), date: ctx.today, method: p.method, amount: -p.amount, ref: p.ref, by: ctx.user.id, refund: { reason: p.reason, approvedBy } } satisfies Payment)
+      await ctx.tx.insert('payments', { id: newId('p_'), resId: res.id, time: nowISO(), date: ctx.today, method: p.method, amount: -p.amount, by: ctx.user.id, refund: { reason: p.reason, approvedBy } } satisfies Payment)
       ctx.log('Billing', 'Refund issued', `${naira(p.amount)} by ${p.method} · ${p.reason}${approvedBy !== ctx.user.id ? ' · approved by manager PIN' : ''} · ${await guestName(ctx, res.guestId)}`, res.code)
     },
   }),

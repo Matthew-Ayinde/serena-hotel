@@ -153,6 +153,14 @@ export const GET = handle(async (req: Request) => {
       return json({ ok: true, stats, forecast, los, departures: done.length, topItems: posTickets, housekeeping: hk })
     }
 
+    case 'barStock': {
+      if (!can('pos')) return bad('Not available for your role.', 403)
+      const stock = await db.collection('stock').find({ store: 'Bar store' }, {
+        projection: { name: 1, store: 1, unit: 1, onHand: 1, par: 1 },
+      }).sort({ name: 1 }).toArray()
+      return json({ ok: true, stock: outAll(stock) })
+    }
+
     case 'inventory': {
       if (!can('inventory')) return bad('Not available for your role.', 403)
       const [stock, movements, orders] = await Promise.all([

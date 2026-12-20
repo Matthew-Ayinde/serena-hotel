@@ -1,5 +1,6 @@
 'use client'
 
+import { MANUAL_METHODS } from '@/lib/types'
 import { ArrowLeft, ArrowRightLeft, Ban, BookOpenIcon, ClipboardListIcon, FileText, Gift, Info, Link2, LogOut, Mail, Percent, Plus, Printer, RotateCcw, UserRoundIcon, Wallet, X } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -160,7 +161,7 @@ export function FolioView() {
                       <Td className="whitespace-nowrap text-ink-2">{fmtDate(row.p.time.slice(0, 10), 'd MMM')}</Td>
                       <Td>
                         <div>{row.p.amount < 0 ? `Refund · ${row.p.method}` : `Payment · ${row.p.method}`}</div>
-                        <div className="text-xs text-ink-3">{[row.p.ref && `Ref. ${row.p.ref}`, row.p.refund?.reason, row.p.company].filter(Boolean).join(' · ')}</div>
+                        <div className="text-xs text-ink-3">{[row.p.refund?.reason, row.p.company].filter(Boolean).join(' · ')}</div>
                       </Td>
                       <Td className="text-xs whitespace-nowrap text-ink-2">{lookStaff(row.p.by)}</Td>
                       <Td />
@@ -248,13 +249,6 @@ export function FolioView() {
                   if (!result.ok) return toast.error('Card not recorded', result.error)
                   toast.success('Card recorded')
                 }}>Record one issued card</Button>
-              </div>
-            )}
-            {res.signature && (
-              <div className="mt-2 border-t border-line pt-3">
-                <div className="text-xs text-ink-3">Registration signature</div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={res.signature} alt="Guest signature" className="mt-1 h-16 rounded bg-white" />
               </div>
             )}
           </Panel>
@@ -383,8 +377,7 @@ function AddChargeModal({ resId, onClose }: { resId: string; onClose: () => void
 
 function PaymentModal({ res, due, onClose }: { res: Reservation; due: number; onClose: () => void }) {
   const run = useHotel((s) => s.run)
-  const methods: PayMethod[] = ['Cash', 'Card', 'Bank transfer', 'Mobile money']
-  const [rows, setRows] = useState<{ method: PayMethod; amount: string; ref: string }[]>([{ method: 'Card', amount: String(due || ''), ref: '' }])
+  const [rows, setRows] = useState<{ method: PayMethod; amount: string }[]>([{ method: 'Card', amount: String(due || '') }])
   const [busy, setBusy] = useState(false)
   const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0)
   const left = due - total
@@ -406,7 +399,7 @@ function PaymentModal({ res, due, onClose }: { res: Reservation; due: number; on
             disabled={total <= 0}
             onClick={async () => {
               setBusy(true)
-              const items = rows.filter((r) => Number(r.amount) > 0).map((r) => ({ method: r.method, amount: Number(r.amount), ref: r.ref || undefined }))
+              const items = rows.filter((r) => Number(r.amount) > 0).map((r) => ({ method: r.method, amount: Number(r.amount) }))
               const r = await run('folio.pay', { resId: res.id, items })
               setBusy(false)
               if (!r.ok) return toast.error('Payment not recorded', r.error)
@@ -421,19 +414,16 @@ function PaymentModal({ res, due, onClose }: { res: Reservation; due: number; on
     >
       <div className="space-y-3">
         {rows.map((row, i) => (
-          <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 sm:grid-cols-[150px_130px_1fr_auto]">
+          <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
             <Field label={i === 0 ? 'Method' : ''}>
               <Select value={row.method} onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, method: e.target.value as PayMethod } : r)))}>
-                {methods.map((m) => (
+                {MANUAL_METHODS.map((m) => (
                   <option key={m}>{m}</option>
                 ))}
               </Select>
             </Field>
             <Field label={i === 0 ? 'Amount (₦)' : ''}>
               <Input inputMode="numeric" value={row.amount} onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, amount: e.target.value.replace(/\D/g, '') } : r)))} />
-            </Field>
-            <Field label={i === 0 ? 'Reference' : ''} className="col-span-2 sm:col-span-1">
-              <Input value={row.ref} onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, ref: e.target.value } : r)))} placeholder={row.method === 'Cash' ? 'Optional' : 'Approval / transfer ref.'} />
             </Field>
             {rows.length > 1 ? (
               <button type="button" aria-label="Remove row" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="mb-1.5 rounded p-1.5 text-ink-3 hover:bg-sunken hover:text-ink">
@@ -445,7 +435,7 @@ function PaymentModal({ res, due, onClose }: { res: Reservation; due: number; on
           </div>
         ))}
         {rows.length < 4 && (
-          <button type="button" onClick={() => setRows([...rows, { method: 'Cash', amount: String(Math.max(left, 0) || ''), ref: '' }])} className="text-xs font-medium text-gold-ink hover:underline">
+          <button type="button" onClick={() => setRows([...rows, { method: 'Cash', amount: String(Math.max(left, 0) || '') }])} className="text-xs font-medium text-gold-ink hover:underline">
             + Split payment
           </button>
         )}
@@ -575,7 +565,6 @@ function RefundModal({ resId, max, onClose }: { resId: string; max: number; onCl
   const [amount, setAmount] = useState(String(max || ''))
   const [method, setMethod] = useState<PayMethod>('Bank transfer')
   const [reason, setReason] = useState('')
-  const [ref, setRef] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string>()
   return (
@@ -592,7 +581,7 @@ function RefundModal({ resId, max, onClose }: { resId: string; max: number; onCl
             variant="danger"
             disabled={!Number(amount) || reason.length < 3 || (needs && pin.length < 4)}
             onClick={async () => {
-              const r = await run('folio.refund', { resId, amount: Number(amount), method, reason, ref: ref || undefined, pin: needs ? pin : undefined })
+              const r = await run('folio.refund', { resId, amount: Number(amount), method, reason, pin: needs ? pin : undefined })
               if (!r.ok) return setError(r.error)
               toast.success('Refund recorded', `${naira(Number(amount))} by ${method}`)
               onClose()
@@ -610,7 +599,7 @@ function RefundModal({ resId, max, onClose }: { resId: string; max: number; onCl
           </Field>
           <Field label="Method">
             <Select value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}>
-              {(['Bank transfer', 'Cash', 'Card', 'Paystack'] as PayMethod[]).map((m) => (
+              {MANUAL_METHODS.map((m) => (
                 <option key={m}>{m}</option>
               ))}
             </Select>
@@ -618,9 +607,6 @@ function RefundModal({ resId, max, onClose }: { resId: string; max: number; onCl
         </div>
         <Field label="Reason">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Early departure, overpayment" />
-        </Field>
-        <Field label="Reference">
-          <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Transfer reference" />
         </Field>
         <PinField pin={pin} setPin={setPin} error={error} needed={needs} approvalLabel="refunds" />
       </div>

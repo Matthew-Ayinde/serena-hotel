@@ -254,7 +254,7 @@ export const emails = {
   preArrival(hotel: HotelProfile, d: { first: string; code: string; checkIn: string; portalUrl: string }): Omit<Mail, 'to'> {
     return {
       subject: `See you soon · ${d.code}`,
-      html: layout(hotel, `See you soon, ${esc(d.first)}`, p(`Your stay begins on ${fmtDate(d.checkIn, 'EEEE d MMMM')}. Save time at the desk by checking in online: add your arrival time and ID details, and tell us about any requests.`) + button(d.portalUrl, 'Check in online') + p(`Airport pickup can be arranged from the same page.`)),
+      html: layout(hotel, `See you soon, ${esc(d.first)}`, p(`Your stay begins on ${fmtDate(d.checkIn, 'EEEE d MMMM')}. Save time at the desk by checking in online: add your arrival time and tell us about any requests.`) + button(d.portalUrl, 'Check in online') + p(`Airport pickup can be arranged from the same page.`)),
       text: plain([`Check in online: ${d.portalUrl}`]),
     }
   },

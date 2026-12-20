@@ -1,5 +1,6 @@
 'use client'
 
+import { MANUAL_METHODS } from '@/lib/types'
 import { Check, CircleAlert, CircleCheck, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
@@ -63,7 +64,6 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
   const [manualRate, setManualRate] = useState('')
   const [deposit, setDeposit] = useState('')
   const [method, setMethod] = useState<PayMethod>('Cash')
-  const [ref, setRef] = useState('')
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -134,7 +134,7 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
       rate: manualRate ? rate : undefined,
       eta: eta || undefined,
       notes: notes || undefined,
-      payment: dep > 0 ? { method, amount: dep, ref: ref || undefined } : undefined,
+      payment: dep > 0 ? { method, amount: dep } : undefined,
     })
     setBusy(false)
     if (!res.ok) return toast.error('Booking not saved', res.error)
@@ -399,20 +399,13 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
               </div>
             </Field>
             {dep > 0 && (
-              <>
                 <Field label="Method">
                   <Select value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}>
-                    {(['Cash', 'Card', 'Bank transfer', 'Mobile money'] as PayMethod[]).map((m) => (
+                    {MANUAL_METHODS.map((m) => (
                       <option key={m}>{m}</option>
                     ))}
                   </Select>
                 </Field>
-                {method !== 'Cash' && (
-                  <Field label="Reference">
-                    <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Transfer or POS ref." />
-                  </Field>
-                )}
-              </>
             )}
           </div>
         </aside>

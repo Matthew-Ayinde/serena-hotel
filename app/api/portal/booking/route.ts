@@ -15,7 +15,7 @@ export const GET = handle(async () => {
   await sweepHolds()
   const db = await getDb()
   const settings = (await getSettings()) as Settings
-  const res = out<Reservation>(await db.collection('reservations').findOne({ _id: resId as never }, { projection: { signature: 0, idFile: 0 } }))
+  const res = out<Reservation>(await db.collection('reservations').findOne({ _id: resId as never }, { projection: { signature: 0, idFile: 0, 'preCheckIn.idType': 0, 'preCheckIn.idNumber': 0 } }))
   if (!res) return bad('Booking not found.', 404)
   const [guest, type, charges, payments, survey] = await Promise.all([
     db.collection('guests').findOne({ _id: res.guestId as never }, { projection: { firstName: 1, lastName: 1, email: 1, phone: 1 } }).then((g) => out<Guest>(g)),

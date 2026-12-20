@@ -28,6 +28,20 @@ test.each([true, false])('34 physical rooms with sample data %s', async sample =
   else expect(['CLS','DLX','SDX','EDX','EXS'].map(t => available.filter(r => r.typeId === t).length)).toEqual([11,10,7,2,2])
 })
 
+test('check-in accepts only manual payments and drops obsolete fields', () => {
+  const { schema } = frontdeskCommands['reservation.checkIn']
+  const stay = { id: 'booking', roomId: 'r101', keyCards: 1 }
+  expect(schema.parse(stay)).toEqual(stay)
+  for (const method of ['Card', 'Cash', 'Bank transfer']) {
+    const payment = { method, amount: 100 }
+    expect(schema.parse({ ...stay, signature: 'old', idNumber: '1234', payment: { ...payment, ref: 'old' } }))
+      .toEqual({ ...stay, payment })
+  }
+  for (const method of ['Mobile money', 'Paystack']) {
+    expect(schema.safeParse({ ...stay, payment: { method, amount: 100 } }).success).toBe(false)
+  }
+})
+
 test('manual issue requires the current room, stay and count', async () => {
   const cmd = frontdeskCommands['reservation.recordCard']
   const stay = { roomId: 'r101', status: 'checked_in', keyCards: 0, cardRevision: 0 }

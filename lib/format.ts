@@ -31,5 +31,3 @@ export const initialsOf = (name: string) =>
     .join('')
 
 export const fullName = (g: { firstName: string; lastName: string } | undefined) => (g ? `${g.firstName} ${g.lastName}` : 'Unknown guest')
-
-export const maskId = (value?: string) => (value ? `···${value.slice(-4)}` : '')

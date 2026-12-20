@@ -371,20 +371,19 @@ export const portalCommands = {
 
   'portal.precheckin': def({
     roles: ['manager'],
-    schema: z.object({ resId: z.string(), eta: z.string().max(5), idType: z.string().max(40), idNumber: z.string().min(4).max(40), requests: z.string().max(600).optional(), pickup: z.boolean().optional() }),
+    schema: z.object({ resId: z.string(), eta: z.string().max(5), requests: z.string().max(600).optional(), pickup: z.boolean().optional() }),
     async run(ctx, p) {
       const res = await getRes(ctx, p.resId)
       if (res.status !== 'confirmed') fail('Online check-in is only for upcoming stays.')
       if (res.checkIn > shift(ctx.today, 7)) fail('Online check-in opens 7 days before arrival.')
       if (holdActive(res)) fail('Please complete your payment first. Online check-in opens once your reservation is secured.')
-      await ctx.tx.set('reservations', p.resId, { eta: p.eta, preCheckIn: { at: nowISO(), eta: p.eta, idType: p.idType, idNumber: p.idNumber, requests: p.requests } })
-      await ctx.tx.set('guests', res.guestId, { idType: p.idType, idNumber: p.idNumber })
+      await ctx.tx.set('reservations', p.resId, { eta: p.eta, preCheckIn: { at: nowISO(), eta: p.eta, requests: p.requests } })
       if (p.pickup) {
         const prices = await webExtraPrices(ctx)
         await ctx.tx.insert('charges', { id: `c_${Date.now()}`, resId: p.resId, date: res.checkIn, time: nowISO(), dept: 'Transport', desc: WEB_EXTRAS.pickup.label, amount: prices.pickup, by: 'web' })
       }
       if (p.requests) await ctx.tx.insert('requests', { id: `rq_${Date.now()}`, resId: p.resId, guestName: 'Online check-in', kind: 'Request', dept: 'Front desk', text: p.requests, status: 'open', priority: 'normal', createdAt: nowISO(), createdBy: 'web' })
-      ctx.log('Front desk', 'Online check-in', `ETA ${p.eta} · ${p.idType} on file${p.pickup ? ' · airport pickup added' : ''}${p.requests ? ' · requests noted' : ''}`, res.code, 'web')
+      ctx.log('Front desk', 'Online check-in', `ETA ${p.eta}${p.pickup ? ' · airport pickup added' : ''}${p.requests ? ' · requests noted' : ''}`, res.code, 'web')
     },
   }),
 

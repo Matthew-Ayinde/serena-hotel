@@ -70,11 +70,11 @@ export async function loadSync(role: Role, settings: Settings, since: number) {
       : { $or: [{ status: 'checked_in' },
           ...(canAccess(settings.permissions, role, '/staff/front-desk') ? [{ status: 'checked_out', cardReturn: 'follow-up' }] : []),
           { status: 'confirmed', checkIn: { $lte: shift(bd, 60) } }, { checkOut: { $gte: shift(bd, -7) }, status: { $nin: ['confirmed', 'checked_in'] } }] }
-    const reservations = outAll<{ id: string; guestId: string }>(await db.collection('reservations').find(resFilter, { projection: { signature: 0 } }).toArray())
+    const reservations = outAll<{ id: string; guestId: string }>(await db.collection('reservations').find(resFilter, { projection: { signature: 0, idFile: 0, 'preCheckIn.idType': 0, 'preCheckIn.idNumber': 0 } }).toArray())
     result.reservations = reservations
     if (keep.has('guests')) {
       const guestFilter = delta ? { $or: [{ _u: { $gt: cutoff } }, { _id: { $in: [...new Set(reservations.map((r) => r.guestId))] as never[] } }] } : { _id: { $in: [...new Set(reservations.map((r) => r.guestId))] as never[] } }
-      result.guests = outAll(await db.collection('guests').find(guestFilter).toArray())
+      result.guests = outAll(await db.collection('guests').find(guestFilter, { projection: { idType: 0, idNumber: 0 } }).toArray())
     }
     if (keep.has('charges') || keep.has('payments')) {
       const ids = reservations.map((r) => r.id)

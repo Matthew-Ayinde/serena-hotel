@@ -5,7 +5,6 @@ import Image from '@/components/site/hotel-image'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Callout, Checkbox, Field, Input, Select, Spinner, Textarea, cn } from '@/components/ui'
-import { ID_TYPES } from '@/lib/defaults'
 import { fmtDate, nightsBetween, shift } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
 import { clock, stayTerms } from '@/lib/policies'
@@ -243,20 +242,18 @@ export function GuestPortal() {
 }
 
 function CheckinPanel({ busy, onClose, onSubmit }: { busy: boolean; onClose: () => void; onSubmit: (p: Record<string, unknown>) => void }) {
-  const [f, setF] = useState({ eta: '14:00', idType: ID_TYPES[0]!, idNumber: '', requests: '', pickup: false })
+  const [f, setF] = useState({ eta: '14:00', requests: '', pickup: false })
   return (
     <div className="mt-6 rounded-[22px] border border-line bg-surface p-6">
       <h3 className="font-display text-[28px]">Check in online</h3>
-      <p className="mt-1 text-[14px] text-ink-2">Save time at the desk. Bring the same ID with you.</p>
+      <p className="mt-1 text-[14px] text-ink-2">Share your arrival time and any special requests.</p>
       <div className="grid-cols-1 mt-5 grid gap-4 sm:grid-cols-3">
         <Field label="Arrival time"><Select value={f.eta} onChange={(e) => setF({ ...f, eta: e.target.value })} className="h-11">{['13:00', '14:00', '15:00', '17:00', '19:00', '21:00', '23:00'].map((t) => <option key={t}>{t}</option>)}</Select></Field>
-        <Field label="ID document"><Select value={f.idType} onChange={(e) => setF({ ...f, idType: e.target.value })} className="h-11">{ID_TYPES.map((t) => <option key={t}>{t}</option>)}</Select></Field>
-        <Field label="ID number"><Input value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: e.target.value })} className="h-11" /></Field>
       </div>
       <Field label="Requests" className="mt-4"><Textarea rows={2} value={f.requests} onChange={(e) => setF({ ...f, requests: e.target.value })} placeholder="High floor, extra pillows, celebrating something…" /></Field>
       <Checkbox className="mt-4" checked={f.pickup} onChange={(v) => setF({ ...f, pickup: v })} label="Add an airport pickup (added to your bill)" />
       <div className="mt-5 flex gap-2">
-        <button type="button" disabled={busy || f.idNumber.trim().length < 4} onClick={() => onSubmit(f)} className={cn(btn, 'bg-gold text-on-gold hover:bg-gold-hover')}>{busy && <Spinner />}Complete online check-in</button>
+        <button type="button" disabled={busy} onClick={() => onSubmit(f)} className={cn(btn, 'bg-gold text-on-gold hover:bg-gold-hover')}>{busy && <Spinner />}Complete online check-in</button>
         <button type="button" onClick={onClose} className={cn(btn, 'border border-line-strong')}>Close</button>
       </div>
     </div>

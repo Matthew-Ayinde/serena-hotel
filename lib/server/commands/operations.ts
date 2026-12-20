@@ -1,3 +1,4 @@
+import { MANUAL_METHODS } from '@/lib/types'
 import 'server-only'
 import { z } from 'zod'
 import { lagosTime, nowISO } from '../../dates'
@@ -223,7 +224,7 @@ export const operationsCommands = {
 
   'pos.settle': def({
     screens: ['pos'],
-    schema: z.object({ id: z.string(), payments: z.array(z.object({ method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']), amount: z.number().int().positive() })).min(1).max(4) }),
+    schema: z.object({ id: z.string(), payments: z.array(z.object({ method: z.enum(MANUAL_METHODS), amount: z.number().int().positive() })).min(1).max(4) }),
     async run(ctx, { id, payments }) {
       const t = await mustGet<PosTicket>(ctx, 'tickets', id, 'Check')
       if (t.status !== 'open') fail('This check is already closed.')

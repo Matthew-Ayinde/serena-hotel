@@ -210,9 +210,11 @@ export default function Inventory() {
   )
 }
 
-function MoveModal({ item, onClose, onDone }: { item: StockItem; onClose: () => void; onDone: () => void }) {
+type BarItem = Pick<StockItem, "id" | "name" | "unit" | "par" | "onHand" | "store">
+
+function MoveModal({ item, onClose, onDone, bar = false }: { item: BarItem; bar?: boolean; onClose: () => void; onDone: () => void }) {
   const run = useHotel((s) => s.run)
-  const [kind, setKind] = useState<'Received' | 'Issue' | 'Transfer' | 'Wastage' | 'Count'>('Issue')
+  const [kind, setKind] = useState<'Received' | 'Issue' | 'Transfer' | 'Wastage' | 'Count'>(bar ? 'Received' : 'Issue')
   const [qty, setQty] = useState('')
   const [toStore, setToStore] = useState<StoreName>(STORES.find((s) => s !== item.store)!)
   const [note, setNote] = useState('')
@@ -247,7 +249,7 @@ function MoveModal({ item, onClose, onDone }: { item: StockItem; onClose: () => 
           <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             <option value="Issue">Issue to a department</option>
             <option value="Received">Received (no purchase order)</option>
-            <option value="Transfer">Transfer to another store</option>
+            {!bar && <option value="Transfer">Transfer to another store</option>}
             <option value="Wastage">Wastage / spoilage</option>
             <option value="Count">Stock count (set the counted quantity)</option>
           </Select>
@@ -272,7 +274,7 @@ function MoveModal({ item, onClose, onDone }: { item: StockItem; onClose: () => 
   )
 }
 
-function EditStock({ item, onClose, onDone }: { item: Partial<StockItem>; onClose: () => void; onDone: () => void }) {
+function EditStock({ item, onClose, onDone, bar = false }: { bar?: boolean; item: Partial<StockItem>; onClose: () => void; onDone: () => void }) {
   const run = useHotel((s) => s.run)
   const [f, setF] = useState(item)
   return (
@@ -287,7 +289,9 @@ function EditStock({ item, onClose, onDone }: { item: Partial<StockItem>; onClos
             variant="primary"
             disabled={!f.name}
             onClick={async () => {
-              const r = await run('entity.save', { entity: 'stock', id: item.id, data: { name: f.name, store: f.store, unit: f.unit, par: Number(f.par) || 0, cost: Number(f.cost) || 0, supplier: f.supplier ?? '', category: f.category || undefined } })
+              const r = bar
+                ? await run('bar.saveStock', { id: item.id, name: f.name, unit: f.unit, par: Number(f.par) || 0 })
+                : await run('entity.save', { entity: 'stock', id: item.id, data: { name: f.name, store: f.store, unit: f.unit, par: Number(f.par) || 0, cost: Number(f.cost) || 0, supplier: f.supplier ?? '', category: f.category || undefined } })
               if (!r.ok) return toast.error('Not saved', r.error)
               toast.success('Stock item saved', item.id ? undefined : 'Choose Move → Stock count to enter the opening quantity.')
               onDone()
@@ -304,7 +308,7 @@ function EditStock({ item, onClose, onDone }: { item: Partial<StockItem>; onClos
           <Input value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </Field>
         <Field label="Store">
-          <Select value={f.store} onChange={(e) => setF({ ...f, store: e.target.value as StoreName })}>
+          <Select disabled={bar} value={f.store} onChange={(e) => setF({ ...f, store: e.target.value as StoreName })}>
             {STORES.map((s) => (
               <option key={s}>{s}</option>
             ))}
@@ -316,12 +320,14 @@ function EditStock({ item, onClose, onDone }: { item: Partial<StockItem>; onClos
         <Field label="Par level">
           <Input inputMode="numeric" value={f.par ?? ''} onChange={(e) => setF({ ...f, par: Number(e.target.value.replace(/\D/g, '')) })} />
         </Field>
+        {!bar && <>
         <Field label="Unit cost (₦)">
           <Input inputMode="numeric" value={f.cost ?? ''} onChange={(e) => setF({ ...f, cost: Number(e.target.value.replace(/\D/g, '')) })} />
         </Field>
         <Field label="Supplier">
           <Input value={f.supplier ?? ''} onChange={(e) => setF({ ...f, supplier: e.target.value })} />
         </Field>
+        </>}
       </div>
     </Modal>
   )
@@ -430,12 +436,53 @@ function ReceiveModal({ po, onClose, onDone }: { po: PurchaseOrder; onClose: () 
   )
 }
 
-function MenuEditor({ stock }: { stock: StockItem[] }) {
-  const menu = useHotel((s) => s.menu)
+export function BarManager({ onBack }: { onBack: () => void }) {
+  const { data, reload, error } = useQuery<{ stock: BarItem[] }>({ type: 'barStock' })
+  const [tab, setTab] = useState<'menu' | 'stock'>('menu')
+  const [edit, setEdit] = useState<Partial<BarItem> | null>(null)
+  const [move, setMove] = useState<BarItem | null>(null)
+  const stock = data?.stock ?? []
+  return (
+    <div className="mx-auto max-w-[1200px]">
+      <PageHeader title="Manage bar" description="Set drink prices, update availability and track supplies in the bar store."
+        actions={<Button onClick={onBack}>Back to till</Button>} />
+      <Tabs className="mb-4" value={tab} onChange={setTab} items={[
+        { value: 'menu', label: 'Menu & recipes' }, { value: 'stock', label: 'Bar stock', count: stock.length },
+      ]} />
+      {error ? <p role="alert">{error} <Button onClick={reload}>Retry</Button></p>
+        : !data ? <p>Loading bar stock…</p>
+        : tab === 'menu' ? <MenuEditor bar stock={stock} />
+        : <Panel title="Bar stock" icon={BoxesIcon} subtitle="Use Move to record deliveries, issues, wastage or a stock count."
+            actions={<Button variant="primary" onClick={() => setEdit({ store: 'Bar store', unit: 'bottle', par: 0 })}><Plus className="size-4" />Add stock item</Button>}>
+            {!stock.length && <p className="p-4 text-sm">Add a bottle or ingredient here, then link it to a drink in Menu & recipes.</p>}
+            {stock.length > 0 && <Table>
+              <thead><tr><Th>Item</Th><Th>On hand</Th><Th>Par level</Th><Th>Actions</Th></tr></thead>
+              <tbody>{stock.map(item => (
+                <tr key={item.id}>
+                  <Td className="font-medium">{item.name}</Td>
+                  <Td>{item.onHand} {item.unit} {item.onHand < item.par && <Badge tone="warn">Low</Badge>}</Td>
+                  <Td>{item.par}</Td>
+                  <Td><div className="flex gap-2">
+                    <Button size="sm" onClick={() => setEdit(item)}>Edit</Button>
+                    <Button size="sm" onClick={() => setMove(item)}>Move</Button>
+                  </div></Td>
+                </tr>
+              ))}</tbody>
+            </Table>}
+          </Panel>}
+      {edit && <EditStock bar item={edit} onClose={() => setEdit(null)} onDone={reload} />}
+      {move && <MoveModal bar item={move} onClose={() => setMove(null)} onDone={reload} />}
+    </div>
+  )
+}
+
+function MenuEditor({ stock, bar = false }: { stock: BarItem[]; bar?: boolean }) {
+  const all = useHotel((s) => s.menu)
+  const menu = bar ? all.filter((m) => m.station === 'Bar') : all
   const run = useHotel((s) => s.run)
   const [edit, setEdit] = useState<Partial<MenuItem> | null>(null)
   return (
-    <Panel icon={ChefHatIcon} title="Menu & recipes" subtitle="Prices shown on the till. Recipes deduct ingredients from stock when an item is sold." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ station: 'Kitchen', category: 'Mains', active: true, price: 0, recipe: [] })}><Plus className="size-3.5" />Add item</Button>}>
+    <Panel icon={ChefHatIcon} title={bar ? "Bar menu" : "Menu & recipes"} subtitle="Prices shown on the till. Recipes deduct ingredients from stock when an item is sold." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ station: bar ? 'Bar' : 'Kitchen', category: bar ? 'Drinks' : 'Mains', active: true, price: 0, recipe: [] })}><Plus className="size-3.5" />Add item</Button>}>
       {!menu.length && <p className="p-4 text-sm">Use Add item to set a price and station. Select Available on the till to start taking orders.</p>}
       <Table minWidth={720}>
         <thead>
@@ -451,11 +498,11 @@ function MenuEditor({ stock }: { stock: StockItem[] }) {
         <tbody>
           {[...menu].sort((a, b) => a.category.localeCompare(b.category)).map((m) => (
             <tr key={m.id} className={cn(!m.active && 'opacity-50')}>
-              <Td className="font-medium">{m.name}</Td>
+              <Td className="font-medium">{m.name}{!m.active && <span className="ml-2 text-xs">Off till</span>}</Td>
               <Td>{m.category}</Td>
               <Td>{m.station}</Td>
               <Td align="right">{naira(m.price)}</Td>
-              <Td className="text-xs text-ink-3">{m.recipe?.map((r) => `${r.qty} × ${stock.find((s) => s.id === r.stockId)?.name ?? r.stockId}`).join(', ') || '—'}</Td>
+              <Td className="text-xs text-ink-3">{m.recipe?.map((r) => `${r.qty} × ${stock.find((s) => s.id === r.stockId)?.name ?? (bar ? 'Other store' : r.stockId)}`).join(', ') || '—'}</Td>
               <Td className="text-right">
                 <Button size="sm" variant="ghost" onClick={() => setEdit(m)}>
                   Edit
@@ -496,7 +543,7 @@ function MenuEditor({ stock }: { stock: StockItem[] }) {
               <Input value={edit.category ?? ''} onChange={(e) => setEdit({ ...edit, category: e.target.value })} />
             </Field>
             <Field label="Station">
-              <Select value={edit.station} onChange={(e) => setEdit({ ...edit, station: e.target.value as MenuItem['station'] })}>
+              <Select disabled={bar} value={edit.station} onChange={(e) => setEdit({ ...edit, station: e.target.value as MenuItem['station'] })}>
                 <option>Kitchen</option>
                 <option>Bar</option>
               </Select>
@@ -510,6 +557,7 @@ function MenuEditor({ stock }: { stock: StockItem[] }) {
             <div key={i} className="mt-2 grid grid-cols-[1fr_90px_auto] gap-2">
               <Select value={r.stockId} onChange={(e) => setEdit({ ...edit, recipe: edit.recipe!.map((x, j) => (j === i ? { ...x, stockId: e.target.value } : x)) })}>
                 <option value="">Choose ingredient</option>
+                {bar && r.stockId && !stock.some(s => s.id === r.stockId) && <option value={r.stockId}>Other store</option>}
                 {stock.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.unit})
@@ -522,7 +570,7 @@ function MenuEditor({ stock }: { stock: StockItem[] }) {
               </Button>
             </div>
           ))}
-          {!stock.length && <p className="text-sm">Add stock under Stock levels before linking ingredients. You can save the menu item without a recipe.</p>}
+          {!stock.length && <p className="text-sm">Add stock under {bar ? 'Bar stock' : 'Stock levels'} before linking ingredients. You can save the menu item without a recipe.</p>}
           <button type="button" disabled={!stock.length} className="mt-2 text-xs font-medium text-gold-ink hover:underline disabled:opacity-50" onClick={() => setEdit({ ...edit, recipe: [...(edit.recipe ?? []), { stockId: '', qty: 1 }] })}>
             + Add ingredient
           </button>

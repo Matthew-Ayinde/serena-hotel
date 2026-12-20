@@ -78,7 +78,10 @@ export const newReservationSchema = z.object({
   groupId: z.string().optional(),
   agent: z.string().max(80).optional(),
 })
-export type NewReservationInput = z.infer<typeof newReservationSchema>
+type ManualReservation = z.infer<typeof newReservationSchema>
+export type NewReservationInput = Omit<ManualReservation, 'payment'> & {
+  payment?: ManualReservation['payment'] | { method: 'Paystack'; amount: number; ref: string }
+}
 
 /** Shared by the staff app and the public booking engine (`web: true`). */
 /** Signed link that lets the guest pay without signing in. Valid a little beyond the hold itself. */

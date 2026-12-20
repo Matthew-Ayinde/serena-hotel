@@ -79,8 +79,6 @@ export interface Guest {
   marketing?: boolean
   notes?: string
   anonymised?: boolean
-  idType?: string
-  idNumber?: string
   loyaltyPoints?: number
   /** Lifetime folio totals (incl. taxes) of completed stays in this system. */
   spend?: number
@@ -124,8 +122,6 @@ export interface Reservation {
   createdBy: string
   checkedInAt?: string
   checkedOutAt?: string
-  signature?: string
-  idFile?: string
   /** Business dates whose room charge has been posted by night audit. */
   postedNights: string[]
   invoiceNo?: string
@@ -138,7 +134,7 @@ export interface Reservation {
   cardRevision?: number
   cardsForCurrentStayDetails?: number
   cardReturn?: 'returned' | 'follow-up' | 'none' | 'loss-reported'
-  preCheckIn?: { at: string; eta?: string; idType?: string; idNumber?: string; requests?: string }
+  preCheckIn?: { at: string; eta?: string; requests?: string }
   surveySent?: boolean
   /**
    * An unpaid booking that holds a room until `until`. `checkout` marks the short hold taken while
@@ -179,8 +175,9 @@ export interface Charge {
   void?: { reason: string; by: string; approvedBy: string; at: string }
 }
 
-export type PayMethod = 'Cash' | 'Card' | 'Bank transfer' | 'Mobile money' | 'Paystack'
-export const PAY_METHODS: PayMethod[] = ['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']
+export const MANUAL_METHODS = ['Card', 'Cash', 'Bank transfer'] as const
+export type PayMethod = (typeof MANUAL_METHODS)[number] | 'Paystack' | 'Mobile money'
+export const PAY_METHODS: PayMethod[] = [...MANUAL_METHODS, 'Paystack']
 
 export interface Payment {
   id: string

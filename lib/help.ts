@@ -102,7 +102,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     mission: 'You are the guest’s first and last impression. You take bookings, check guests in and out, keep their bills right, and make sure every request reaches the right team.',
     responsibilities: [
       'Create reservations and walk-ins',
-      'Check guests in: ID, room, deposit and signature',
+      'Check guests in: guest details, room and payment',
       'Post charges and take payments on guest folios',
       'Check guests out with a settled bill',
       'Log guest requests and complaints and follow them up',
@@ -408,10 +408,10 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         when: 'When the guest arrives at the desk',
         steps: [
           'On **Arrivals**, find the guest (search by guest, booking or room) and click **Check in**',
-          '**Guest & ID**: confirm phone and email, choose the **ID document**, type the **ID number** and upload a photo of the ID',
-          '**Room**: pick a clean or inspected room. Tick **Show upgrades** to offer a better room type',
-          '**Payment & signature**: enter **Collect now (₦)**, choose the **Method**, add the **Reference** for card or transfer',
-          'Set the number of **Key cards**, tick that the guest accepts hotel policies, and have the guest sign',
+          '**Guest**: confirm phone and email',
+          '**Room**: pick a clean or inspected room. of the booked type',
+          '**Payment**: enter **Collect now (₦)**, choose the **Method**',
+          'Set the number of **Key cards**, tick that the guest accepts hotel policies',
           'Finish. The room shows as occupied and housekeeping and the calendar update',
         ],
         tip: 'A guest who has not been assigned a room can still be checked in: you pick the room in step 2.',
@@ -471,7 +471,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
           'Choose **Returning guest** (search by name, phone or email) or **New guest**',
           'Set **Check-in**, **Check-out**, **Adults**, **Children**, **Room type**, **Room** and **Rate plan**',
           'Set the **Source**. Enter an **Agreed rate** only if a different price was negotiated',
-          'If the guest paid a deposit, enter **Deposit received**, **Method** and **Reference**',
+          'If the guest paid a deposit, enter **Deposit received** and **Method**',
           'Save. The guest gets a confirmation email',
         ],
         tip: 'The system won’t let two bookings share a room on the same night, even when two people book at the same moment.',
@@ -520,7 +520,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'pay',
         title: 'Take a payment (including split payments)',
-        steps: ['Click **Take payment**', 'Enter the **Amount (₦)**, **Method** and **Reference** (POS approval code or transfer reference)', 'Add another row to split across methods, e.g. part cash, part card', 'Click **Take payment**'],
+        steps: ['Click **Take payment**', 'Enter the **Amount (₦)** and **Method**', 'Add another row to split across methods, e.g. part cash, part card', 'Click **Take payment**'],
       },
       {
         id: 'void',
@@ -678,6 +678,16 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     ],
     tasks: [
       {
+        id: 'manage-bar',
+        title: 'Manage drinks and bar stock',
+        steps: [
+          'Select **Manage bar**. Your current check stays open.',
+          'Under **Bar stock**, add a stock item and use **Move** to record the opening count, deliveries or wastage.',
+          'Under **Menu & recipes**, add or edit a drink. Set its price, category and the quantity of each ingredient used per sale.',
+          'Clear **Available on the till** to pause sales of a drink. Save and choose **Back to till**.',
+        ],
+      },
+      {
         id: 'order',
         title: 'Take an order',
         steps: ['Choose the outlet and enter the **Table number**', 'Tap menu items to add them. Use **More** / **Less** to change quantities', 'Tap **Send order** to send it to the kitchen or bar'],
@@ -786,7 +796,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'expense',
         title: 'Record an expense',
-        steps: ['Open **Expenses** and fill in **Record an expense**', 'Enter **Date**, **Category**, **Description**, **Supplier**, **Amount (₦)**, **Paid by** and **Reference**', 'Save'],
+        steps: ['Open **Expenses** and fill in **Record an expense**', 'Enter **Date**, **Category**, **Description**, **Supplier**, **Amount (₦)**, **Paid by**', 'Save'],
       },
       {
         id: 'recon',
@@ -983,7 +993,7 @@ export const FLOWS: { id: string; title: string; summary: string; stages: FlowSt
     stages: [
       { id: 'book', label: 'Booked', body: 'Created from the website, a phone call, an OTA or a walk-in. Shows on the calendar as Confirmed. The guest gets a confirmation email, and two days before arrival an online check-in link.', who: 'Front office · website', href: '/staff/reservations' },
       { id: 'arrive', label: 'Arriving', body: 'Appears in today’s Arrivals. Housekeeping prioritises the room. A balance due on arrival is highlighted.', who: 'Front office · housekeeping', href: '/staff/front-desk' },
-      { id: 'in', label: 'In house', body: 'Checked in with ID, signature and deposit. Charges from the restaurant, minibar and spa land on the folio. The night audit posts the room charge each night.', who: 'Every department', href: '/staff/front-desk?tab=inhouse' },
+      { id: 'in', label: 'In house', body: 'The guest has checked in. Charges from the restaurant, minibar and spa land on the folio. The night audit posts the room charge each night.', who: 'Every department', href: '/staff/front-desk?tab=inhouse' },
       { id: 'settle', label: 'Settling', body: 'On the departure day the folio is reviewed and paid. Check-out is blocked until the balance is zero.', who: 'Front office', href: '/staff/front-desk?tab=departures' },
       { id: 'out', label: 'Checked out', body: 'The final invoice is issued, loyalty points are added and a survey is sent. The room turns dirty and a cleaning task appears.', who: 'Front office → housekeeping' },
       { id: 'feedback', label: 'Feedback', body: 'Survey scores appear in Guests → Feedback and on the dashboard. A score of 3 or less opens a complaint.', who: 'Management', href: '/staff/guests' },

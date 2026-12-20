@@ -1,3 +1,4 @@
+import { MANUAL_METHODS } from '@/lib/types'
 import 'server-only'
 import { z } from 'zod'
 import { dateRange, fmtDate, lagosTime, nightsBetween, nowISO } from '../../dates'
@@ -141,9 +142,8 @@ export interface PaymentInput {
 }
 
 export const paymentSchema = z.object({
-  method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']),
+  method: z.enum(MANUAL_METHODS),
   amount: z.number().finite(),
-  ref: z.string().max(80).optional(),
 })
 
 export async function recordPayments(ctx: Ctx, res: Reservation, items: PaymentInput[], by = ctx.user.id) {

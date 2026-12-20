@@ -179,8 +179,8 @@ export async function seedDatabase(db: Db) {
       return guest
     }
     // Story guests first.
-    const vip = mkGuest({ firstName: 'Folake', lastName: 'Adebayo', phone: '+234 803 990 1146', email: 'folake@adebayoarchitects.com', vip: true, stays: 8, preferences: ['Executive Suite', 'Fresh fruit in room', 'Feather-free pillows'], idType: 'International passport', idNumber: 'A11938205' })
-    const dupA = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '+234 809 774 1203', email: 'chiamaka@nwosulegal.com', vip: true, stays: 6, preferences: ['High floor', 'Still water on arrival'], idType: "Driver's licence", idNumber: 'LAG-AKW-77213' })
+    const vip = mkGuest({ firstName: 'Folake', lastName: 'Adebayo', phone: '+234 803 990 1146', email: 'folake@adebayoarchitects.com', vip: true, stays: 8, preferences: ['Executive Suite', 'Fresh fruit in room', 'Feather-free pillows'] })
+    const dupA = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '+234 809 774 1203', email: 'chiamaka@nwosulegal.com', vip: true, stays: 6, preferences: ['High floor', 'Still water on arrival'] })
     const dupB = mkGuest({ firstName: 'Chiamaka', lastName: 'Nwosu', phone: '0809 774 1203', email: 'chiamaka.nwosu@gmail.com', stays: 2, preferences: ['Extra towels'] })
     mkGuest({ firstName: 'Peter', lastName: 'Adamu', phone: '+234 807 115 6623', email: 'p.adamu@yahoo.com', stays: 1, blacklist: { reason: 'Left without settling a ₦145,000 bill (Room 206, March 2026)', at: '2026-03-14T09:30:00.000Z', by: 'u-gm' } })
     const corp = mkGuest({ firstName: 'Oluwaseun', lastName: 'Adeyemi', phone: '+234 806 553 0981', email: 'seun.adeyemi@kestrelenergy.ng', stays: 9, preferences: [] })
@@ -291,14 +291,14 @@ export async function seedDatabase(db: Db) {
           payments.push({ id: `p${payments.length + 1}`, resId: id, time: `${date}T11:20:00.000Z`, date, method, amount, ref, by })
         if (finalStatus === 'checked_out') {
           const method: PayMethod = source === 'Corporate' ? 'Bank transfer' : source === 'Website' ? 'Paystack' : pick(['Card', 'Cash', 'Bank transfer'] as PayMethod[])
-          payAt(checkOut, method, withTaxes(postedNet).total, method === 'Paystack' ? `PSK-T${88000000 + Math.floor(rand() * 999999)}` : method === 'Card' ? `POS-AUTH ${400000 + Math.floor(rand() * 99999)}` : undefined, method === 'Paystack' ? 'web' : 'u-fd')
+          payAt(checkOut, method, withTaxes(postedNet).total, method === 'Paystack' ? `PSK-T${88000000 + Math.floor(rand() * 999999)}` : undefined, method === 'Paystack' ? 'web' : 'u-fd')
           res.invoiceNo = `INV-${String(COUNTER_START.invoice + counters.invoice++).padStart(6, '0')}`
         } else if (source === 'Website') {
           payAt(shift(today, Math.min(inD, 0) - 2), 'Paystack', rand() < 0.5 ? fullStay : withTaxes(rate).total, `PSK-T${88000000 + Math.floor(rand() * 999999)}`, 'web')
         } else if (source === 'Walk-in' && finalStatus === 'checked_in') {
           payAt(checkIn, 'Cash', fullStay)
         } else if (source === 'Phone' && rand() < 0.6) {
-          payAt(shift(today, Math.min(inD, 0) - 1), pick(['Bank transfer', 'Card'] as PayMethod[]), Math.round(withTaxes(rate).total / 1000) * 1000, `TRF/${pick(['ZEN', 'GTB', 'ACC'])}/${10000 + Math.floor(rand() * 89999)}`)
+          payAt(shift(today, Math.min(inD, 0) - 1), pick(['Bank transfer', 'Card'] as PayMethod[]), Math.round(withTaxes(rate).total / 1000) * 1000)
         } else if ((source === 'Expedia' || source === 'Airbnb') && finalStatus !== 'confirmed') {
           payAt(checkIn, 'Card', fullStay, `VCC ${source}`)
         }

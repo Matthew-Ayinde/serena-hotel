@@ -219,8 +219,6 @@ export const STOCK_DEFAULT: Omit<StockItem, 'onHand'>[] = [
 
 export const EXPENSE_CATEGORIES = ['Food & beverage purchases', 'Utilities (power, diesel, water)', 'Salaries & wages', 'Repairs & maintenance', 'Marketing', 'OTA commission', 'Bank charges', 'Supplies', 'Rent & rates', 'Other']
 
-/** Valid government-issued ID, required from every guest at check-in. */
-export const ID_TYPES = ['National ID card (NIN)', "Driver's licence", 'International passport', "Voter's card", 'Residence permit', 'Other government-issued ID']
 
 export const INSPECTION_CHECKLIST = [
   'Bed made, linen fresh',

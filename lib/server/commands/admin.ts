@@ -31,8 +31,6 @@ const guestPatch = z.object({
   preferences: z.array(z.string().max(80)).max(30).optional(),
   notes: z.string().max(2000).optional(),
   marketing: z.boolean().optional(),
-  idType: z.string().max(40).optional(),
-  idNumber: z.string().max(40).optional(),
 })
 
 export const adminCommands = {
@@ -100,8 +98,6 @@ export const adminCommands = {
         stays: keep.stays + drop.stays,
         preferences: [...new Set([...keep.preferences, ...drop.preferences])],
         vip: !!(keep.vip || drop.vip),
-        idType: keep.idType ?? drop.idType,
-        idNumber: keep.idNumber ?? drop.idNumber,
         loyaltyPoints: (keep.loyaltyPoints ?? 0) + (drop.loyaltyPoints ?? 0),
         marketing: !!(keep.marketing || drop.marketing),
         notes: [keep.notes, drop.notes, `Merged with duplicate profile (${drop.email || drop.phone}).`].filter(Boolean).join('\n'),

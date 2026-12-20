@@ -1,24 +1,23 @@
 'use client'
 
-import { Camera, Check, TriangleAlert } from 'lucide-react'
+import { MANUAL_METHODS } from '@/lib/types'
+import { Check, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { openCardLock, UsbStatus } from './usb-status'
 import { Badge, Button, Checkbox, Field, Input, Select, cn } from '@/components/ui'
 import { freeRooms } from '@/lib/availability'
-import { ID_TYPES } from '@/lib/defaults'
 import { fmtDate, nightsBetween } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
 import { withTaxes } from '@/lib/pricing'
 import { isReady } from '@/lib/rooms'
 import type { PayMethod } from '@/lib/types'
 import { useFolio, useHotelProfile, useLookups, useSortedRooms, useTaxes, useToday } from '@/lib/client/hooks'
-import { compressImage, upload, useHotel } from '@/lib/client/store'
+import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
-import { SignaturePad } from './signature-pad'
 import { VipMark } from './status'
 
-const STEPS = ['Guest & ID', 'Room', 'Payment & signature']
+const STEPS = ['Guest', 'Room', 'Payment']
 
 export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClose: () => void; onDone?: () => void }) {
   const res = useHotel((s) => s.reservations.find((r) => r.id === resId))
@@ -33,18 +32,10 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
   const guest = res ? look.guest(res.guestId) : undefined
 
   const [step, setStep] = useState(0)
-  const [idType, setIdType] = useState(guest?.idType ?? ID_TYPES[0]!)
-  const [idNumber, setIdNumber] = useState(guest?.idNumber ?? res?.preCheckIn?.idNumber ?? '')
-  const [idPreview, setIdPreview] = useState<string>()
-  const [idFile, setIdFile] = useState<string>()
-  const [uploading, setUploading] = useState(false)
-  const [upgrades, setUpgrades] = useState(false)
   const [roomId, setRoomId] = useState(res?.roomId ?? '')
   const [collect, setCollect] = useState('')
   const [method, setMethod] = useState<PayMethod>('Card')
-  const [ref, setRef] = useState('')
   const [keys, setKeys] = useState(Math.min(2, res?.adults ?? 1))
-  const [signature, setSignature] = useState('')
   const [policy, setPolicy] = useState(false)
   const [tried, setTried] = useState<Record<number, boolean>>({})
   const [busy, setBusy] = useState(false)
@@ -52,21 +43,20 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
   const stayIn = res && res.checkIn < today ? today : (res?.checkIn ?? today)
   const options = useMemo(() => {
     if (!res) return []
-    const list = freeRooms(rooms, reservations, stayIn, res.checkOut, upgrades ? undefined : res.typeId, res.id)
+    const list = freeRooms(rooms, reservations, stayIn, res.checkOut, res.typeId, res.id)
     const rank = (hk: string) => (hk === 'inspected' ? 0 : hk === 'clean' ? 1 : 2)
     return list.sort((a, b) => rank(a.hk) - rank(b.hk) || a.number.localeCompare(b.number, undefined, { numeric: true }))
-  }, [rooms, reservations, res, upgrades, stayIn])
+  }, [rooms, reservations, res, stayIn])
 
   if (!res || !guest) return null
   const nights = nightsBetween(stayIn, res.checkOut)
-  const room = rooms.find((r) => r.id === roomId)
+  const room = options.find((r) => r.id === roomId)
   const stay = withTaxes(res.rate * nights + Math.max(0, totals.net), taxes)
   const expected = Math.max(0, stay.total - totals.paid)
 
   const errors: Record<number, string | null> = {
-    0: idNumber.trim().length < 4 ? 'Enter the document number' : null,
-    1: !roomId ? 'Select a room.' : null,
-    2: !signature ? 'Guest signature required.' : !policy ? 'Confirm the guest has accepted the policies.' : null,
+    1: !room ? 'Select a room.' : null,
+    2: !policy ? 'Confirm the guest has accepted the policies.' : null,
   }
 
   const next = () => {
@@ -81,7 +71,7 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
     if (errors[2]) return
     setBusy(true)
     const amount = Math.round(Number(collect) || 0)
-    const r = await run('reservation.checkIn', { id: res.id, roomId, idType, idNumber: idNumber.trim(), idFile, signature, keyCards: keys, payment: amount > 0 ? { method, amount, ref: ref || undefined } : undefined })
+    const r = await run('reservation.checkIn', { id: res.id, roomId, keyCards: keys, payment: amount > 0 ? { method, amount } : undefined })
     setBusy(false)
     if (!r.ok) return toast.error('Check-in failed', r.error)
     void openCardLock().then(opened => {
@@ -90,21 +80,6 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
     toast.success(`${guest.firstName} ${guest.lastName} checked in to Room ${room?.number}`, `${plural(keys, 'key card')} requested. Issue in CardLock and record each card in the folio.`)
     onClose()
     onDone?.()
-  }
-
-  const onIdFile = async (file?: File) => {
-    if (!file) return
-    setUploading(true)
-    try {
-      const dataUrl = await compressImage(file, 1400, 0.8)
-      setIdPreview(dataUrl)
-      const u = await upload(dataUrl, 'ids')
-      if (u.ok) setIdFile(u.url)
-      else toast.error('ID not uploaded', u.error)
-    } catch (e) {
-      toast.error('ID not uploaded', (e as Error).message)
-    }
-    setUploading(false)
   }
 
   return (
@@ -158,32 +133,7 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
               <Field label="Email">
                 <Input readOnly value={guest.email} className="bg-sunken" />
               </Field>
-              <Field label="ID document">
-                <Select value={idType} onChange={(e) => setIdType(e.target.value)}>
-                  {ID_TYPES.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="ID number" error={tried[0] ? errors[0] : undefined}>
-                <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder="e.g. A12345678" />
-              </Field>
             </div>
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-line-strong p-3 hover:bg-sunken">
-              {idPreview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={idPreview} alt="ID scan" className="h-16 w-24 rounded-md object-cover" />
-              ) : (
-                <span className="flex h-16 w-24 items-center justify-center rounded-md bg-sunken text-ink-3">
-                  <Camera className="size-5" />
-                </span>
-              )}
-              <span className="min-w-0 text-[13px]">
-                <span className="block font-medium">{uploading ? 'Uploading…' : idFile ? 'ID scan stored' : 'Upload or photograph ID'}</span>
-                <span className="block text-xs text-ink-3">{idFile ? 'Stored securely against the guest profile' : 'JPG or PNG · uses the tablet camera on mobile'}</span>
-              </span>
-              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onIdFile(e.target.files?.[0])} />
-            </label>
           </div>
           <div className="space-y-2 rounded-xl bg-sunken p-3 text-[13px]">
             <div className="flex justify-between"><span className="text-ink-3">Source</span>{res.source}</div>
@@ -199,15 +149,13 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
       {step === 1 && (
         <div>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[13px] text-ink-2">Free rooms for the whole stay · {upgrades ? 'all types' : look.typeName(res.typeId)}. Inspected and clean rooms are listed first.</p>
-            <Checkbox checked={upgrades} onChange={setUpgrades} label="Show upgrades" />
+            <p className="text-[13px] text-ink-2">Free rooms for the whole stay · {look.typeName(res.typeId)}. Inspected and clean rooms are listed first.</p>
           </div>
           <div className="grid max-h-[46dvh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-4">
             {options.map((r) => (
               <button key={r.id} type="button" onClick={() => setRoomId(r.id)} className={cn('rounded-xl border p-3 text-left transition-colors', roomId === r.id ? 'border-gold bg-gold-soft ring-2 ring-gold/30' : 'border-line hover:border-line-strong hover:bg-sunken')}>
                 <div className="flex items-center justify-between">
                   <span className="num text-lg font-semibold">{r.number}</span>
-                  {r.typeId !== res.typeId && <Badge tone="gold">Upgrade</Badge>}
                 </div>
                 <div className="mt-0.5 truncate text-xs text-ink-3">{look.typeName(r.typeId)} · Floor {r.floor}</div>
                 <div className="mt-2">
@@ -217,7 +165,7 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
                 </div>
               </button>
             ))}
-            {!options.length && <div className="col-span-full py-8 text-center text-[13px] text-ink-3">No free rooms of this type. Tick “Show upgrades”.</div>}
+            {!options.length && <div className="col-span-full py-8 text-center text-[13px] text-ink-3">No free rooms of this type.</div>}
           </div>
           {room && !isReady(room) && (
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-warn/25 bg-warn-soft px-3 py-2 text-[13px] text-warn">
@@ -239,13 +187,15 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
               <div className="flex justify-between py-0.5 text-ok"><span>Already paid</span><span className="num">{naira(-totals.paid)}</span></div>
               <div className="flex justify-between py-0.5 font-semibold"><span>Expected balance</span><span className="num">{naira(expected)}</span></div>
             </div>
+          </div>
+          <div className="space-y-3">
             <Field label="Collect now (₦)" hint="Deposit or full prepayment">
               <Input inputMode="numeric" value={collect} onChange={(e) => setCollect(e.target.value.replace(/\D/g, ''))} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Method">
                 <Select value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}>
-                  {(['Card', 'Cash', 'Bank transfer', 'Mobile money'] as PayMethod[]).map((m) => (
+                  {MANUAL_METHODS.map((m) => (
                     <option key={m}>{m}</option>
                   ))}
                 </Select>
@@ -259,15 +209,6 @@ export function CheckInModal({ resId, onClose, onDone }: { resId: string; onClos
               </Field>
             </div>
             <UsbStatus />
-            {method !== 'Cash' && (
-              <Field label="Reference">
-                <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="POS approval code or transfer reference" />
-              </Field>
-            )}
-          </div>
-          <div>
-            <div className="mb-1.5 text-xs font-medium text-ink-2">Registration card</div>
-            <SignaturePad onChange={setSignature} />
             <Checkbox className="mt-3" checked={policy} onChange={setPolicy} label={`Guest accepts hotel policies: check-out by ${hotel.checkOutTime}, no smoking in rooms, and incidental charges settled on departure.`} />
             {tried[2] && errors[2] && <p className="mt-2 text-xs text-danger">{errors[2]}</p>}
           </div>

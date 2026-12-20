@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Button, Field, Input, KeyValue, Select, Textarea } from '@/components/ui'
 import { fmtDate, fmtDateTime, nightsBetween } from '@/lib/dates'
-import { maskId, naira, plural } from '@/lib/format'
+import { naira, plural } from '@/lib/format'
 import { fmtDeadline, holdActive, timeLeft } from '@/lib/holds'
 import { stayQuote } from '@/lib/pricing'
 import { cancellationSummary, GROUP_MIN_ROOMS, GROUP_PENALTY_PERCENT, stayTerms } from '@/lib/policies'
@@ -141,11 +141,6 @@ function Drawer({ resId, onClose }: { resId: string; onClose: () => void }) {
               </KeyValue>
               <KeyValue label="Previous stays">{guest.stays}</KeyValue>
               {guest.loyaltyPoints ? <KeyValue label="Loyalty points">{guest.loyaltyPoints.toLocaleString('en-NG')}</KeyValue> : null}
-              {guest.idNumber && (
-                <KeyValue label="ID on file">
-                  {guest.idType} · {maskId(guest.idNumber)}
-                </KeyValue>
-              )}
             </dl>
             {guest.preferences.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">

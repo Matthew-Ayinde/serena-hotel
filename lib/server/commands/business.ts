@@ -1,3 +1,4 @@
+import { MANUAL_METHODS } from '@/lib/types'
 import 'server-only'
 import { z } from 'zod'
 import { fmtDate, nowISO } from '../../dates'
@@ -6,6 +7,8 @@ import type { Screen } from '../../permissions'
 import type { Module, PayrollRun, PurchaseOrder, ServiceBooking, ServiceItem, StaffUser, StockItem, StockMovement, StoreName } from '../../types'
 import { STORES } from '../../types'
 import { newId } from '../db'
+import { canAccess } from '../../permissions'
+import type { MenuItem } from '../../types'
 import { def, fail, getRes, mustGet, isoDate } from './context'
 
 const storeEnum = z.enum(STORES as [StoreName, ...StoreName[]])
@@ -26,7 +29,7 @@ const ENTITIES: Record<string, { coll: string; screens: Screen[]; module: Module
   },
   expense: {
     coll: 'expenses', screens: ['accounting'], module: 'Accounting', label: 'Expense', name: (d) => `${d.description} ${naira(Number(d.amount))}`,
-    schema: z.object({ date: isoDate, category: z.string().max(60), description: z.string().min(2).max(160), amount: z.number().int().positive(), method: z.enum(['Cash', 'Card', 'Bank transfer', 'Mobile money', 'Paystack']), supplier: z.string().max(80).optional(), ref: z.string().max(60).optional() }),
+    schema: z.object({ date: isoDate, category: z.string().max(60), description: z.string().min(2).max(160), amount: z.number().int().positive(), method: z.enum(MANUAL_METHODS), supplier: z.string().max(80).optional() }),
   },
   request: {
     coll: 'requests', screens: ['front-desk', 'housekeeping', 'maintenance', 'guests'], module: 'Front desk', label: 'Guest request', name: (d) => `${d.kind}: ${d.text}`,
@@ -61,15 +64,43 @@ function entityDef(name: string) {
 }
 
 export const businessCommands = {
+  'bar.saveStock': def({
+    screens: ['pos'],
+    schema: z.object({
+      id: z.string().optional(), name: z.string().trim().min(2).max(80),
+      unit: z.string().trim().min(1).max(30), par: z.number().min(0),
+    }),
+    async run(ctx, { id, ...fields }) {
+      if (id) {
+        const item = await mustGet<StockItem>(ctx, 'stock', id, 'Stock item')
+        if (item.store !== 'Bar store') fail('Only bar stock can be edited here.')
+        await ctx.tx.set('stock', id, fields)
+      } else {
+        await ctx.tx.insert('stock', { id: newId('sto_'), ...fields, store: 'Bar store', onHand: 0, cost: 0, supplier: '' })
+      }
+      ctx.log('Inventory', id ? 'Bar stock updated' : 'Bar stock added', fields.name)
+    },
+  }),
+
   'entity.save': def({
     schema: z.object({ entity: z.string(), id: z.string().optional(), data: z.record(z.string(), z.unknown()) }),
     async run(ctx, { entity, id, data }) {
       const e = entityDef(entity)
-      const { canAccess } = await import('../../permissions')
       if (!e.screens.some((s) => canAccess(ctx.settings.permissions, ctx.user.role, `/staff/${s}`))) fail('Not available for your role.')
       const parsed = e.schema.safeParse(data)
       if (!parsed.success) fail(`Check the form: ${parsed.error.issues[0]?.path.join('.')} ${parsed.error.issues[0]?.message}`)
       const clean = parsed.data as Record<string, unknown>
+      if (entity === 'menu' && !canAccess(ctx.settings.permissions, ctx.user.role, '/staff/inventory')) {
+        const before = id ? await mustGet<MenuItem>(ctx, 'menu', id, 'Menu item') : null
+        if (clean.station !== 'Bar' || (before && before.station !== 'Bar')) fail('Only bar items can be edited here.')
+        const recipe = clean.recipe as MenuItem['recipe']
+        if (JSON.stringify(recipe ?? []) !== JSON.stringify(before?.recipe ?? [])) {
+          for (const line of recipe ?? []) {
+            const ingredient = await mustGet<StockItem>(ctx, 'stock', line.stockId, 'Ingredient')
+            if (ingredient.store !== 'Bar store') fail('Only bar ingredients can be linked here.')
+          }
+        }
+      }
       if (id) {
         await mustGet(ctx, e.coll, id, e.label)
         const extra: Record<string, unknown> = {}
@@ -106,10 +137,14 @@ export const businessCommands = {
 
   /* ── Inventory ── */
   'stock.move': def({
-    screens: ['inventory'],
+    screens: ['inventory', 'pos'],
     schema: z.object({ stockId: z.string(), kind: z.enum(['Received', 'Issue', 'Transfer', 'Wastage', 'Count']), qty: z.number().min(0).max(100000), toStore: storeEnum.optional(), note: z.string().max(200).optional() }),
     async run(ctx, p) {
       const item = await mustGet<StockItem>(ctx, 'stock', p.stockId, 'Stock item')
+      if (!canAccess(ctx.settings.permissions, ctx.user.role, '/staff/inventory') &&
+          (item.store !== 'Bar store' || p.kind === 'Transfer' || p.toStore)) {
+        fail('Only bar stock movements without transfers are allowed here.')
+      }
       let delta = 0
       if (p.kind === 'Received') delta = p.qty
       else if (p.kind === 'Count') delta = p.qty - item.onHand

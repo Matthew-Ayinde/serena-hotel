@@ -1,5 +1,6 @@
 'use client'
 
+import { MANUAL_METHODS } from '@/lib/types'
 import { BedDouble, ChefHat, CreditCard, Minus, Plus, Printer, Receipt, ReceiptTextIcon, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
@@ -11,12 +12,14 @@ import type { Outlet, PayMethod, PosTicket, TicketLine } from '@/lib/types'
 import { useHotelProfile, useLookups, useTaxes, useToday, useUser } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
+import { BarManager } from './inventory'
 import { VipMark } from '@/components/staff/status'
 
 type Draft = { id?: string; number?: number; outlet: Outlet; table: string; lines: TicketLine[] }
 const blank = (outlet: Outlet): Draft => ({ outlet, table: outlet === 'Room service' ? '' : '4', lines: [] })
 
 export default function Pos() {
+  const [manage, setManage] = useState(false)
   const menu = useHotel((s) => s.menu)
   const tickets = useHotel((s) => s.tickets)
   const counters = useHotel((s) => s.counters)
@@ -78,17 +81,22 @@ export default function Pos() {
     setDraft(blank(draft.outlet))
   }
 
+  if (manage) return <BarManager onBack={() => { setManage(false); setCat('All'); setQ('') }} />
+
   return (
     <div className="mx-auto max-w-[1500px]">
       <PageHeader
         title="Restaurant & bar"
         description="Ring up orders, send them to the kitchen or bar, and settle them or charge them to a guest's room."
         actions={
+          <>
+          <Button onClick={() => setManage(true)}>Manage bar</Button>
           <Segmented
             value={draft.outlet}
             onChange={(v) => setDraft(draft.lines.length ? { ...draft, outlet: v } : blank(v))}
             items={[{ value: 'Restaurant', label: 'Restaurant' }, { value: 'Bar', label: 'Pool bar' }, { value: 'Room service', label: 'Room service' }]}
           />
+          </>
         }
       />
       {happy && <div className="mb-4 rounded-card border border-gold-line bg-gold-soft px-4 py-2.5 text-[13px] text-gold-ink">Happy hour until {hh!.end}: {hh!.percent}% off bar drinks is applied automatically.</div>}
@@ -109,7 +117,7 @@ export default function Pos() {
             </div>
           </div>
           {!items.length && (active.length ? <Button onClick={() => { setQ(''); setCat('All') }}>No matches · Clear filters</Button> :
-            <EmptyState title="No items available for sale" body="Ask a manager to add or enable items under Inventory → Menu & recipes before taking orders." />)}
+            <EmptyState title="No items available for sale" body="Choose Manage bar to add drinks or make them available." />)}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
             {items.map((m) => {
               const inTicket = draft.lines.find((l) => l.itemId === m.id)
@@ -263,7 +271,7 @@ function SettleModal({ ticketId, due, onClose, onDone }: { ticketId: string; due
   return (
     <Modal open onClose={onClose} size="sm" title={`Settle ${naira(due)}`} description="Walk-in diner, or a guest paying directly. Split across methods if needed.">
       <div className="grid grid-cols-2 gap-2">
-        {(['Cash', 'Card', 'Bank transfer', 'Mobile money'] as PayMethod[]).map((m) => (
+        {MANUAL_METHODS.map((m) => (
           <Button key={m} size="lg" onClick={() => settle([{ method: m, amount: due }])}>
             {m}
           </Button>
@@ -274,7 +282,7 @@ function SettleModal({ ticketId, due, onClose, onDone }: { ticketId: string; due
         {rows.map((r, i) => (
           <div key={i} className="mb-2 grid grid-cols-[1fr_1fr_auto] gap-2">
             <Select value={r.method} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, method: e.target.value as PayMethod } : x)))}>
-              {(['Cash', 'Card', 'Bank transfer', 'Mobile money'] as PayMethod[]).map((m) => (
+              {MANUAL_METHODS.map((m) => (
                 <option key={m}>{m}</option>
               ))}
             </Select>
