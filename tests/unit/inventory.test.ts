@@ -10,7 +10,7 @@ vi.mock('@/lib/server/auth', () => ({ hashPassword: async () => 'test' }))
 vi.mock('@/lib/server/db', () => ({ newId: vi.fn() }))
 vi.mock('@/lib/server/mailer', () => ({}))
 
-test.each([true, false])('34 physical rooms with sample data %s', async sample => {
+test.each([true, false])('32 physical rooms with sample data %s', async sample => {
   vi.stubEnv('SEED_SAMPLE_DATA', String(sample))
   let rooms: Room[] = []
   const db = { collection: (name: string) => ({
@@ -18,14 +18,14 @@ test.each([true, false])('34 physical rooms with sample data %s', async sample =
     updateOne: vi.fn(), insertOne: vi.fn(),
   }) }
   try { await seedDatabase(db as unknown as Db) } finally { vi.unstubAllEnvs() }
-  expect(rooms).toHaveLength(34)
-  expect(new Set(rooms.map(r => r.number)).size).toBe(34)
-  expect(rooms.map(r => Number(r.number))).toEqual([101,201,301,401].flatMap(start =>
-    Array.from({length: start === 401 ? 4 : 10}, (_, i) => start + i)))
+  expect(rooms).toHaveLength(32)
+  expect(new Set(rooms.map(r => r.number)).size).toBe(32)
+  expect(rooms.map(r => Number(r.number))).toEqual([11, 10, 7, 2, 2].flatMap((length, floor) =>
+    Array.from({ length }, (_, i) => (floor + 1) * 100 + i + 1)))
   const available = rooms.filter(r => r.active && r.hk !== 'ooo')
-  expect(available).toHaveLength(sample ? 32 : 0)
-  if (!sample) expect(rooms.every(r => !r.typeId)).toBe(true)
-  else expect(['CLS','DLX','SDX','EDX','EXS'].map(t => available.filter(r => r.typeId === t).length)).toEqual([11,10,7,2,2])
+  expect(available).toHaveLength(sample ? 30 : 32)
+  expect(rooms.filter(r => r.hk === 'ooo').map(r => r.number)).toEqual(sample ? ['208', '302'] : [])
+  expect(['CLS','DLX','SDX','EDX','EXS'].map(t => rooms.filter(r => r.typeId === t).length)).toEqual([11,10,7,2,2])
 })
 
 test('staff cannot issue refunds or submit a negative payment', () => {

@@ -202,6 +202,11 @@ check('verify unknown reference → unknown', (await call('/api/pay/verify', { r
 const guest = client()
 const ps = await guest('/api/portal/start', { ref: v1.result.code, email: b1.guest.email })
 await guest('/api/portal/verify', { challenge: ps.challenge, code: ps.devCode })
+// The initial checkout paid the full stay. Create a real balance for the portal test.
+await db.collection('charges').insertOne({
+  _id: 'c_portal_' + r1._id, resId: r1._id, date: bd, time: new Date().toISOString(),
+  dept: 'Laundry', desc: 'Laundry', amount: 3000, by: 'e2e', _u: new Date(),
+})
 const pb = await guest('/api/portal/booking')
 check('guest portal signs in', pb.ok && pb.checkout?.mode === 'test', ps)
 const direct = await guest('/api/portal/action', { type: 'portal.pay', payload: {} })

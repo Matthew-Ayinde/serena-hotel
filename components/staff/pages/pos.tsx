@@ -27,6 +27,7 @@ export default function Pos() {
   const run = useHotel((s) => s.run)
   const taxes = useTaxes()
   const look = useLookups()
+  const today = useToday()
   const [draft, setDraft] = useState<Draft>(blank('Restaurant'))
   const [cat, setCat] = useState('All')
   const [q, setQ] = useState('')
@@ -213,7 +214,7 @@ export default function Pos() {
             </div>
           </Panel>
 
-          <Panel icon={ReceiptTextIcon} title="Recent checks" subtitle={fmtDate(useToday() || new Date().toISOString().slice(0, 10), 'EEEE d MMM')}>
+          <Panel icon={ReceiptTextIcon} title="Recent checks" subtitle={fmtDate(today || new Date().toISOString().slice(0, 10), 'EEEE d MMM')}>
             {recent.length ? (
               <ul className="divide-y divide-line">
                 {recent.map((t) => (

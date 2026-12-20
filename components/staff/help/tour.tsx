@@ -184,7 +184,7 @@ export function WelcomePrompt({ onStart }: { onStart: () => void }) {
     setShow(false)
   }
   return (
-    <div className="no-print animate-toast fixed right-4 bottom-4 z-[55] w-[min(340px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-line bg-surface shadow-pop" role="status">
+    <div className="no-print animate-toast fixed right-4 bottom-4 z-40 w-[min(340px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-line bg-surface shadow-pop" role="status">
       <div className="grain bg-noir px-5 pt-4 pb-3 text-cream">
         <div className="eyebrow text-[10px] text-gold">New here?</div>
         <div className="mt-1 font-display text-[20px] leading-tight">Hello, {user.name.split(' ')[0]}</div>
