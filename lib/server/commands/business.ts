@@ -7,9 +7,13 @@ import type { Screen } from '../../permissions'
 import type { Module, PayrollRun, PurchaseOrder, ServiceBooking, ServiceItem, StaffUser, StockItem, StockMovement, StoreName } from '../../types'
 import { STORES } from '../../types'
 import { newId } from '../db'
+import { env } from '../env'
+import { emails, sendMail } from '../mailer'
 import { canAccess } from '../../permissions'
 import type { MenuItem } from '../../types'
 import { def, fail, getRes, mustGet, isoDate } from './context'
+
+const draftOrder = z.object({ supplier: z.string().min(2).max(80), lines: z.array(z.object({ stockId: z.string(), qty: z.number().positive(), cost: z.number().int().min(0) })).min(1).max(40), note: z.string().max(300).optional() })
 
 const storeEnum = z.enum(STORES as [StoreName, ...StoreName[]])
 
@@ -165,14 +169,40 @@ export const businessCommands = {
 
   'po.create': def({
     screens: ['inventory'],
-    schema: z.object({ supplier: z.string().min(2).max(80), lines: z.array(z.object({ stockId: z.string(), qty: z.number().positive(), cost: z.number().int().min(0) })).min(1).max(40), note: z.string().max(300).optional() }),
-    async run(ctx, p) {
-      const items = await ctx.tx.find<StockItem>('stock', { _id: { $in: p.lines.map((l) => l.stockId) as never[] } })
-      const number = `PO-${String(await ctx.tx.counter('po', 300)).padStart(6, '0')}`
-      const po: PurchaseOrder = { id: newId('po_'), number, supplier: p.supplier, lines: p.lines.map((l) => ({ ...l, name: items.find((i) => i.id === l.stockId)?.name ?? l.stockId })), status: 'draft', createdAt: nowISO(), createdBy: ctx.user.id, note: p.note }
-      await ctx.tx.insert('purchaseOrders', po)
-      ctx.log('Inventory', 'Purchase order drafted', `${number} · ${p.supplier} · ${plural(p.lines.length, 'line')} · ${naira(p.lines.reduce((s, l) => s + l.qty * l.cost, 0))}`)
-      return { number }
+    schema: z.union([draftOrder, z.object({ orders: z.array(draftOrder).min(1).max(200) })]),
+    async run(ctx, payload) {
+      const orders = 'orders' in payload ? payload.orders : [payload]
+      const ids = orders.flatMap(o => o.lines.map(l => l.stockId))
+      const items = await ctx.tx.find<StockItem>('stock', { _id: { $in: ids as never[] } })
+      const rows: [string, string][] = []
+      const numbers: string[] = []
+      let total = 0
+      for (const p of orders) {
+        const subtotal = p.lines.reduce((sum, l) => sum + l.qty * l.cost, 0)
+        total += subtotal
+        const number = `PO-${String(await ctx.tx.counter('po', 300)).padStart(6, '0')}`
+        numbers.push(number)
+        rows.push([`${number} · ${p.supplier}`, naira(subtotal)])
+        for (const line of p.lines) {
+          const item = items.find(i => i.id === line.stockId)
+          if (!item) return fail('Stock item missing. Refresh inventory.')
+          if ('orders' in payload && (item.supplier !== p.supplier || item.cost !== line.cost ||
+            item.onHand >= item.par || Math.ceil(item.par * 2 - item.onHand) !== line.qty)) {
+            return fail('Stock changed. Refresh inventory and review the orders again.')
+          }
+          rows.push([`${item.name} · ${item.store} (${item.unit})`,
+            `On hand ${item.onHand} · Par ${item.par} · Short ${Math.max(0, item.par - item.onHand)} · Order ${line.qty} × ${naira(line.cost)} = ${naira(line.qty * line.cost)}`])
+        }
+        const po: PurchaseOrder = { id: newId('po_'), number, supplier: p.supplier, lines: p.lines.map((l) => ({ ...l, name: items.find((i) => i.id === l.stockId)?.name ?? l.stockId })), status: 'draft', createdAt: nowISO(), createdBy: ctx.user.id, note: p.note }
+        await ctx.tx.insert('purchaseOrders', po)
+        ctx.log('Inventory', 'Purchase order drafted', `${number} · ${p.supplier} · ${plural(p.lines.length, 'line')} · ${naira(subtotal)}`)
+      }
+      const mail = emails.hotelAlert(ctx.settings.hotel, 'Inventory shortage and draft purchase orders', [
+        ['Prepared by', ctx.user.name], ['Business date', ctx.today], ['Estimated total', naira(total)], ...rows,
+      ], 'Short is the quantity needed to reach par. Suggested orders replenish to twice par. Review open orders in Inventory before contacting suppliers.')
+      const to = process.env.ADMIN_EMAIL?.trim() || ctx.settings.notifyEmail || env.admin.email
+      ctx.after(() => sendMail({ to, ...mail }))
+      return { number: numbers[0], numbers }
     },
   }),
 

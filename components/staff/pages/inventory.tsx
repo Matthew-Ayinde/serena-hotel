@@ -347,7 +347,7 @@ function PoModal({ items, onClose, onDone }: { items: StockItem[]; onClose: () =
       onClose={onClose}
       size="lg"
       title="Draft purchase orders"
-      description="One order per supplier, topping each item back up to twice its par level."
+      description="Draft one order per supplier to replenish stock to twice par. Creating drafts emails the admin one shortage report."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -356,12 +356,13 @@ function PoModal({ items, onClose, onDone }: { items: StockItem[]; onClose: () =
             loading={busy}
             onClick={async () => {
               setBusy(true)
-              for (const [supplier, list] of bySupplier) {
-                const r = await run('po.create', { supplier, lines: list.map((i) => ({ stockId: i.id, qty: Math.max(1, Math.ceil(i.par * 2 - i.onHand)), cost: i.cost })) })
-                if (!r.ok) toast.error(`${supplier}: not created`, r.error)
-              }
+              const orders = [...bySupplier].map(([supplier, list]) => ({
+                supplier, lines: list.map(i => ({ stockId: i.id, qty: Math.max(1, Math.ceil(i.par * 2 - i.onHand)), cost: i.cost })),
+              }))
+              const r = await run('po.create', { orders })
               setBusy(false)
-              toast.success(`${bySupplier.size} purchase orders drafted`)
+              if (!r.ok) return toast.error('Could not draft orders', r.error)
+              toast.success(`${orders.length} purchase orders drafted`, 'Admin email queued.')
               onDone()
               onClose()
             }}
