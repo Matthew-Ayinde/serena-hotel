@@ -1,7 +1,7 @@
 'use client'
 
 import { MANUAL_METHODS } from '@/lib/types'
-import { ArrowLeft, ArrowRightLeft, Ban, BookOpenIcon, ClipboardListIcon, FileText, Gift, Info, Link2, LogOut, Mail, Percent, Plus, Printer, RotateCcw, UserRoundIcon, Wallet, X } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, Ban, BookOpenIcon, ClipboardListIcon, FileText, Gift, Info, Link2, LogOut, Mail, Percent, Plus, Printer, UserRoundIcon, Wallet, X } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
@@ -44,11 +44,10 @@ export function FolioView() {
   const { id } = useParams<{ id: string }>()
   const record = useHotel((s) => s.run)
   const data = useFolioData(id)
-  const user = useUser()!
   const router = useRouter()
   const taxes = useTaxes()
   const pending = usePendingRoomCharge(data.res)
-  const [modal, setModal] = useState<null | 'charge' | 'pay' | 'checkout' | 'invoice' | 'discount' | 'refund' | 'link' | 'transfer'>(null)
+  const [modal, setModal] = useState<null | 'charge' | 'pay' | 'checkout' | 'invoice' | 'discount' | 'link' | 'transfer'>(null)
   const [voiding, setVoiding] = useState<Charge | null>(null)
   const [moving, setMoving] = useState<Charge | null>(null)
   const [justCheckedOut, setJustCheckedOut] = useState(false)
@@ -196,8 +195,8 @@ export function FolioView() {
             </div>
           </Panel>
           {projected < 0 && (
-            <Callout tone="ok" action={<Button size="sm" onClick={() => setModal('refund')}><RotateCcw className="size-3.5" />Refund</Button>}>
-              Credit of {naira(-projected)} to refund or carry forward.
+            <Callout tone="ok">
+              Payments exceed charges by {naira(-projected)}. Payments are non-refundable.
             </Callout>
           )}
           {open && (
@@ -209,11 +208,6 @@ export function FolioView() {
                 <Link2 className="size-3.5" /> Payment link
               </Button>
               {(guest?.loyaltyPoints ?? 0) > 0 && <RedeemButton guest={guest!} resId={res.id} />}
-              {user.role === 'manager' && totals.paid > 0 && (
-                <Button size="sm" variant="ghost" onClick={() => setModal('refund')}>
-                  <RotateCcw className="size-3.5" /> Refund
-                </Button>
-              )}
             </div>
           )}
           <Panel icon={UserRoundIcon} title="Guest" bodyClassName="px-4 py-2">
@@ -258,7 +252,6 @@ export function FolioView() {
       {modal === 'charge' && <AddChargeModal resId={res.id} onClose={() => setModal(null)} />}
       {modal === 'pay' && <PaymentModal res={res} due={Math.max(projected, 0)} onClose={() => setModal(null)} />}
       {modal === 'discount' && <DiscountModal resId={res.id} onClose={() => setModal(null)} />}
-      {modal === 'refund' && <RefundModal resId={res.id} max={Math.max(-projected, 0) || totals.paid} onClose={() => setModal(null)} />}
       {modal === 'link' && <PaymentLinkModal resId={res.id} suggested={Math.max(projected, 0)} onClose={() => setModal(null)} />}
       {modal === 'checkout' && <CheckoutModal res={res} guest={guest} room={room} due={projected} pendingNights={pending.nights.length} onClose={() => setModal(null)} onPay={() => setModal('pay')} onDone={() => { setJustCheckedOut(true); setModal('invoice') }} />}
       {modal === 'invoice' && <InvoiceModal res={res} guest={guest} room={room} charges={charges} payments={payments} onClose={() => { setModal(null); if (justCheckedOut) router.push('/staff/front-desk') }} />}
@@ -553,62 +546,6 @@ function DiscountModal({ resId, onClose }: { resId: string; onClose: () => void 
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Noise complaint, goodwill" />
         </Field>
         <PinField pin={pin} setPin={setPin} error={error} needed={needs} approvalLabel="discounts" />
-      </div>
-    </Modal>
-  )
-}
-
-function RefundModal({ resId, max, onClose }: { resId: string; max: number; onClose: () => void }) {
-  const run = useHotel((s) => s.run)
-  const user = useUser()!
-  const needs = useHotel((s) => s.settings?.approvals.refundNeedsApproval ?? true) && user.role !== 'manager'
-  const [amount, setAmount] = useState(String(max || ''))
-  const [method, setMethod] = useState<PayMethod>('Bank transfer')
-  const [reason, setReason] = useState('')
-  const [pin, setPin] = useState('')
-  const [error, setError] = useState<string>()
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="sm"
-      title="Issue a refund"
-      description={`Up to ${naira(max)} can be refunded.`}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="danger"
-            disabled={!Number(amount) || reason.length < 3 || (needs && pin.length < 4)}
-            onClick={async () => {
-              const r = await run('folio.refund', { resId, amount: Number(amount), method, reason, pin: needs ? pin : undefined })
-              if (!r.ok) return setError(r.error)
-              toast.success('Refund recorded', `${naira(Number(amount))} by ${method}`)
-              onClose()
-            }}
-          >
-            Refund {naira(Number(amount) || 0)}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Amount (₦)">
-            <Input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
-          </Field>
-          <Field label="Method">
-            <Select value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}>
-              {MANUAL_METHODS.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <Field label="Reason">
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Early departure, overpayment" />
-        </Field>
-        <PinField pin={pin} setPin={setPin} error={error} needed={needs} approvalLabel="refunds" />
       </div>
     </Modal>
   )

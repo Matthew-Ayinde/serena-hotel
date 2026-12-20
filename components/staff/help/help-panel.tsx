@@ -107,7 +107,7 @@ function HelpPanel({ guideKey, onClose, onTour }: { guideKey: GuideKey; onClose:
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="How do I…? e.g. refund, void, check in"
+          placeholder="How do I…? e.g. discount, void, check in"
           aria-label="Search help"
           className="h-10 w-full rounded-[10px] border border-line-strong bg-surface pr-9 pl-9 text-[13px] placeholder:text-ink-3 focus:border-gold focus:ring-3 focus:ring-gold/20 focus:outline-none"
         />

@@ -42,7 +42,8 @@ describe('help content', () => {
   })
 
   it('finds tasks by plain words', () => {
-    expect(searchHelp('refund')[0]?.task).toBe('refund')
+    expect(searchHelp('discount').some((h) => h.task === 'discount')).toBe(true)
+    expect(searchHelp('refund').some((h) => h.task === 'refund')).toBe(false)
     expect(searchHelp('night audit').some((h) => h.task === 'night-audit')).toBe(true)
     expect(searchHelp('check in guest').some((h) => h.guide === 'front-desk' && h.task === 'check-in')).toBe(true)
     expect(searchHelp('')).toEqual([])

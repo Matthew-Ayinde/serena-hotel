@@ -2,7 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { fmtDate, nowISO } from '../../dates'
 import { naira, plural } from '../../format'
-import type { Charge, Dept, Guest, Payment, Reservation, Room } from '../../types'
+import type { Charge, Dept, Guest, Reservation, Room } from '../../types'
 import { managerByPin, signLink } from '../auth'
 import { newId } from '../db'
 import { env } from '../env'
@@ -185,7 +185,7 @@ export const frontdeskCommands = {
       const charge = await mustGet<Charge>(ctx, 'charges', chargeId, 'Charge')
       if (charge.void) fail('This charge is already void.')
       const res = await getRes(ctx, charge.resId)
-      if (res.status === 'checked_out') fail('The folio is closed. Issue a refund instead.')
+      if (res.status === 'checked_out') fail('The folio is closed.')
       const approvedBy = await approver(ctx, ctx.settings.approvals.voidNeedsApproval, pin)
       await ctx.tx.set('charges', chargeId, { void: { reason, by: ctx.user.id, approvedBy, at: nowISO() } })
       if (charge.dept === 'Room') {
@@ -211,21 +211,6 @@ export const frontdeskCommands = {
         ctx.after(() => sendMail({ to, ...mail }))
       }
       return { total }
-    },
-  }),
-
-  'folio.refund': def({
-    screens: ['folio', 'front-desk'],
-    schema: z.object({ resId: z.string(), amount: z.number().int().positive(), method: paymentSchema.shape.method, reason: z.string().min(3).max(140), pin: z.string().optional() }),
-    async run(ctx, p) {
-      const res = await getRes(ctx, p.resId)
-      const f = await folio(ctx, p.resId)
-      const credit = -f.totals.balance
-      if (p.amount > Math.max(credit, 0) && !(res.status === 'cancelled' || res.status === 'no_show')) fail(`Refund is larger than the guest's credit (${naira(Math.max(credit, 0))}).`)
-      if (p.amount > f.totals.paid) fail('Refund is larger than the payments received.')
-      const approvedBy = await approver(ctx, ctx.settings.approvals.refundNeedsApproval, p.pin)
-      await ctx.tx.insert('payments', { id: newId('p_'), resId: res.id, time: nowISO(), date: ctx.today, method: p.method, amount: -p.amount, by: ctx.user.id, refund: { reason: p.reason, approvedBy } } satisfies Payment)
-      ctx.log('Billing', 'Refund issued', `${naira(p.amount)} by ${p.method} · ${p.reason}${approvedBy !== ctx.user.id ? ' · approved by manager PIN' : ''} · ${await guestName(ctx, res.guestId)}`, res.code)
     },
   }),
 

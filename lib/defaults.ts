@@ -154,7 +154,7 @@ export function defaultSettings(today: string): Settings {
     ratePlans: DEFAULT_RATE_PLANS,
     fees: { lateCheckout: 25000, earlyCheckin: 15000 },
     permissions: structuredClone(DEFAULT_PERMISSIONS),
-    approvals: { voidNeedsApproval: true, discountNeedsApproval: true, refundNeedsApproval: true },
+    approvals: { voidNeedsApproval: true, discountNeedsApproval: true },
     security: { sessionHours: 12, idleMinutes: 30, twoFactorRoles: ['manager', 'frontdesk', 'accountant'] },
     loyalty: { pointsPerThousand: 1, nairaPerPoint: 100 },
     pos: { happyHour: { enabled: true, start: '17:00', end: '19:00', percent: 20 } },

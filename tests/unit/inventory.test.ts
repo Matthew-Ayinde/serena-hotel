@@ -28,6 +28,13 @@ test.each([true, false])('34 physical rooms with sample data %s', async sample =
   else expect(['CLS','DLX','SDX','EDX','EXS'].map(t => available.filter(r => r.typeId === t).length)).toEqual([11,10,7,2,2])
 })
 
+test('staff cannot issue refunds or submit a negative payment', () => {
+  expect(frontdeskCommands).not.toHaveProperty(['folio.refund'])
+  expect(frontdeskCommands['folio.pay'].schema.safeParse({
+    resId: 'booking', items: [{ method: 'Cash', amount: -100 }],
+  }).success).toBe(false)
+})
+
 test('check-in accepts only manual payments and drops obsolete fields', () => {
   const { schema } = frontdeskCommands['reservation.checkIn']
   const stay = { id: 'booking', roomId: 'r101', keyCards: 1 }

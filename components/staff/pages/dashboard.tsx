@@ -104,7 +104,7 @@ export default function Dashboard() {
   /* ── Needs attention ── */
   const attention = useMemo(() => {
     const items: Attention[] = []
-    if (isManager && !user.hasPin) items.push({ tone: 'gold', icon: KeyRound, text: 'Set your personal approval PIN so front-desk staff can get voids and refunds approved', href: '/staff/account' })
+    if (isManager && !user.hasPin) items.push({ tone: 'gold', icon: KeyRound, text: 'Set your personal approval PIN so front-desk staff can get voids and discounts approved', href: '/staff/account' })
     for (const r of lists.departures) {
       if (r.status !== 'checked_in') continue
       const b = balance(r.id).balance

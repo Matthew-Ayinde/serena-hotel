@@ -143,7 +143,7 @@ export interface PaymentInput {
 
 export const paymentSchema = z.object({
   method: z.enum(MANUAL_METHODS),
-  amount: z.number().finite(),
+  amount: z.number().finite().positive(),
 })
 
 export async function recordPayments(ctx: Ctx, res: Reservation, items: PaymentInput[], by = ctx.user.id) {

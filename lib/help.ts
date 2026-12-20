@@ -14,7 +14,7 @@ export interface HelpTask {
   when?: string
   steps: string[]
   tip?: string
-  /** Only some roles can finish this task (e.g. refunds). */
+  /** Only some roles can finish this task (e.g. approvals). */
   roles?: Role[]
 }
 
@@ -56,7 +56,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     mission: 'You run the whole hotel from here. You see every screen, approve sensitive money actions, set prices and policies, decide who can see what, and read the numbers every morning.',
     responsibilities: [
       'Review yesterday’s results and today’s house every morning',
-      'Approve voids, discounts and refunds with your personal PIN',
+      'Approve voids and discounts with your personal PIN',
       'Set room prices, seasons, rate plans and promo codes',
       'Manage staff accounts, roles and screen access',
       'Prepare and approve payroll',
@@ -85,13 +85,13 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       {
         phase: 'End of shift',
         items: [
-          { id: 'm-log', text: 'Skim the audit log for voids, refunds and discounts', href: '/staff/audit' },
+          { id: 'm-log', text: 'Skim the audit log for voids and discounts', href: '/staff/audit' },
         ],
       },
     ],
     focus: ['dashboard', 'reports', 'rates', 'front-desk', 'settings', 'hr', 'accounting', 'audit'],
     watchOut: [
-      'Set your approval PIN in My account first. Without it, staff can’t get voids, discounts or refunds approved.',
+      'Set your approval PIN in My account first. Without it, staff can’t get voids or discounts approved.',
       'Price changes apply immediately to the website and to new bookings. Existing bookings keep their agreed rate.',
       'Unticking a screen in Roles & permissions hides it from that role straight away.',
     ],
@@ -139,7 +139,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     focus: ['front-desk', 'reservations', 'folio', 'guests', 'housekeeping', 'services', 'dashboard'],
     watchOut: [
       'Check-out is blocked until the folio balance is zero. Take payment.',
-      'Voids, discounts and refunds may need a manager’s PIN. Ask the manager to type it in themselves.',
+      'Voids and discounts may need a manager’s PIN. Ask the manager to type it in themselves.',
       'Blacklisted guests show a warning. Only a manager can accept their bookings.',
     ],
   },
@@ -504,11 +504,11 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'folio',
     title: 'Guest bills (folios)',
     href: '/staff/front-desk?tab=inhouse',
-    summary: 'The guest’s running bill: every charge and payment for their stay, with taxes, discounts, voids, refunds, invoices and check-out.',
+    summary: 'The guest’s running bill: every charge and payment for their stay, with taxes, discounts, voids, invoices and check-out.',
     layout: [
       { name: 'Summary', body: 'Charges (net), service charge, VAT, levy, payments, and the balance.' },
       { name: 'Ledger', body: 'Every charge and payment with date, department, who posted it and the amount.' },
-      { name: 'Actions', body: 'Add charge, Take payment, Discount, Refund, Use points, Payment link, Email or Print the invoice, Check out.' },
+      { name: 'Actions', body: 'Add charge, Take payment, Discount, Use points, Payment link, Email or Print the invoice, Check out.' },
     ],
     tasks: [
       {
@@ -532,12 +532,6 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         id: 'discount',
         title: 'Apply a discount',
         steps: ['Click **Discount**', 'Enter the amount and a reason (e.g. noise complaint, goodwill)', 'A manager PIN may be needed', 'Click **Apply discount**. It posts as a negative line, net of tax'],
-      },
-      {
-        id: 'refund',
-        title: 'Issue a refund',
-        roles: ['manager'],
-        steps: ['Click **Refund** (shown to managers when the guest has paid)', 'Enter the amount, method and reason (e.g. early departure, overpayment)', 'Confirm. It’s recorded in Accounting and the audit log'],
       },
       {
         id: 'move-room',
@@ -900,7 +894,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     summary: 'Every booking, payment, void, sign-in change and status change, with the person who made it and when. It can’t be edited or deleted.',
     layout: [{ name: 'Filters', body: 'Search actions, guests and references. Filter by module and staff member.' }, { name: 'Entries', body: 'Time, staff, module, action and detail.' }],
     tasks: [
-      { id: 'investigate', title: 'Investigate a void or refund', steps: ['Choose the module (e.g. Billing)', 'Search the booking code or guest name', 'Read who did it, when, why, and whether a manager PIN approved it'] },
+      { id: 'investigate', title: 'Investigate a void or discount', steps: ['Choose the module (e.g. Billing)', 'Search the booking code or guest name', 'Read who did it, when, why, and whether a manager PIN approved it'] },
     ],
     tips: ['Look out for repeated voids or discounts by the same person.'],
     related: ['accounting', 'settings'],
@@ -909,14 +903,14 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'settings',
     title: 'Settings',
     href: '/staff/settings',
-    summary: 'Property details, taxes and policies, who can see what, staff accounts, approvals, security, email, backup, and the website gallery and reviews.',
+    summary: 'Property details, taxes and policies, who can see what, staff accounts, approvals, security, email, and the website gallery and reviews.',
     layout: [
       { name: 'Property', body: 'Hotel name, contacts, bank details and social links.' },
       { name: 'Taxes & policies', body: 'Service charge, VAT, levy, early/late fees, happy hour and loyalty, plus the published cancellation policy.' },
       { name: 'Roles & permissions', body: 'Which screens each role can open.' },
       { name: 'Staff accounts', body: 'Add, edit, deactivate and reset staff logins.' },
       { name: 'Approvals & security', body: 'Which actions need a manager PIN, session length, idle sign-out and email codes.' },
-      { name: 'Email & data', body: 'Test email, daily report, and full backup download.' },
+      { name: 'Email', body: 'Configure alerts, send a test email and enable daily reports.' },
       { name: 'Website gallery / Guest reviews', body: 'Homepage photos and reviews.' },
     ],
     tasks: [
@@ -934,14 +928,13 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'approvals',
         title: 'Decide what needs manager approval',
-        steps: ['Open **Approvals & security**', 'Under **Approval rules**, switch voids, discounts and refunds on or off', 'Set **Session length**, **Idle sign-out** and which roles need an email code at sign-in'],
+        steps: ['Open **Approvals & security**', 'Under **Approval rules**, switch voids and discounts on or off', 'Set **Session length**, **Idle sign-out** and which roles need an email code at sign-in'],
       },
       {
         id: 'taxes',
         title: 'Change taxes or the cancellation policy',
         steps: ['Open **Taxes & policies**', 'Edit **Service charge (%)**, **VAT (%)**, **Consumption levy (%)**', 'The **Cancellation policy** panel shows the hotel’s published policy (non-refundable payments, date changes before check-in time, no-shows after it). It is set by management and shown on the website’s Hotel policies page', 'Save. Applies to every new folio, quote and receipt'],
       },
-      { id: 'backup', title: 'Download a backup', steps: ['Open **Email & data**', 'Click **Download full backup** for a full copy of the data'] },
     ],
     tips: ['Every settings change is logged.'],
     related: ['hr', 'audit', 'rates'],
@@ -954,7 +947,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     layout: [
       { name: 'Profile', body: 'Your name, role and email.' },
       { name: 'Change password', body: 'Change your sign-in password.' },
-      { name: 'Approval PIN', body: 'Managers: the PIN other staff ask you to enter to approve voids, discounts and refunds.' },
+      { name: 'Approval PIN', body: 'Managers: the PIN other staff ask you to enter to approve voids and discounts.' },
       { name: 'My roster · next 7 days', body: 'Your shifts.' },
     ],
     tasks: [
@@ -1039,7 +1032,7 @@ export const GLOSSARY: { term: string; body: string; guide?: GuideKey }[] = [
   { term: 'Stay-over', body: 'A daily clean for a room whose guest is staying another night.', guide: 'housekeeping' },
   { term: 'Inspection', body: 'A supervisor’s checklist check after a clean, before the room goes back on sale.', guide: 'housekeeping' },
   { term: 'Void', body: 'Cancelling a charge posted by mistake. Stays visible and is logged. May need a manager PIN.', guide: 'folio' },
-  { term: 'Manager PIN', body: 'A manager’s personal 4–6 digit code, typed in by the manager to approve voids, discounts or refunds made by other staff.', guide: 'account' },
+  { term: 'Manager PIN', body: 'A manager’s personal 4–6 digit code, typed in by the manager to approve voids or discounts made by other staff.', guide: 'account' },
   { term: 'Rate plan', body: 'A price variant such as the Standard rate (breakfast included) or Corporate, with its own price adjustment.', guide: 'rates' },
   { term: 'Season', body: 'A date range where every price goes up or down by a percentage.', guide: 'rates' },
   { term: 'Stop-sell', body: 'Closing a date to new bookings. Existing bookings are untouched.', guide: 'rates' },
@@ -1064,7 +1057,7 @@ export const GLOSSARY: { term: string; body: string; guide?: GuideKey }[] = [
 export const FAQ: { q: string; a: string; roles?: Role[] }[] = [
   { q: 'I see “Not available for your role”.', a: 'Your role can’t open that screen. The general manager decides access in Settings → Roles & permissions. Use Go to my workspace to get back.' },
   { q: 'Check-out won’t let me finish.', a: 'The folio still has a balance. Take payment until it reads Paid in full.', roles: ['frontdesk', 'manager'] },
-  { q: 'It asks for a manager PIN.', a: 'Voids, discounts and refunds need a manager’s approval when the hotel has switched it on. Ask a manager to type their own PIN. Never share PINs.', roles: ['frontdesk', 'restaurant', 'manager'] },
+  { q: 'It asks for a manager PIN.', a: 'Voids and discounts need a manager’s approval when the hotel has switched it on. Ask a manager to type their own PIN. Never share PINs.', roles: ['frontdesk', 'restaurant', 'manager'] },
   { q: 'A room I need shows as dirty.', a: 'Check the housekeeping board. If it’s urgent, ask housekeeping to start it, or assign it as a task.', roles: ['frontdesk', 'manager'] },
   { q: 'Post to room can’t find the guest.', a: 'Only guests who are checked in appear. Check the room number and the surname spelling.', roles: ['restaurant', 'manager'] },
   { q: 'The top bar says Offline.', a: 'Your device lost connection. Housekeeping and till actions are queued and sent automatically when you’re back. Other screens need the connection.' },

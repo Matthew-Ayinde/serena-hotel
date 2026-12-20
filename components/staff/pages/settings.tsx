@@ -1,7 +1,7 @@
 'use client'
 import { useSearchParams } from 'next/navigation'
 
-import { ArrowDown, ArrowUp, Camera, ImageIcon, MessageSquareQuote, Star, X, Trash2, Upload, Building2Icon, CalendarXIcon, Check, ClockIcon, Database, DatabaseBackupIcon, GemIcon, KeyRound, Lock, LockKeyholeIcon, Mail, MailIcon, PercentIcon, Plus, RotateCcw, ShieldCheckIcon, UserCogIcon, WineIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, Camera, ImageIcon, MessageSquareQuote, Star, X, Trash2, Upload, Building2Icon, CalendarXIcon, Check, ClockIcon, GemIcon, KeyRound, Lock, LockKeyholeIcon, Mail, MailIcon, PercentIcon, Plus, RotateCcw, ShieldCheckIcon, UserCogIcon, WineIcon } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Avatar, Badge, Button, Callout, Checkbox, Field, Input, Panel, PageHeader, Select, Switch, Table, Tabs, Td, Textarea, Th } from '@/components/ui'
@@ -26,7 +26,7 @@ export default function Settings() {
   return (
     <div className="mx-auto max-w-[1300px]">
       <PageHeader title="Settings" description="Property details, taxes and policies, who can see what, staff accounts and security. Every change is logged." />
-      <Tabs value={tab} onChange={setTab} items={[{ value: 'property', label: 'Property' }, { value: 'gallery', label: 'Website gallery' }, { value: 'reviews', label: 'Guest reviews' }, { value: 'policies', label: 'Taxes & policies' }, { value: 'roles', label: 'Roles & permissions' }, { value: 'staff', label: 'Staff accounts' }, { value: 'security', label: 'Approvals & security' }, { value: 'data', label: 'Email & data' }]} />
+      <Tabs value={tab} onChange={setTab} items={[{ value: 'property', label: 'Property' }, { value: 'gallery', label: 'Website gallery' }, { value: 'reviews', label: 'Guest reviews' }, { value: 'policies', label: 'Taxes & policies' }, { value: 'roles', label: 'Roles & permissions' }, { value: 'staff', label: 'Staff accounts' }, { value: 'security', label: 'Approvals & security' }, { value: 'data', label: 'Email' }]} />
       <div className="mt-5">
         {tab === 'property' && <Property />}
         {tab === 'gallery' && <GalleryTab />}
@@ -573,7 +573,7 @@ function Security() {
   const s = useHotel((x) => x.settings!)
   const run = useHotel((x) => x.run)
   const [sec, setSec] = useState({ hours: String(s.security.sessionHours), idle: String(s.security.idleMinutes), roles: s.security.twoFactorRoles })
-  const toggle = async (key: 'voidNeedsApproval' | 'discountNeedsApproval' | 'refundNeedsApproval', v: boolean) => {
+  const toggle = async (key: 'voidNeedsApproval' | 'discountNeedsApproval', v: boolean) => {
     const r = await run('settings.approvals', { [key]: v })
     if (!r.ok) return toast.error('Not saved', r.error)
     toast.success('Approval rule changed', 'Logged in the audit trail.')
@@ -586,7 +586,6 @@ function Security() {
             [
               ['voidNeedsApproval', 'Voiding a charge or a till check', 'A manager enters their PIN before a charge is removed from a guest bill.'],
               ['discountNeedsApproval', 'Giving a discount on a folio', 'Discounts are logged with the approving manager.'],
-              ['refundNeedsApproval', 'Issuing a refund', 'Money going back to a guest always has a second person.'],
             ] as const
           ).map(([k, title, body]) => (
             <li key={k} className="flex items-start justify-between gap-4 px-4 py-3">
@@ -649,7 +648,7 @@ function DataTab() {
   const [notify, setNotify] = useState(s.notifyEmail)
   const [daily, setDaily] = useState(s.dailyReportEmail)
   return (
-    <div className="grid-cols-1 grid gap-4 lg:grid-cols-2">
+    <div className="max-w-3xl">
       <Panel icon={MailIcon} title="Email" subtitle="Sent through the hotel's Gmail account (set in the server environment)" bodyClassName="space-y-4 p-4">
         <Field label="Hotel inbox for alerts" hint="Website enquiries, new online bookings, maintenance alerts and the daily report">
           <Input type="email" value={notify} onChange={(e) => setNotify(e.target.value)} />
@@ -676,14 +675,6 @@ function DataTab() {
             <Mail className="size-4" /> Send test email
           </Button>
         </div>
-      </Panel>
-      <Panel icon={DatabaseBackupIcon} title="Backup" subtitle="The database is backed up daily by MongoDB Atlas. You can also download a copy at any time." bodyClassName="space-y-3 p-4">
-        <p className="text-[13px] text-ink-2">The export contains every booking, guest, bill, setting and audit entry as JSON. Passwords and PINs are never included. Keep the file somewhere safe: it holds personal data covered by the NDPA.</p>
-        <a href="/api/staff/query?type=export" download>
-          <Button>
-            <Database className="size-4" /> Download full backup
-          </Button>
-        </a>
       </Panel>
     </div>
   )

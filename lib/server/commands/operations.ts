@@ -264,7 +264,7 @@ export const operationsCommands = {
     schema: z.object({ id: z.string(), reason: z.string().min(3), pin: z.string().optional() }),
     async run(ctx, { id, reason, pin }) {
       const t = await mustGet<PosTicket>(ctx, 'tickets', id, 'Check')
-      if (t.status !== 'open') fail('Only open checks can be voided. Closed checks need a refund at the front desk.')
+      if (t.status !== 'open') fail('Only open checks can be voided.')
       let by = ctx.user.id
       if (!isManager(ctx) && ctx.settings.approvals.voidNeedsApproval) {
         const m = pin ? await managerByPin(pin) : null

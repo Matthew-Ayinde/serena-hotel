@@ -397,9 +397,9 @@ export const adminCommands = {
   'settings.approvals': def({
     screens: ['settings'],
     roles: ['manager'],
-    schema: z.object({ voidNeedsApproval: z.boolean().optional(), discountNeedsApproval: z.boolean().optional(), refundNeedsApproval: z.boolean().optional() }),
+    schema: z.object({ voidNeedsApproval: z.boolean().optional(), discountNeedsApproval: z.boolean().optional() }),
     async run(ctx, patch) {
-      await setSettings(ctx, { approvals: { ...ctx.settings.approvals, ...patch } })
+      await setSettings(ctx, { approvals: { voidNeedsApproval: ctx.settings.approvals.voidNeedsApproval, discountNeedsApproval: ctx.settings.approvals.discountNeedsApproval, ...patch } })
       ctx.log('Settings', 'Approval rule changed', Object.entries(patch).map(([k, v]) => `${k.replace('NeedsApproval', '')}: ${v ? 'manager PIN required' : 'no approval'}`).join(', '))
     },
   }),

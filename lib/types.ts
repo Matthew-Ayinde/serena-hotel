@@ -601,7 +601,7 @@ export interface Settings {
   ratePlans: RatePlanDef[]
   fees: { lateCheckout: number; earlyCheckin: number }
   permissions: Record<string, Role[]>
-  approvals: { voidNeedsApproval: boolean; discountNeedsApproval: boolean; refundNeedsApproval: boolean }
+  approvals: { voidNeedsApproval: boolean; discountNeedsApproval: boolean }
   security: { sessionHours: number; idleMinutes: number; twoFactorRoles: Role[] }
   loyalty: { pointsPerThousand: number; nairaPerPoint: number }
   pos: { happyHour: { enabled: boolean; start: string; end: string; percent: number } }

@@ -76,7 +76,7 @@ export default function Account() {
           </Button>
         </Panel>
         {user.role === 'manager' && !forced && (
-          <Panel icon={KeyRoundIcon} title="Approval PIN" subtitle="Front-desk and restaurant staff ask you to enter this to approve voids, discounts and refunds" bodyClassName="space-y-3 p-4">
+          <Panel icon={KeyRoundIcon} title="Approval PIN" subtitle="Front-desk and restaurant staff ask you to enter this to approve voids and discounts" bodyClassName="space-y-3 p-4">
             <div className="flex items-center gap-2 text-[13px]">
               <KeyRound className="size-4 text-gold-ink" /> {user.hasPin ? 'You have a PIN set.' : 'You have not set a PIN yet.'}
             </div>

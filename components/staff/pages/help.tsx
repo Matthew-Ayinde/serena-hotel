@@ -93,7 +93,7 @@ export default function Help() {
         {query && (
           <div className="animate-palette absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-card border border-line bg-surface shadow-pop">
             {hits.length === 0 ? (
-              <div className="px-4 py-8 text-center text-[13px] text-ink-3">Nothing matches “{query}”. Try one simple word, like “refund” or “room”.</div>
+              <div className="px-4 py-8 text-center text-[13px] text-ink-3">Nothing matches “{query}”. Try one simple word, like “discount” or “room”.</div>
             ) : (
               <ul className="scroll-thin max-h-[50vh] overflow-y-auto p-1.5">
                 {hits.map((h, i) => (
