@@ -6,12 +6,13 @@ export type Role =
   | 'manager'
   | 'frontdesk'
   | 'housekeeping'
+  | 'housekeeping_supervisor'
   | 'restaurant'
   | 'storekeeper'
   | 'accountant'
   | 'maintenance'
 
-export const ROLES: Role[] = ['manager', 'frontdesk', 'housekeeping', 'restaurant', 'storekeeper', 'accountant', 'maintenance']
+export const ROLES: Role[] = ['manager', 'frontdesk', 'housekeeping', 'housekeeping_supervisor', 'restaurant', 'storekeeper', 'accountant', 'maintenance']
 
 /** What the client is allowed to know about a staff member. */
 export interface StaffUser {
@@ -200,6 +201,7 @@ export interface Task {
   id: string
   roomId: string
   type: TaskType
+  /** Empty while waiting for a supervisor to allocate the work. */
   assignee: string
   status: TaskStatus
   date: string
@@ -374,7 +376,7 @@ export interface Handover {
   id: string
   at: string
   by: string
-  shift: 'Morning' | 'Afternoon' | 'Night'
+  businessDate?: string
   note: string
   cashCounted?: number
 }
@@ -497,13 +499,6 @@ export interface ServiceBooking {
   posted?: boolean
   createdAt: string
   by: string
-}
-
-export interface RosterShift {
-  id: string
-  staffId: string
-  date: string
-  shift: 'Morning' | 'Afternoon' | 'Night' | 'Off'
 }
 
 export interface Incident {

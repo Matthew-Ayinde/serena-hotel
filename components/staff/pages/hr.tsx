@@ -1,34 +1,29 @@
 'use client'
 
 import { BanknoteIcon, NotebookPenIcon, Plus, PlusIcon, Printer } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Modal } from '@/components/modal'
 import { Avatar, Badge, Button, Field, Input, Panel, PageHeader, Select, Table, Tabs, Td, Textarea, Th, cn } from '@/components/ui'
-import { dateRange, fmtDate, shift } from '@/lib/dates'
+import { fmtDate } from '@/lib/dates'
 import { naira } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
-import type { Incident, PayrollRun, RosterShift, StaffUser } from '@/lib/types'
+import type { Incident, PayrollRun, StaffUser } from '@/lib/types'
 import { useHotelProfile, useLookups, useQuery, useToday } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
 import { StaffModal } from '@/components/staff/staff-modal'
 
-type Data = { staff: StaffUser[]; roster: RosterShift[]; incidents: Incident[]; payroll: PayrollRun[] }
-const SHIFTS: RosterShift['shift'][] = ['Morning', 'Afternoon', 'Night', 'Off']
-const SHIFT_STYLE: Record<RosterShift['shift'], string> = { Morning: 'bg-gold-soft text-gold-ink', Afternoon: 'bg-info-soft text-info', Night: 'bg-ink text-canvas', Off: 'bg-sunken text-ink-3' }
-
+type Data = { staff: StaffUser[]; incidents: Incident[]; payroll: PayrollRun[] }
 export default function Hr() {
-  const today = useToday()
-  const [from, setFrom] = useState(today)
-  const { data, reload } = useQuery<Data>({ type: 'hr', from })
-  const [tab, setTab] = useState<'people' | 'roster' | 'payroll' | 'log'>('people')
+  const { data, reload } = useQuery<Data>({ type: 'hr' })
+  const [tab, setTab] = useState<'people' | 'payroll' | 'log'>('people')
   const [edit, setEdit] = useState<Partial<StaffUser> | null>(null)
   const staff = (data?.staff ?? []).filter((s) => s.active !== false)
 
   return (
     <div className="mx-auto max-w-[1500px]">
-      <PageHeader title="Staff & HR" description="Staff records, duty rosters, payroll preparation and the staff log." actions={<Button variant="primary" onClick={() => setEdit({ role: 'frontdesk', active: true })}><Plus className="size-4" />Add staff</Button>} />
-      <Tabs value={tab} onChange={setTab} items={[{ value: 'people', label: 'People', count: staff.length }, { value: 'roster', label: 'Roster' }, { value: 'payroll', label: 'Payroll' }, { value: 'log', label: 'Staff log' }]} />
+      <PageHeader title="Staff & HR" description="Staff records, payroll preparation and the staff log." actions={<Button variant="primary" onClick={() => setEdit({ role: 'frontdesk', active: true })}><Plus className="size-4" />Add staff</Button>} />
+      <Tabs value={tab} onChange={setTab} items={[{ value: 'people', label: 'People', count: staff.length }, { value: 'payroll', label: 'Payroll' }, { value: 'log', label: 'Staff log' }]} />
       <div className="mt-5">
         {tab === 'people' && (
           <Panel>
@@ -72,75 +67,11 @@ export default function Hr() {
             </Table>
           </Panel>
         )}
-        {tab === 'roster' && <Roster from={from} setFrom={setFrom} staff={staff} roster={data?.roster ?? []} onChange={reload} />}
         {tab === 'payroll' && <Payroll runs={data?.payroll ?? []} onChange={reload} />}
         {tab === 'log' && <StaffLog staff={staff} incidents={data?.incidents ?? []} onChange={reload} />}
       </div>
       {edit && <StaffModal staff={edit} onClose={() => setEdit(null)} onSaved={reload} />}
     </div>
-  )
-}
-
-function Roster({ from, setFrom, staff, roster, onChange }: { from: string; setFrom: (d: string) => void; staff: StaffUser[]; roster: RosterShift[]; onChange: () => void }) {
-  const run = useHotel((s) => s.run)
-  const days = dateRange(from, 14)
-  const map = useMemo(() => new Map(roster.map((r) => [`${r.staffId}|${r.date}`, r.shift])), [roster])
-  const cycle = async (staffId: string, date: string) => {
-    const cur = map.get(`${staffId}|${date}`) ?? 'Off'
-    const next = SHIFTS[(SHIFTS.indexOf(cur) + 1) % SHIFTS.length]!
-    const r = await run('roster.set', { staffId, date, shift: next })
-    if (!r.ok) return toast.error('Not saved', r.error)
-    onChange()
-  }
-  return (
-    <Panel
-      title="Duty roster · tap a cell to change the shift"
-      actions={
-        <>
-          <Button size="sm" onClick={() => setFrom(shift(from, -7))}>
-            Previous
-          </Button>
-          <Button size="sm" onClick={() => setFrom(shift(from, 7))}>
-            Next
-          </Button>
-        </>
-      }
-    >
-      <div className="scroll-thin overflow-x-auto">
-        <table className="w-full border-collapse text-xs" style={{ minWidth: 1100 }}>
-          <thead>
-            <tr>
-              <th className="sticky left-0 z-10 w-48 border-b border-line bg-sunken px-3 py-2 text-left font-semibold text-ink-3">Staff</th>
-              {days.map((d) => (
-                <th key={d} className="border-b border-l border-line bg-sunken px-1 py-2 font-medium text-ink-2">
-                  {fmtDate(d, 'EEE d')}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {staff.map((s) => (
-              <tr key={s.id}>
-                <td className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-1.5">
-                  <div className="font-medium">{s.name}</div>
-                  <div className="text-[11px] text-ink-3">{s.department}</div>
-                </td>
-                {days.map((d) => {
-                  const sh = map.get(`${s.id}|${d}`)
-                  return (
-                    <td key={d} className="border-b border-l border-line p-1">
-                      <button type="button" onClick={() => cycle(s.id, d)} className={cn('h-8 w-full rounded-md text-[11px] font-medium', sh ? SHIFT_STYLE[sh] : 'text-ink-3 hover:bg-sunken')}>
-                        {sh ?? '—'}
-                      </button>
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
   )
 }
 

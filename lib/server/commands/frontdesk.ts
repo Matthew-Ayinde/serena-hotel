@@ -1,4 +1,5 @@
 import 'server-only'
+import { queueTurnover } from './housekeeping'
 import { z } from 'zod'
 import { fmtDate, nowISO } from '../../dates'
 import { naira, plural } from '../../format'
@@ -89,7 +90,7 @@ export const frontdeskCommands = {
       if (res.roomId) {
         const room = await ctx.tx.get<Room>('rooms', res.roomId)
         if (room && room.hk !== 'ooo') await ctx.tx.set('rooms', res.roomId, { hk: 'dirty' })
-        await ctx.tx.insert('tasks', { id: newId('t_'), roomId: res.roomId, type: 'Departure clean', assignee: 'u-hk', status: 'todo', date: ctx.today, createdAt: nowISO(), note: 'Guest just checked out.' })
+        await queueTurnover(ctx, res.roomId, 'Guest just checked out.')
       }
       const guest = await mustGet<Guest>(ctx, 'guests', res.guestId, 'Guest')
       const points = Math.floor((f.totals.total / 1000) * ctx.settings.loyalty.pointsPerThousand)
@@ -160,6 +161,7 @@ export const frontdeskCommands = {
     async run(ctx, p) {
       const res = await getRes(ctx, p.resId)
       if (res.status !== 'checked_in' && res.status !== 'confirmed') fail('Charges can only be posted to open stays.')
+      if (p.dept.trim().toLowerCase() === 'minibar') fail('Post minibar charges from Housekeeping → Rooms.')
       const desc = p.desc.trim() || p.dept
       await ctx.tx.insert('charges', { id: newId('c_'), resId: res.id, date: ctx.today, time: nowISO(), dept: p.dept as Dept, desc, amount: p.amount, by: ctx.user.id } satisfies Charge)
       ctx.log('Billing', 'Charge posted', `${p.dept}: ${desc} ${naira(p.amount)} · ${await guestName(ctx, res.guestId)}`, res.code)

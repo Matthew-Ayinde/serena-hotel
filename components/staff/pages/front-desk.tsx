@@ -109,7 +109,7 @@ export default function FrontDesk() {
           { value: 'cards', label: 'Key cards', count: cards.length },
           { value: 'rooms', label: 'Room status' },
           { value: 'requests', label: 'Requests', count: openRequests.length },
-          { value: 'handover', label: 'Shift handover' },
+          { value: 'handover', label: 'Daily notes' },
         ]}
       />
 
@@ -397,18 +397,19 @@ function RoomBoard({ onOpen }: { onOpen: (id: string) => void }) {
   )
 }
 
-function Requests() {
+export function Requests({ housekeeping = false }: { housekeeping?: boolean }) {
   const requests = useHotel((s) => s.requests)
   const reservations = useHotel((s) => s.reservations)
   const inHouse = useMemo(() => reservations.filter((r) => r.status === 'checked_in'), [reservations])
   const run = useHotel((s) => s.run)
   const look = useLookups()
   const [form, setForm] = useState<null | Partial<GuestRequest>>(null)
-  const sorted = [...requests].sort((a, b) => (a.status === 'resolved' ? 1 : 0) - (b.status === 'resolved' ? 1 : 0) || (a.priority === 'high' ? -1 : 0) - (b.priority === 'high' ? -1 : 0) || b.createdAt.localeCompare(a.createdAt))
+  const manager = useHotel(s => s.user?.role === 'manager')
+  const sorted = requests.filter(q => !housekeeping || q.dept === 'Housekeeping').sort((a, b) => (a.status === 'resolved' ? 1 : 0) - (b.status === 'resolved' ? 1 : 0) || (a.priority === 'high' ? -1 : 0) - (b.priority === 'high' ? -1 : 0) || b.createdAt.localeCompare(a.createdAt))
   const save = async () => {
     if (!form) return
     const res = inHouse.find((r) => r.id === form.resId)
-    const data = { resId: form.resId, roomId: res?.roomId ?? undefined, guestName: res ? look.guestName(res.guestId) : form.guestName || 'Walk-up guest', kind: form.kind ?? 'Request', dept: form.dept ?? 'Front desk', text: form.text ?? '', status: form.status ?? 'open', priority: form.priority ?? 'normal', resolution: form.resolution }
+    const data = { resId: form.resId, roomId: res?.roomId ?? form.roomId, guestName: res ? look.guestName(res.guestId) : form.guestName || 'Walk-up guest', kind: form.kind ?? 'Request', dept: form.dept ?? 'Front desk', text: form.text ?? '', status: form.status ?? 'open', priority: form.priority ?? 'normal', resolution: form.resolution }
     const r = await run('entity.save', { entity: 'request', id: form.id, data })
     if (!r.ok) return toast.error('Not saved', r.error)
     toast.success(form.id ? 'Request updated' : 'Request logged')
@@ -441,7 +442,9 @@ function Requests() {
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
-                {q.status !== 'resolved' ? (
+                {q.dept === 'Housekeeping' && !housekeeping && !manager && q.status !== 'resolved' ? (
+                  <Badge>{q.status === 'open' ? 'With supervisor' : 'In progress'}</Badge>
+                ) : q.status !== 'resolved' ? (
                   <>
                     {q.status === 'open' && (
                       <Button size="sm" onClick={() => setStatus(q, 'in_progress')}>
@@ -460,7 +463,7 @@ function Requests() {
           ))}
         </ul>
       ) : (
-        <EmptyState title="No open requests" body="Log extra pillows, taxis, complaints and anything a guest asks for, so nothing gets lost between shifts." />
+        <EmptyState title="No open requests" body="Log extra pillows, taxis, complaints and anything a guest asks for, so nothing gets lost during the day." />
       )}
       {form && (
         <Modal
@@ -496,7 +499,7 @@ function Requests() {
               </Select>
             </Field>
             <Field label="Team">
-              <Select value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value as GuestRequest['dept'] })}>
+              <Select disabled={housekeeping || !!form.id} value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value as GuestRequest['dept'] })}>
                 {['Front desk', 'Housekeeping', 'Maintenance', 'Restaurant', 'Concierge'].map((d) => (
                   <option key={d}>{d}</option>
                 ))}
@@ -527,21 +530,17 @@ function HandoverPanel() {
   const { data, reload } = useQuery<{ handovers: Handover[] }>({ type: 'misc' })
   const run = useHotel((s) => s.run)
   const look = useLookups()
-  const shiftNow = (() => {
-    const h = new Date().getUTCHours() + 1
-    return h >= 6 && h < 14 ? 'Morning' : h >= 14 && h < 22 ? 'Afternoon' : 'Night'
-  })()
   const [note, setNote] = useState('')
   const [cash, setCash] = useState('')
   return (
     <div className="grid-cols-1 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <Panel icon={NotebookPenIcon} title="Handover log" subtitle="Notes from each shift to the next">
+      <Panel icon={NotebookPenIcon} title="Daily notes" subtitle="Front desk notes and cash counts by business date">
         <ul className="divide-y divide-line">
           {(data?.handovers ?? []).map((h) => (
             <li key={h.id} className="px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">
                 <span>
-                  <Badge>{h.shift}</Badge> <span className="ml-1">{look.actor(h.by)}</span>
+                  {h.businessDate && <Badge>{fmtDate(h.businessDate)}</Badge>} <span className="ml-1">{look.actor(h.by)}</span>
                 </span>
                 <span>
                   {fmtDateTime(h.at)}
@@ -551,11 +550,11 @@ function HandoverPanel() {
               <p className="mt-1.5 text-[13px] whitespace-pre-wrap">{h.note}</p>
             </li>
           ))}
-          {!data?.handovers.length && <li className="px-4 py-8 text-center text-[13px] text-ink-3">No handovers yet.</li>}
+          {!data?.handovers.length && <li className="px-4 py-8 text-center text-[13px] text-ink-3">No notes yet.</li>}
         </ul>
       </Panel>
-      <Panel title={`Hand over the ${shiftNow.toLowerCase()} shift`} bodyClassName="p-4 space-y-3">
-        <Field label="Notes for the next shift">
+      <Panel title="Add daily note" bodyClassName="p-4 space-y-3">
+        <Field label="Notes for the team">
           <Textarea rows={6} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Late arrivals, VIP notes, open complaints, cash issues…" />
         </Field>
         <Field label="Cash in drawer (₦)">
@@ -566,15 +565,15 @@ function HandoverPanel() {
           className="w-full"
           disabled={note.trim().length < 3}
           onClick={async () => {
-            const r = await run('entity.save', { entity: 'handover', data: { shift: shiftNow, note: note.trim(), cashCounted: cash ? Number(cash) : undefined } })
+            const r = await run('entity.save', { entity: 'handover', data: { note: note.trim(), cashCounted: cash ? Number(cash) : undefined } })
             if (!r.ok) return toast.error('Not saved', r.error)
-            toast.success('Handover saved')
+            toast.success('Daily note saved')
             setNote('')
             setCash('')
             reload()
           }}
         >
-          Save handover
+          Save note
         </Button>
       </Panel>
     </div>

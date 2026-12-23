@@ -7,16 +7,14 @@ import {
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Modal } from '@/components/modal'
-import { Avatar, Badge, Button, Callout, IconTile, Panel, Segmented, Skeleton, cn, type IconType, type Tone } from '@/components/ui'
+import { Avatar, Badge, Button, IconTile, Panel, Segmented, Skeleton, cn, type IconType, type Tone } from '@/components/ui'
 import { occupiedOn, sellableCount } from '@/lib/availability'
-import { fmtDate, fmtTime, lagosHour, shift, todayISO } from '@/lib/dates'
+import { fmtDate, fmtTime, lagosHour, shift } from '@/lib/dates'
 import { naira, nairaCompact, pct, plural } from '@/lib/format'
 import { ROOM_STATE_META, ROOM_STATES, isReady, occupants, roomState, type RoomState } from '@/lib/rooms'
 import type { AuditEntry, DailyStat, Survey } from '@/lib/types'
 import { useBalances, useCan, useFrontDeskLists, useHotelProfile, useLookups, useQuery, useSortedRooms, useToday, useUser } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
-import { toast } from '@/lib/client/toast'
 import { VipMark } from '@/components/staff/status'
 import { Meter, Ring, Sparkline } from '@/components/staff/viz'
 
@@ -55,7 +53,6 @@ export default function Dashboard() {
   const look = useLookups()
   const balance = useBalances()
   const lists = useFrontDeskLists()
-  const [audit, setAudit] = useState(false)
   const reports = useQuery<{ stats: DailyStat[] }>({ type: 'reports', days: 60 })
   const activity = useQuery<{ entries: AuditEntry[] }>(can('/staff/audit') ? { type: 'audit', limit: 6 } : null)
   const misc = useQuery<{ surveys: Survey[] }>({ type: 'misc' })
@@ -115,7 +112,7 @@ export default function Dashboard() {
       const room = look.room(r.roomId)
       if (g?.vip) items.push({ tone: 'gold', icon: Crown, text: `VIP arrival: ${g.firstName} ${g.lastName}, ETA ${r.eta ?? '—'}${room ? ` · Room ${room.number} ${isReady(room) ? 'ready' : 'not ready'}` : ''}`, href: '/staff/front-desk' })
       if (!room) items.push({ tone: 'warn', icon: BedDouble, text: `${look.guestName(r.guestId)} arrives today with no room assigned`, href: '/staff/reservations' })
-      else if (!isReady(room)) items.push({ tone: 'warn', icon: BedDouble, text: `Room ${room.number} not ready for ${look.guestName(r.guestId)} (ETA ${r.eta ?? '—'})`, href: '/staff/housekeeping' })
+      else if (!isReady(room)) items.push({ tone: 'warn', icon: BedDouble, text: `Room ${room.number} not ready for ${look.guestName(r.guestId)} (ETA ${r.eta ?? '—'})`, href: isManager ? '/staff/housekeeping' : '/staff/front-desk?tab=rooms' })
     }
     for (const r of lists.lateArrivals) items.push({ tone: 'warn', icon: TriangleAlert, text: `${look.guestName(r.guestId)} was due ${fmtDate(r.checkIn)} and hasn't arrived — check in or mark no-show`, href: `/staff/reservations?open=${r.id}` })
     for (const q of requests.filter((x) => x.status !== 'resolved' && x.priority === 'high')) items.push({ tone: 'danger', icon: TriangleAlert, text: `${q.kind}: ${q.text} · ${q.guestName}`, href: '/staff/front-desk?tab=requests' })
@@ -127,8 +124,6 @@ export default function Dashboard() {
 
   const hour = lagosHour()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-  // Closed once the business date has moved past the calendar date (the audit for today has run).
-  const auditDone = !!today && today > todayISO()
   const canAudit = isManager || user.role === 'frontdesk'
   const urgent = attention.filter((a) => a.tone === 'danger').length
 
@@ -173,9 +168,7 @@ export default function Dashboard() {
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
               {canAudit && (
-                <Button variant="primary" disabled={auditDone} onClick={() => setAudit(true)} className="h-10 px-4">
-                  <MoonStar className="size-4" /> {auditDone ? 'Night audit closed' : 'Run night audit'}
-                </Button>
+                <span className="inline-flex items-center gap-2 text-sm text-cream/80"><MoonStar className="size-4" /> Next close · {fmtDate(shift(today, 1), 'd MMM')} at 5:00 a.m.</span>
               )}
               {can('/staff/front-desk') && (
                 <Link href="/staff/front-desk" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-4 text-[13px] font-medium text-cream/80 ring-1 ring-cream/15 transition-colors ring-inset hover:bg-cream/[0.06] hover:text-cream">
@@ -363,7 +356,6 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      {canAudit && <NightAuditModal open={audit} onClose={() => setAudit(false)} />}
     </div>
   )
 }
@@ -496,7 +488,7 @@ function RoomMap({ rooms, occMap, counts, sellable }: { rooms: ReturnType<typeof
       icon={Building2}
       title="The house tonight"
       subtitle={`${rooms.length} rooms · ${sellable} sellable · tap a state to highlight`}
-      actions={<PanelLink href="/staff/housekeeping?view=rooms">Housekeeping</PanelLink>}
+      actions={<PanelLink href="/staff/front-desk?tab=rooms">Room status</PanelLink>}
       bodyClassName="p-4"
     >
       <div className="mb-4 flex flex-wrap gap-1.5">
@@ -533,7 +525,7 @@ function RoomMap({ rooms, occMap, counts, sellable }: { rooms: ReturnType<typeof
                 return (
                   <Link
                     key={room.id}
-                    href={occ ? `/staff/folio/${occ.id}` : '/staff/housekeeping?view=rooms'}
+                    href={occ ? `/staff/folio/${occ.id}` : '/staff/front-desk?tab=rooms'}
                     title={label}
                     aria-label={label}
                     className={cn(
@@ -605,54 +597,5 @@ function Movements() {
         {!list.length && <li className="px-4 py-12 text-center text-[13px] text-ink-3">No {tab} today.</li>}
       </ul>
     </Panel>
-  )
-}
-
-function NightAuditModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const today = useToday()
-  const reservations = useHotel((s) => s.reservations)
-  const run = useHotel((s) => s.run)
-  const [busy, setBusy] = useState(false)
-  const inHouse = reservations.filter((r) => r.status === 'checked_in' && r.checkIn <= today && r.checkOut > today && !r.postedNights.includes(today))
-  const pending = reservations.filter((r) => r.status === 'confirmed' && r.checkIn <= today)
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      size="sm"
-      title="Run night audit"
-      description={`Closes business date ${fmtDate(today, 'EEE d MMM yyyy')}`}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="dark"
-            loading={busy}
-            onClick={async () => {
-              setBusy(true)
-              const r = await run<{ posted: number; noShows: number; next: string }>('system.nightAudit', {})
-              setBusy(false)
-              if (!r.ok) return toast.error('Night audit', r.error)
-              toast.success('Night audit closed', `${plural(r.posted, 'room charge')} posted · ${plural(r.noShows, 'no-show')} · business date is now ${fmtDate(r.next, 'EEE d MMM')}.`)
-              onClose()
-            }}
-          >
-            Run audit
-          </Button>
-        </>
-      }
-    >
-      <ol className="list-decimal space-y-1.5 pl-5 text-[13px] text-ink-2">
-        <li>Post tonight&apos;s room charge to {plural(inHouse.length, 'in-house folio')} ({naira(inHouse.reduce((s, r) => s + r.rate, 0))} net)</li>
-        <li>Release {plural(pending.length, 'arrival')} not yet checked in as no-shows</li>
-        <li>Lock today&apos;s figures for the daily revenue report and email it to management</li>
-        <li>Move the business date to {fmtDate(shift(today, 1), 'EEE d MMM')} and create stay-over cleaning tasks</li>
-      </ol>
-      {pending.length > 0 && (
-        <Callout tone="warn" className="mt-4">
-          {plural(pending.length, 'guest')} still expected today. Check them in first if they are on their way. The audit also runs automatically at 03:00.
-        </Callout>
-      )}
-    </Modal>
   )
 }

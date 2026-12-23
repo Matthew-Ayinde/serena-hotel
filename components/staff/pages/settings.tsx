@@ -435,7 +435,7 @@ function Roles() {
   const run = useHotel((s) => s.run)
   const roles = ROLES.filter((r) => r !== 'manager')
   return (
-    <Panel icon={LockKeyholeIcon} title="Who can open each screen" subtitle="Managers always have full access. Unticking a screen hides it from that role's menu and blocks the page.">
+    <Panel icon={LockKeyholeIcon} title="Who can open each screen" subtitle="Managers and housekeeping supervisors can manage housekeeping. Room attendants have account access only.">
       <Table minWidth={900}>
         <thead>
           <tr>
@@ -461,7 +461,8 @@ function Roles() {
                     type="checkbox"
                     className="size-4 accent-[var(--gold)]"
                     aria-label={`${ROLE_LABEL[r]} can open ${SCREEN_LABELS[s]}`}
-                    checked={(perms[s] ?? []).includes(r)}
+                    disabled={s === 'housekeeping' || r === 'housekeeping'}
+                    checked={s === 'housekeeping' ? r === 'housekeeping_supervisor' : r !== 'housekeeping' && (perms[s] ?? []).includes(r)}
                     onChange={async (e) => {
                       const res = await run('settings.permission', { screen: s, role: r, allowed: e.target.checked })
                       if (!res.ok) return toast.error('Not saved', res.error)

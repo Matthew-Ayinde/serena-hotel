@@ -1,4 +1,5 @@
 import 'server-only'
+import { queueTurnover } from './housekeeping'
 import { z } from 'zod'
 import { fmtDate, nightsBetween, nowISO, shift } from '../../dates'
 import { naira, plural } from '../../format'
@@ -88,6 +89,7 @@ export type NewReservationInput = Omit<ManualReservation, 'payment'> & {
 export const holdPayUrl = async (resId: string) => `${env.siteUrl}/pay/${await signLink({ kind: 'pay', resId }, '5d')}`
 
 export async function createReservationCore(ctx: Ctx, input: NewReservationInput, opts: { web?: boolean; hold?: { until: string; deposit: number; checkout?: boolean } } = {}) {
+  if (input.extras?.some(e => e.dept.trim().toLowerCase() === 'minibar')) fail('Post minibar charges from Housekeeping → Rooms.')
   const nights = nightsBetween(input.checkIn, input.checkOut)
   if (nights < 1) fail('Check-out must be at least one night after check-in.')
   if (input.checkIn < ctx.today && !opts.web) fail('Check-in cannot be in the past.')
@@ -306,7 +308,7 @@ export const reservationCommands = {
       })
       if (res.status === 'checked_in' && roomChanged && res.roomId) {
         await ctx.tx.set('rooms', res.roomId, { hk: 'dirty' })
-        await ctx.tx.insert('tasks', { id: newId('t_'), roomId: res.roomId, type: 'Departure clean', assignee: 'u-hk', status: 'todo', date: ctx.today, createdAt: nowISO(), note: 'Guest moved to another room.' })
+        await queueTurnover(ctx, res.roomId, 'Guest moved to another room.')
       }
       const name = await guestName(ctx, res.guestId)
       const message = `${name}: ${parts.join(', ')}${upgrade}`

@@ -187,19 +187,13 @@ export const GET = handle(async (req: Request) => {
     }
 
     case 'hr': {
-      const manager = user.role === 'manager'
-      if (!can('hr') && !manager) {
-        const roster = await db.collection('roster').find({ staffId: user.id, date: { $gte: shift(bd, -7) } }).toArray()
-        return json({ ok: true, staff: [], roster: outAll(roster), incidents: [], payroll: [] })
-      }
-      const from = p('from') || bd
-      const [staff, roster, incidents, payroll] = await Promise.all([
+      if (!can('hr')) return bad('Not available for your role.', 403)
+      const [staff, incidents, payroll] = await Promise.all([
         db.collection('staff').find({}, { projection: { passwordHash: 0, pinHash: 0 } }).sort({ name: 1 }).toArray(),
-        db.collection('roster').find({ date: { $gte: from, $lte: shift(from, 13) } }).toArray(),
         db.collection('incidents').find({}).sort({ date: -1 }).limit(100).toArray(),
         db.collection('payroll').find({}).sort({ month: -1 }).limit(12).toArray(),
       ])
-      return json({ ok: true, staff: outAll(staff), roster: outAll(roster), incidents: outAll(incidents), payroll: outAll(payroll) })
+      return json({ ok: true, staff: outAll(staff), incidents: outAll(incidents), payroll: outAll(payroll) })
     }
 
     case 'calendar': {
@@ -214,7 +208,7 @@ export const GET = handle(async (req: Request) => {
     case 'misc': {
       const [handovers, lostFound, preventive, surveys] = await Promise.all([
         can('front-desk') ? db.collection('handovers').find({}).sort({ at: -1 }).limit(20).toArray() : [],
-        can('housekeeping', 'front-desk') ? db.collection('lostFound').find({}).sort({ foundAt: -1 }).limit(100).toArray() : [],
+        can('housekeeping') ? db.collection('lostFound').find({}).sort({ foundAt: -1 }).limit(100).toArray() : [],
         can('maintenance') ? db.collection('preventive').find({}).toArray() : [],
         can('guests', 'dashboard') ? db.collection('surveys').find({}).sort({ at: -1 }).limit(100).toArray() : [],
       ])

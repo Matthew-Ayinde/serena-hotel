@@ -18,9 +18,9 @@ function stepsFor(roleTitle: string, mission: string): Step[] {
     { target: 'nav', title: 'Your screens', body: 'Only the screens your role needs are listed. Numbers beside a screen are things waiting for you, like arrivals or dirty rooms.' },
     { target: 'search', title: 'Find anything', body: 'Search guests, booking codes, room numbers, screens and help. Shortcut: ⌘K on Mac or Ctrl K on Windows.' },
     { target: 'status', title: 'Live or offline', body: 'Live means every desk sees changes instantly. If it says Offline, housekeeping and till actions are saved and sent when you reconnect.' },
-    { target: 'date', title: 'The business date', body: 'The hotel’s working day. It moves on when the night audit closes the day, not at midnight.' },
+    { target: 'date', title: 'The business date', body: 'The hotel’s working day. At 5:00 a.m. Lagos time, front desk or management closes the previous day before work resumes.' },
     { target: 'help', title: 'Help on every screen', body: 'Stuck? Click here, or press ? on your keyboard, for step-by-step help with the screen you’re on.' },
-    { target: 'account', title: 'Your account', body: 'Change your password and see your roster. Managers set their approval PIN here.' },
+    { target: 'account', title: 'Your account', body: 'Change your password. Managers set their approval PIN here.' },
     { title: 'You’re all set', body: 'Your role guide in the Help centre has a daily checklist and step-by-step walkthroughs for every task.' },
   ]
 }

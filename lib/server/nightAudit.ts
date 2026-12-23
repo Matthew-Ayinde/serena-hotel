@@ -1,5 +1,5 @@
 import 'server-only'
-import { dateRange, fmtDate, nightsBetween, nowISO, shift } from '../dates'
+import { businessDateAt, fmtDate, nowISO, shift } from '../dates'
 import { naira, nairaCompact, pct } from '../format'
 import type { Charge, DailyStat, PosTicket, Reservation, Room, Source } from '../types'
 import { fail, postRoomNight, type Ctx } from './commands/context'
@@ -9,9 +9,30 @@ import { emails, sendMail } from './mailer'
 const FNB = new Set(['Restaurant', 'Bar', 'Room service', 'Minibar'])
 
 /** Closes the business date: posts room charges, releases no-shows, locks the day's figures and moves to the next date. */
-export async function nightAudit(ctx: Ctx, auto = false) {
+export async function nightAudit(ctx: Ctx, expectedDate: string) {
   const bd = ctx.today
+  if (expectedDate !== bd) fail('The business date changed. Refresh and review the current day.')
+  if (bd >= businessDateAt(new Date(ctx.now))) fail('This day can only close from 5:00 a.m. Lagos time the following day.')
   if (ctx.settings.lastAuditDate && ctx.settings.lastAuditDate >= bd) fail('Night audit has already run for this business date.')
+
+  // One claim per date. Transaction conflicts retry against the new date. A
+  // short lease also prevents simultaneous closes on standalone demo databases.
+  const token = newId('audit_')
+  const claimed = await ctx.tx.update('settings', {
+    _id: 'main' as never, businessDate: bd,
+    $or: [{ auditLease: { $exists: false } }, { 'auditLease.until': { $lte: new Date(ctx.now) } }],
+  }, { $set: { auditLease: { token, until: new Date(Date.parse(ctx.now) + 300_000) } } })
+  if (!claimed) fail('This day is already closing or has closed. Refresh the business date.')
+  try {
+    return await closeDay(ctx, token)
+  } catch (error) {
+    if (!ctx.tx.session) await ctx.tx.update('settings', { _id: 'main' as never, 'auditLease.token': token }, { $unset: { auditLease: '' } })
+    throw error
+  }
+}
+
+async function closeDay(ctx: Ctx, token: string) {
+  const bd = ctx.today
 
   // 1. Room charges for every in-house guest.
   const inHouse = await ctx.tx.find<Reservation>('reservations', { status: 'checked_in', checkIn: { $lte: bd }, checkOut: { $gt: bd } })
@@ -67,25 +88,27 @@ export async function nightAudit(ctx: Ctx, auto = false) {
   // 4. Next business date, with tomorrow's housekeeping tasks.
   const next = shift(bd, 1)
   const stillIn = await ctx.tx.find<Reservation>('reservations', { status: 'checked_in', checkOut: { $gt: next } })
-  const openTasks = await ctx.tx.find<{ roomId: string }>('tasks', { status: { $ne: 'done' } })
+  const openTasks = await ctx.tx.find<{ roomId: string }>('tasks', { status: { $ne: 'done' }, type: { $ne: 'Inspection' } })
   const hasTask = new Set(openTasks.map((t) => t.roomId))
   let created = 0
   for (const r of stillIn) {
     if (!r.roomId || hasTask.has(r.roomId)) continue
     await ctx.tx.update('rooms', { _id: r.roomId as never, hk: { $ne: 'ooo' } }, { $set: { hk: 'dirty' } })
-    await ctx.tx.insert('tasks', { id: newId('t_'), roomId: r.roomId, type: 'Stay-over', assignee: 'u-hk', status: 'todo', date: next, createdAt: nowISO() })
+    await ctx.tx.insert('tasks', { id: newId('t_'), roomId: r.roomId, type: 'Stay-over', assignee: '', status: 'todo', date: next, createdAt: nowISO() })
     created++
   }
-  await ctx.tx.db.collection('settings').updateOne({ _id: 'main' as never }, { $set: { businessDate: next, lastAuditDate: bd, _u: new Date() } }, ctx.tx.session ? { session: ctx.tx.session } : {})
-  ctx.tx.touched.add('settings')
+  const advanced = await ctx.tx.update('settings', {
+    _id: 'main' as never, businessDate: bd, 'auditLease.token': token,
+  }, { $set: { businessDate: next, lastAuditDate: bd }, $unset: { auditLease: '' } })
+  if (!advanced) fail('The closeout could not be confirmed. Refresh before trying again.')
   ctx.tx.touched.add('reservations')
 
   ctx.log(
     'System',
     'Night audit closed',
-    `Business date ${bd} closed · ${posted} room charges posted · ${noShows.length} no-shows released · ${created} stay-over tasks created${auto ? ' · automatic' : ''}`,
+    `Business date ${bd} closed · ${posted} room charges posted · ${noShows.length} no-shows released · ${created} stay-over tasks created`,
     bd,
-    auto ? 'system' : ctx.user.id,
+    ctx.user.id,
   )
 
   if (ctx.settings.dailyReportEmail && ctx.settings.notifyEmail) {
@@ -105,7 +128,5 @@ export async function nightAudit(ctx: Ctx, auto = false) {
     const to = ctx.settings.notifyEmail
     ctx.after(() => sendMail({ to, ...mail }))
   }
-  void dateRange
-  void nightsBetween
   return { posted, noShows: noShows.length, next }
 }

@@ -80,12 +80,19 @@ describe('rooms, guests, permissions, formatting', () => {
     expect(d.get('a')).toEqual(['b'])
     expect(d.has('c')).toBe(false)
   })
-  it('lets managers in everywhere and others by permission', () => {
+  it('uses screen permissions outside reserved housekeeping access', () => {
     expect(canAccess({}, 'manager', '/staff/settings')).toBe(true)
     expect(canAccess(undefined, 'housekeeping', '/staff/reports')).toBe(false)
     expect(canAccess({ reports: ['frontdesk'] }, 'frontdesk', '/staff/reports')).toBe(true)
     expect(canAccess(undefined, 'restaurant', '/staff/account')).toBe(true)
-    expect(homeFor(undefined, 'housekeeping')).toBe('/staff/housekeeping')
+    expect(homeFor(undefined, 'housekeeping')).toBe('/staff/account')
+  })
+  it('reserves housekeeping even with pre-existing screen grants', () => {
+    const grants = { housekeeping: ['frontdesk', 'housekeeping'] as import('../../lib/types').Role[] }
+    expect(canAccess(grants, 'manager', '/staff/housekeeping?view=rooms')).toBe(true)
+    for (const role of grants.housekeeping) expect(canAccess(grants, role, '/staff/housekeeping')).toBe(false)
+    expect(canAccess({ maintenance: ['housekeeping'] }, 'housekeeping', '/staff/maintenance')).toBe(false)
+    expect(homeFor(grants, 'housekeeping_supervisor')).toBe('/staff/housekeeping')
   })
   it('formats naira with a true minus sign', () => {
     expect(naira(-1500)).toBe('−₦1,500')

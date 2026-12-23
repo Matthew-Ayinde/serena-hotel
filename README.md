@@ -53,11 +53,14 @@ Optional services fall back gracefully when their keys are empty:
 | Cloudinary (ID scans, photos) | `CLOUDINARY_*` | Small images (under 900 KB) are stored in MongoDB. |
 | Paystack | `PAYSTACK_SECRET_KEY` (`sk_test_…` or `sk_live_…`) | Development: payments are simulated. Production: online payment is switched off and guests are asked to call. |
 
+### Daily closeout
+
+The business day starts at 05:00 Lagos time. Reconcile arrivals and sync devices before the cutoff. At 05:00 staff operations pause until a manager or front desk user reviews Night Audit and confirms the previous date. Each confirmation advances exactly one day. When several days are overdue, review them in order. The close posts room charges, releases no-shows, records daily figures, prepares stay-over cleaning tasks and sends the daily report when enabled. Other staff devices resume on sync. Online guest services remain available.
+
 ## 2. Deploy to Vercel
 
 1. Import the repository in Vercel and add the environment variables above (Production and Preview).
-2. Deploy. `vercel.json` registers two cron jobs, which call `/api/cron/*` with `CRON_SECRET`:
-   - **03:00 Lagos** — night audit: posts room charges, releases no-shows, locks the day's figures, emails the daily report, advances the business date and creates stay-over cleaning tasks.
+2. Deploy. `vercel.json` schedules the daily maintenance job using `CRON_SECRET`.
    - **07:00 Lagos** — pre-arrival emails (online check-in link) two days before arrival, preventive-maintenance reminders, and a sweep that completes any Paystack payment left unconfirmed.
 3. Point the domain at Vercel and set `NEXT_PUBLIC_SITE_URL` to it.
 4. Paystack: in the dashboard (Settings → API Keys & Webhooks) set the **Webhook URL** to `https://<your-domain>/api/paystack/webhook` (separately for test and live mode).
@@ -68,11 +71,13 @@ Guests pay in Paystack's popup, with a fallback to Paystack's hosted page. This 
 
 ## 3. What the system does
 
-**Front office** — dashboard, arrivals/departures/in-house lists, room board, guest requests and complaints, shift handover; drag-and-drop tape chart with an Unassigned lane, group blocks and a waitlist; reservations with live availability and double-booking prevention (enforced in database transactions, safe under simultaneous bookings); 3-step check-in with ID upload and signature; folios with split payments, discounts, voids and refunds (manager PIN), payment links, pro-forma and final invoices; check-out blocked until settled.
+**Front office** — dashboard, arrivals/departures/in-house lists, room board, guest requests and complaints, daily notes and cash counts; drag-and-drop tape chart with an Unassigned lane, group blocks and a waitlist; reservations with live availability and double-booking prevention (enforced in database transactions, safe under simultaneous bookings); 3-step check-in with ID upload and signature; folios with split payments, discounts, voids and refunds (manager PIN), payment links, pro-forma and final invoices; check-out blocked until settled.
+
+**Housekeeping access** — In Settings → Staff accounts, give each authorised supervisor the Housekeeping supervisor system role. Existing Housekeeping accounts become Room attendant accounts. The job title alone grants no permissions. Managers and housekeeping supervisors have full housekeeping access. Either can complete tasks directly without any attendant accounts. Unassigned work is credited to the person who completes it. Front desk can submit requests and see room status. Before upgrading, sync any offline work on each device because the new offline queue is per account.
 
 **Operations** — mobile housekeeping board (tasks, inspection checklists with photos, minibar, lost & found); maintenance tickets that block rooms, preventive schedule; restaurant & bar till with kitchen/bar tickets, happy hour, split bills, post-to-room with surname check, 58/80 mm thermal receipts and logged reprints, recipe-based stock deduction; spa, gym, tours and transport bookings charged to the room.
 
-**Business** — inventory across four stores (movements, counts, wastage, purchase orders and receiving, reorder alerts); accounting (P&L, payments by method for reconciliation, expenses, journal CSV export); reports (occupancy, ADR, RevPAR, length of stay, revenue by department, source and rate plan, 30-night forecast, best sellers, housekeeping productivity, CSV and PDF); staff & HR (records, rosters, payroll preparation and payslips, staff log).
+**Business** — inventory across four stores (movements, counts, wastage, purchase orders and receiving, reorder alerts); accounting (P&L, payments by method for reconciliation, expenses, journal CSV export); reports (occupancy, ADR, RevPAR, length of stay, revenue by department, source and rate plan, 30-night forecast, best sellers, housekeeping productivity, CSV and PDF); staff & HR (records, payroll preparation and payslips, staff log).
 
 **Administration** — rooms, room types, rate calendar, seasons, rate plans, promo codes; property settings, taxes and policies; per-role screen access; staff accounts, password resets and manager PINs; sign-in policy (session length, idle sign-out, which roles need email codes); approval rules; full JSON backup; an immutable audit log of every change.
 

@@ -240,7 +240,7 @@ export function GuestProfile() {
             )}
           </Panel>
           <Panel icon={StickyNoteIcon} title="Internal notes" subtitle="Staff only. Never shown to the guest." bodyClassName="p-4">
-            <Textarea rows={3} value={notes ?? g.notes ?? ''} onChange={(e) => setNotes(e.target.value)} placeholder="Anything the next shift should know" disabled={g.anonymised} />
+            <Textarea rows={3} value={notes ?? g.notes ?? ''} onChange={(e) => setNotes(e.target.value)} placeholder="Anything the team should know" disabled={g.anonymised} />
             <Button size="sm" className="mt-2" disabled={notes === null || notes === (g.notes ?? '')} onClick={() => save('guest.update', { id: g.id, patch: { notes: notes ?? '' } }, ['Notes saved']).then(() => setNotes(null))}>
               Save notes
             </Button>

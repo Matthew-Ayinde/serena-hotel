@@ -193,7 +193,7 @@ function RoleTab({ role, own, guides, onGuide }: { role: Role; own: boolean; gui
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
-        <Panel icon={ListChecks} title="Your daily routine" subtitle={own ? 'Tick items off as you go. Resets every business day.' : 'What this role does each shift'} actions={doneCount === allItems.length && allItems.length > 0 ? <Badge tone="ok" dot>All done</Badge> : undefined}>
+        <Panel icon={ListChecks} title="Your daily routine" subtitle={own ? 'Tick items off as you go. Resets every business day.' : 'What this role does each day'} actions={doneCount === allItems.length && allItems.length > 0 ? <Badge tone="ok" dot>All done</Badge> : undefined}>
           <div className="divide-y divide-line/70">
             {g.routine.map((phase) => (
               <div key={phase.phase} className="px-4 py-3">

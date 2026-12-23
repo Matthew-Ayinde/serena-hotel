@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Monogram } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme'
 import { Avatar, Button, PageIconContext, cn, type IconType } from '@/components/ui'
-import { fmtDate, lagosTime, todayISO } from '@/lib/dates'
+import { businessDateAt, fmtDate, lagosTime } from '@/lib/dates'
 import { useCan, useFrontDeskLists, useHotelProfile, useLookups, useNow, useToday } from '@/lib/client/hooks'
 import { startLiveSync } from '@/lib/client/realtime'
 import { useHotel } from '@/lib/client/store'
@@ -18,6 +18,7 @@ import { homeFor, ROLE_LABEL } from '@/lib/permissions'
 import { searchHelp } from '@/lib/help'
 import { guideIcon } from './help/help-kit'
 import { HelpProvider, helpHref, useHelp } from './help/help-panel'
+import { DayClose, OfflineReview } from './day-close'
 import { NAV_GROUPS, isActive, navFor } from './nav'
 
 const NAV_KEY = 'sh-nav-collapsed'
@@ -235,13 +236,14 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     if (!t || 'help guides how tutorial'.includes(t) || t.startsWith('how')) out.push({ key: 'help', label: 'Help & guides', sub: 'Support', href: '/staff/help', icon: LifeBuoy, section: 'Go to' })
     if (t.length >= 2) {
       for (const room of rooms) {
-        if (!room.number.startsWith(t)) continue
+        if (!room.number.startsWith(t) || (!can('/staff/housekeeping') && !can('/staff/front-desk') && !can('/staff/folio'))) continue
         const occ = reservations.find((r) => r.roomId === room.id && r.status === 'checked_in')
-        out.push({ key: `room-${room.id}`, label: `Room ${room.number}`, sub: occ ? `In house · ${look.guestName(occ.guestId)}` : `${look.typeName(room.typeId)} · floor ${room.floor}`, href: occ ? `/staff/folio/${occ.id}` : '/staff/housekeeping?view=rooms', icon: BedDouble, section: 'Rooms' })
+        out.push({ key: `room-${room.id}`, label: `Room ${room.number}`, sub: occ ? `In house · ${look.guestName(occ.guestId)}` : `${look.typeName(room.typeId)} · floor ${room.floor}`, href: can('/staff/housekeeping') ? '/staff/housekeeping?view=rooms' : occ && can('/staff/folio') ? `/staff/folio/${occ.id}` : '/staff/front-desk?tab=rooms', icon: BedDouble, section: 'Rooms' })
         if (out.length > 14) break
       }
       let n = 0
       for (const r of reservations) {
+        if (!can(r.status === 'confirmed' ? '/staff/reservations' : '/staff/folio')) continue
         const name = look.guestName(r.guestId)
         if (name.toLowerCase().includes(t) || r.code.toLowerCase().includes(t)) {
           out.push({ key: `res-${r.id}`, label: name, sub: `${r.code} · ${fmtDate(r.checkIn)} – ${fmtDate(r.checkOut)} · ${r.status.replace('_', ' ')}`, href: r.status === 'confirmed' ? `/staff/reservations?open=${r.id}` : `/staff/folio/${r.id}`, icon: CalendarDays, section: 'Guests & bookings' })
@@ -339,12 +341,10 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
   const pathname = usePathname()
   const { openHelp } = useHelp()
   const today = useToday()
-  const now = useNow(20_000)
+  const now = useNow(20_000) + useHotel(s => s.clockOffset)
   const online = useHotel((s) => s.online)
   const queue = useHotel((s) => s.queue.length)
   const realtime = useHotel((s) => s.realtime)
-  // Closed once the business date has moved past the calendar date (the audit for today has run).
-  const auditDone = !!today && today > todayISO()
   const here = navFor(pathname)
   const Icon = here?.item.icon
   return (
@@ -384,9 +384,9 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
           <span className="text-ink-3">·</span>
           <span className="num text-ink-2">{lagosTime(new Date(now))}</span>
         </span>
-        <span className={cn('hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium xl:inline-flex', auditDone ? 'bg-ok-soft text-ok' : 'bg-gold-soft text-gold-ink')}>
+        <span className="hidden h-7 items-center gap-1.5 rounded-full bg-ok-soft px-2.5 text-[11.5px] font-medium text-ok xl:inline-flex">
           <MoonStar className="size-3.5" />
-          Night audit {auditDone ? 'closed' : 'open'}
+          Day open · audit from 5 a.m.
         </span>
         <button
           type="button"
@@ -414,7 +414,7 @@ function NotAllowed() {
         <ShieldAlert className="size-6" />
       </span>
       <h1 className="mt-4 font-display text-2xl font-medium">Not available for your role</h1>
-      <p className="mt-2 text-[13px] text-ink-2">{ROLE_LABEL[user.role]} staff don&apos;t have access to this screen. Access is set per role by the general manager.</p>
+      <p className="mt-2 text-[13px] text-ink-2">{ROLE_LABEL[user.role]} staff don&apos;t have access to this screen. Access depends on your system role.</p>
       <Link href={homeFor(perms, user.role)} className="mt-6 inline-block">
         <Button variant="primary">Go to my workspace</Button>
       </Link>
@@ -434,8 +434,33 @@ function Splash({ text = 'Loading' }: { text?: string }) {
   )
 }
 
+function useBusinessDateTarget() {
+  const offset = useHotel(s => s.clockOffset)
+  const [date, setDate] = useState(() => businessDateAt(new Date(Date.now() + offset)))
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    const refresh = () => {
+      clearTimeout(timer)
+      const now = new Date(Date.now() + offset)
+      const current = businessDateAt(now)
+      setDate(current)
+      const cutoff = Date.parse(current + 'T05:00:00+01:00') + 86_400_000
+      timer = setTimeout(refresh, Math.max(1, cutoff - now.getTime()))
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [offset])
+  return date
+}
+
 export function StaffShell({ children }: { children: ReactNode }) {
   const status = useHotel((s) => s.status)
+  const businessDate = useToday()
+  const target = useBusinessDateTarget()
   const error = useHotel((s) => s.error)
   const user = useHotel((s) => s.user)
   const load = useHotel((s) => s.load)
@@ -526,6 +551,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
       </div>
     )
   if (status !== 'ready' || !user) return <Splash />
+  if (!user.mustChangePassword && businessDate < target) return <DayClose key={businessDate} target={target} />
 
   const here = navFor(pathname)
   return (
@@ -549,6 +575,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
             <div className="flex min-h-full flex-1 flex-col bg-canvas lg:rounded-[18px] lg:shadow-sheet">
               <Topbar onMenu={() => setDrawer(true)} onSearch={() => setPalette(true)} />
+              <OfflineReview target={target} />
               <main className="w-full flex-1 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">{can(pathname) ? children : <NotAllowed />}</main>
             </div>
           </div>

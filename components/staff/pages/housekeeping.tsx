@@ -10,13 +10,15 @@ import { fmtDateTime, fmtTime } from '@/lib/dates'
 import { INSPECTION_CHECKLIST } from '@/lib/defaults'
 import { naira } from '@/lib/format'
 import { occupants, roomState } from '@/lib/rooms'
-import type { LostItem, Task } from '@/lib/types'
+import { canManageHousekeeping } from '@/lib/permissions'
+import type { LostItem, Role, Task } from '@/lib/types'
 import { useLookups, useNow, useQuery, useSortedRooms, useToday, useUser } from '@/lib/client/hooks'
 import { compressImage, useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
+import { Requests } from './front-desk'
 import { RoomStateBadge } from '../status'
 
-type View = 'mine' | 'all' | 'rooms' | 'lost'
+type View = 'requests' | 'all' | 'rooms' | 'lost'
 
 export default function Housekeeping() {
   const user = useUser()!
@@ -28,8 +30,9 @@ export default function Housekeeping() {
   const look = useLookups()
   const rooms = useSortedRooms()
   useNow(30_000)
-  const supervisor = user.role === 'manager' || user.role === 'frontdesk' || /supervisor/i.test(user.title)
-  const [view, setView] = useState<View>((params.get('view') as View) || (user.role === 'housekeeping' && !supervisor ? 'mine' : 'all'))
+  const initial = params.get('view')
+  const [view, setView] = useState<View>(initial === 'rooms' || initial === 'lost' || initial === 'requests' ? initial : 'all')
+  const pending = useHotel(s => s.requests.filter(q => q.dept === 'Housekeeping' && q.status !== 'resolved').length)
   const [fault, setFault] = useState<string | null>(null)
   const [inspect, setInspect] = useState<Task | null>(null)
   const [assign, setAssign] = useState(false)
@@ -38,11 +41,10 @@ export default function Housekeeping() {
 
   const occ = useMemo(() => occupants(reservations), [reservations])
   const arrivals = useMemo(() => new Map(reservations.filter((r) => r.status === 'confirmed' && r.checkIn === today && r.roomId).map((r) => [r.roomId!, r])), [reservations, today])
-  const scoped = tasks.filter((t) => (view === 'mine' ? t.assignee === user.id : true))
-  const open = scoped.filter((t) => t.status !== 'done').sort((a, b) => (a.status === 'in_progress' ? -1 : 0) - (b.status === 'in_progress' ? -1 : 0) || (arrivals.has(b.roomId) ? 1 : 0) - (arrivals.has(a.roomId) ? 1 : 0) || look.roomNo(a.roomId).localeCompare(look.roomNo(b.roomId), undefined, { numeric: true }))
-  const done = scoped.filter((t) => t.status === 'done' && (t.doneAt ?? '') >= today).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''))
+  const open = tasks.filter((t) => t.status !== 'done').sort((a, b) => (a.status === 'in_progress' ? -1 : 0) - (b.status === 'in_progress' ? -1 : 0) || (arrivals.has(b.roomId) ? 1 : 0) - (arrivals.has(a.roomId) ? 1 : 0) || look.roomNo(a.roomId).localeCompare(look.roomNo(b.roomId), undefined, { numeric: true }))
+  const done = tasks.filter((t) => t.status === 'done' && (t.doneAt ?? '') >= today).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''))
   const total = open.length + done.length
-  const attendants = staff.filter((s) => s.role === 'housekeeping' && s.active)
+  const team = staff.filter((s) => (s.role === 'housekeeping' || canManageHousekeeping(s.role)) && s.active)
 
   const start = async (t: Task) => {
     const r = await run('task.start', { id: t.id })
@@ -61,11 +63,11 @@ export default function Housekeeping() {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title="Housekeeping"
-        description={view === 'mine' ? `${user.name} · today's assignments` : 'All attendants · changes appear on the front desk straight away'}
+        description="Work directly from the queue or assign rooms to your team."
         actions={
           <>
-            <Segmented value={view} onChange={setView} items={[{ value: 'mine', label: 'My tasks' }, { value: 'all', label: 'All tasks' }, { value: 'rooms', label: 'Rooms' }, { value: 'lost', label: 'Lost & found' }]} />
-            {supervisor && (
+            <Segmented value={view} onChange={setView} items={[{ value: 'all', label: 'All tasks' }, { value: 'requests', label: `Requests (${pending})` }, { value: 'rooms', label: 'Rooms' }, { value: 'lost', label: 'Lost & found' }]} />
+            {canManageHousekeeping(user.role) && (
               <Button onClick={() => setAssign(true)}>
                 <Plus className="size-4" /> Assign task
               </Button>
@@ -74,12 +76,13 @@ export default function Housekeeping() {
         }
       />
 
-      {(view === 'mine' || view === 'all') && (
+      {view === 'requests' && <Requests housekeeping />}
+      {view === 'all' && (
         <>
           <div className="rounded-card border border-line bg-surface p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-[15px] font-semibold">
-                {done.length} of {total} rooms done
+                {done.length} of {total} tasks done
               </span>
               <span className="text-xs text-ink-3">{open.filter((t) => arrivals.has(t.roomId)).length} with guests arriving today</span>
             </div>
@@ -105,7 +108,15 @@ export default function Housekeeping() {
                           {look.typeName(room?.typeId ?? '')} · Floor {room?.floor}
                         </div>
                       </div>
-                      <div className="text-right text-xs text-ink-3">{look.actor(t.assignee)}</div>
+                      <Select aria-label={`Assign room ${room?.number}`} className="max-w-44" value={t.assignee}
+                        onChange={async e => {
+                          const result = await run('task.assign', { id: t.id, assignee: e.target.value })
+                          if (!result.ok) toast.error('Not assigned', result.error)
+                        }}>
+                        <option value="">Unassigned</option>
+                        {t.assignee && !team.some(a => a.id === t.assignee) && <option disabled value={t.assignee}>{look.actor(t.assignee)} (unavailable)</option>}
+                        {team.filter(a => t.type !== 'Inspection' || canManageHousekeeping(a.role)).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                      </Select>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       <Badge tone={t.type === 'Inspection' ? 'gold' : t.type === 'Stay-over' ? 'info' : 'neutral'}>{t.type}</Badge>
@@ -144,7 +155,7 @@ export default function Housekeeping() {
             </div>
           ) : (
             <Panel className="mt-4">
-              <EmptyState title="All rooms done" body="New tasks appear here automatically when guests check out and after the night audit." />
+              <EmptyState title="All tasks done" body="New tasks appear here automatically when guests check out and after the night audit." />
             </Panel>
           )}
 
@@ -168,21 +179,20 @@ export default function Housekeeping() {
         </>
       )}
 
-      {view === 'rooms' && <RoomsView onFault={setFault} />}
+      {view === 'rooms' && <RoomsView onFault={setFault} onMinibar={setMinibar} />}
       {view === 'lost' && <LostFound />}
 
       {fault && <FaultModal roomId={fault} onClose={() => setFault(null)} />}
       {inspect && <InspectModal task={inspect} onClose={() => setInspect(null)} />}
       {minibar && <MinibarModal roomId={minibar} onClose={() => setMinibar(null)} />}
-      {assign && <AssignModal attendants={attendants} rooms={rooms} onClose={() => setAssign(false)} />}
+      {assign && <AssignModal team={team} rooms={rooms} onClose={() => setAssign(false)} />}
     </div>
   )
 }
 
-function RoomsView({ onFault }: { onFault: (id: string) => void }) {
+function RoomsView({ onFault, onMinibar }: { onFault: (id: string) => void; onMinibar: (id: string) => void }) {
   const rooms = useSortedRooms()
   const reservations = useHotel((s) => s.reservations)
-  const user = useUser()!
   const run = useHotel((s) => s.run)
   const look = useLookups()
   const occ = useMemo(() => occupants(reservations), [reservations])
@@ -200,22 +210,14 @@ function RoomsView({ onFault }: { onFault: (id: string) => void }) {
               <span className="hidden w-36 truncate text-xs text-ink-3 sm:block">{look.typeName(r.typeId)}</span>
               <RoomStateBadge state={state} />
               {r.oooReason && <span className="truncate text-xs text-ink-3">{r.oooReason}</span>}
-              <span className="ml-auto flex gap-1.5">
+              <span className="ml-auto flex flex-wrap gap-1.5">
                 {r.hk === 'ooo' ? (
-                  (user.role === 'manager' || user.role === 'maintenance') && (
-                    <Button
-                      size="sm"
-                      onClick={async () => {
-                        const x = await run('room.returnToService', { roomId: r.id })
-                        if (!x.ok) return toast.error('Not changed', x.error)
-                        toast.success(`Room ${r.number} returned to service`, 'A full clean has been assigned before it goes back on sale.')
-                      }}
-                    >
-                      Return to service
-                    </Button>
-                  )
+                  <Badge>Awaiting maintenance</Badge>
                 ) : (
                   <>
+                    {occ.has(r.id) && (
+                      <Button size="sm" variant="ghost" onClick={() => onMinibar(r.id)}>Post minibar</Button>
+                    )}
                     {r.hk !== 'dirty' && (
                       <Button size="sm" variant="ghost" onClick={async () => { const x = await run('room.setHk', { roomId: r.id, hk: 'dirty' }); if (!x.ok) toast.error('Not changed', x.error) }}>
                         Mark dirty
@@ -326,7 +328,7 @@ function InspectModal({ task, onClose }: { task: Task; onClose: () => void }) {
               const r = await run('task.complete', { id: task.id, checklist: list, photos })
               setBusy(false)
               if (!r.ok) return toast.error('Not saved', r.error)
-              toast.success(`Room ${look.roomNo(task.roomId)} inspected`, 'Ready to sell. Front desk and calendar updated.')
+              toast.success(`Room ${look.roomNo(task.roomId)} inspected`, r.queued ? 'Saved offline. Front desk will update after sync.' : 'Ready to sell. Front desk and calendar updated.')
               onClose()
             }}
           >
@@ -400,9 +402,9 @@ function MinibarModal({ roomId, onClose }: { roomId: string; onClose: () => void
   )
 }
 
-function AssignModal({ attendants, rooms, onClose }: { attendants: { id: string; name: string }[]; rooms: { id: string; number: string }[]; onClose: () => void }) {
+function AssignModal({ team, rooms, onClose }: { team: { id: string; name: string; role: Role }[]; rooms: { id: string; number: string }[]; onClose: () => void }) {
   const run = useHotel((s) => s.run)
-  const [f, setF] = useState({ roomId: rooms[0]?.id ?? '', type: 'Departure clean', assignee: attendants[0]?.id ?? '', note: '' })
+  const [f, setF] = useState({ roomId: rooms[0]?.id ?? '', type: 'Departure clean', assignee: '', note: '' })
   return (
     <Modal
       open
@@ -437,15 +439,16 @@ function AssignModal({ attendants, rooms, onClose }: { attendants: { id: string;
           </Select>
         </Field>
         <Field label="Task">
-          <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
+          <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, assignee: '' })}>
             {['Departure clean', 'Stay-over', 'Inspection', 'Deep clean'].map((t) => (
               <option key={t}>{t}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Attendant">
+        <Field label="Assigned to" hint="Optional. Unassigned work is credited to whoever completes it.">
           <Select value={f.assignee} onChange={(e) => setF({ ...f, assignee: e.target.value })}>
-            {attendants.map((a) => (
+            <option value="">Unassigned</option>
+            {team.filter(a => f.type !== 'Inspection' || canManageHousekeeping(a.role)).map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>

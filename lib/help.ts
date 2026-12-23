@@ -41,7 +41,7 @@ export interface RoleGuide {
   title: string
   mission: string
   responsibilities: string[]
-  routine: { phase: 'Start of shift' | 'During the shift' | 'End of shift'; items: RoutineItem[] }[]
+  routine: { phase: 'Start of day' | 'During the day' | 'End of day'; items: RoutineItem[] }[]
   /** Screens in the order this role uses them most. */
   focus: GuideKey[]
   watchOut: string[]
@@ -65,17 +65,18 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     ],
     routine: [
       {
-        phase: 'Start of shift',
+        phase: 'Start of day',
         items: [
           { id: 'm-dash', text: 'Read the Dashboard: occupancy, arrivals, departures and Needs attention', href: '/staff/dashboard' },
-          { id: 'm-audit', text: 'Confirm last night’s audit closed (top bar shows Night audit closed)', href: '/staff/dashboard' },
+          { id: 'm-audit', text: 'Review and close the previous day at 5:00 a.m. Lagos time', href: '/staff/dashboard' },
           { id: 'm-reports', text: 'Check yesterday’s revenue, ADR and RevPAR in Reports', href: '/staff/reports' },
-          { id: 'm-handover', text: 'Read the overnight shift handover', href: '/staff/front-desk?tab=handover' },
+          { id: 'm-handover', text: 'Read the previous day’s notes', href: '/staff/front-desk?tab=handover' },
         ],
       },
       {
-        phase: 'During the shift',
+        phase: 'During the day',
         items: [
+          { id: 'm-housekeeping', text: 'Review cleaning and inspections', href: '/staff/housekeeping' },
           { id: 'm-requests', text: 'Follow up open guest requests and complaints', href: '/staff/front-desk?tab=requests' },
           { id: 'm-ooo', text: 'Check rooms out of order and urgent maintenance', href: '/staff/maintenance' },
           { id: 'm-rates', text: 'Look at the 30-night forecast and adjust rates if needed', href: '/staff/rates' },
@@ -83,7 +84,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
         ],
       },
       {
-        phase: 'End of shift',
+        phase: 'End of day',
         items: [
           { id: 'm-log', text: 'Skim the audit log for voids and discounts', href: '/staff/audit' },
         ],
@@ -106,20 +107,21 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
       'Post charges and take payments on guest folios',
       'Check guests out with a settled bill',
       'Log guest requests and complaints and follow them up',
-      'Hand over to the next shift with notes and cash in drawer',
-      'Run the night audit when the night shift closes the day',
+      'Record daily notes and cash in drawer',
+      'Run the night audit at or after 5:00 a.m. Lagos time',
     ],
     routine: [
       {
-        phase: 'Start of shift',
+        phase: 'Start of day',
         items: [
-          { id: 'f-handover', text: 'Read the last shift handover', href: '/staff/front-desk?tab=handover' },
+          { id: 'f-audit', text: 'At 5:00 a.m. review and close the previous business date before beginning work' },
+          { id: 'f-handover', text: 'Read the latest daily notes', href: '/staff/front-desk?tab=handover' },
           { id: 'f-arrivals', text: 'Go through today’s arrivals: VIPs, balances due, unassigned rooms', href: '/staff/front-desk' },
           { id: 'f-rooms', text: 'Check which rooms are ready on Room status', href: '/staff/front-desk?tab=rooms' },
         ],
       },
       {
-        phase: 'During the shift',
+        phase: 'During the day',
         items: [
           { id: 'f-checkin', text: 'Check in arrivals as they come', href: '/staff/front-desk' },
           { id: 'f-checkout', text: 'Settle folios and check out departures', href: '/staff/front-desk?tab=departures' },
@@ -128,15 +130,14 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
         ],
       },
       {
-        phase: 'End of shift',
+        phase: 'End of day',
         items: [
           { id: 'f-drawer', text: 'Count the cash drawer', href: '/staff/front-desk?tab=handover' },
-          { id: 'f-save', text: 'Save the shift handover with notes for the next shift', href: '/staff/front-desk?tab=handover' },
-          { id: 'f-audit', text: 'Night shift: run the night audit once arrivals are done', href: '/staff/dashboard' },
+          { id: 'f-save', text: 'Save daily notes for the team', href: '/staff/front-desk?tab=handover' },
         ],
       },
     ],
-    focus: ['front-desk', 'reservations', 'folio', 'guests', 'housekeeping', 'services', 'dashboard'],
+    focus: ['front-desk', 'reservations', 'folio', 'guests', 'services', 'dashboard'],
     watchOut: [
       'Check-out is blocked until the folio balance is zero. Take payment.',
       'Voids and discounts may need a manager’s PIN. Ask the manager to type it in themselves.',
@@ -145,10 +146,17 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
   },
   housekeeping: {
     role: 'housekeeping',
-    title: 'Housekeeping',
-    mission: 'You turn rooms around so they can be sold. Every room you finish and inspect goes on sale straight away at the front desk and on the website.',
+    title: 'Room attendant',
+    mission: 'Receive assignments from your housekeeping supervisor and report progress to them directly.',
+    responsibilities: ['Clean assigned rooms', 'Report faults, minibar use and found items to your supervisor'],
+    routine: [{ phase: 'During the day', items: [{ id: 'attendant-report', text: 'Confirm your assignments and report completed rooms to the supervisor' }] }], focus: ['account'], watchOut: ['Your supervisor records all room updates.'],
+  },
+  housekeeping_supervisor: {
+    role: 'housekeeping_supervisor',
+    title: 'Housekeeping supervisor',
+    mission: 'Coordinate the team, confirm cleaning and manage guest requests. Front desk sees each room status after sync.',
     responsibilities: [
-      'Clean the rooms assigned to you, starting with arrivals and VIPs',
+      'Assign and track cleaning across all rooms, starting with arrivals and VIPs',
       'Inspect rooms with the checklist (supervisors)',
       'Post minibar consumption to the guest’s bill',
       'Report faults, and block rooms that can’t be sold',
@@ -156,29 +164,29 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     ],
     routine: [
       {
-        phase: 'Start of shift',
+        phase: 'Start of day',
         items: [
-          { id: 'h-mine', text: 'Open My tasks and see your rooms for today', href: '/staff/housekeeping' },
+          { id: 'h-mine', text: 'Open All tasks and assign unassigned rooms', href: '/staff/housekeeping' },
           { id: 'h-arr', text: 'Do rooms with an Arrival or VIP badge first', href: '/staff/housekeeping' },
         ],
       },
       {
-        phase: 'During the shift',
+        phase: 'During the day',
         items: [
-          { id: 'h-start', text: 'Tap Start cleaning when you enter a room, Mark clean when you leave', href: '/staff/housekeeping' },
+          { id: 'h-start', text: 'Record cleaning starts and confirmed completions for your team', href: '/staff/housekeeping' },
           { id: 'h-minibar', text: 'Post minibar items for occupied rooms', href: '/staff/housekeeping' },
           { id: 'h-fault', text: 'Report any fault you see', href: '/staff/housekeeping' },
         ],
       },
       {
-        phase: 'End of shift',
+        phase: 'End of day',
         items: [
           { id: 'h-lf', text: 'Log anything found in rooms in Lost & found', href: '/staff/housekeeping?view=lost' },
-          { id: 'h-done', text: 'Check Completed today matches the rooms you did', href: '/staff/housekeeping' },
+          { id: 'h-done', text: 'Check Completed today matches the work your team finished', href: '/staff/housekeeping' },
         ],
       },
     ],
-    focus: ['housekeeping', 'maintenance', 'account'],
+    focus: ['housekeeping', 'account'],
     watchOut: [
       'Works offline: if the signal drops, your taps are saved and sent when you’re back online.',
       'Blocking a room (out of order) takes it off sale. Only do it if a guest really can’t use it.',
@@ -197,21 +205,21 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     ],
     routine: [
       {
-        phase: 'Start of shift',
+        phase: 'Start of day',
         items: [
-          { id: 'r-open', text: 'Check Open checks left from the last shift', href: '/staff/pos' },
+          { id: 'r-open', text: 'Check Open checks left from the previous day', href: '/staff/pos' },
           { id: 'r-menu', text: 'Know which items are off the till today', href: '/staff/inventory' },
         ],
       },
       {
-        phase: 'During the shift',
+        phase: 'During the day',
         items: [
           { id: 'r-ring', text: 'Ring up orders and tap Send order', href: '/staff/pos' },
           { id: 'r-settle', text: 'Settle or Post to room when the guest is done', href: '/staff/pos' },
         ],
       },
       {
-        phase: 'End of shift',
+        phase: 'End of day',
         items: [
           { id: 'r-close', text: 'Make sure no checks are left open', href: '/staff/pos' },
           { id: 'r-cash', text: 'Count your cash against Recent checks', href: '/staff/pos' },
@@ -238,21 +246,21 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     ],
     routine: [
       {
-        phase: 'Start of shift',
+        phase: 'Start of day',
         items: [
           { id: 's-par', text: 'Check Items below par on Stock levels', href: '/staff/inventory' },
           { id: 's-po', text: 'See which purchase orders are due in', href: '/staff/inventory' },
         ],
       },
       {
-        phase: 'During the shift',
+        phase: 'During the day',
         items: [
           { id: 's-recv', text: 'Receive deliveries against their purchase orders', href: '/staff/inventory' },
           { id: 's-issue', text: 'Record every issue, transfer and wastage', href: '/staff/inventory' },
         ],
       },
       {
-        phase: 'End of shift',
+        phase: 'End of day',
         items: [
           { id: 's-reorder', text: 'Use Reorder now to draft orders for low items', href: '/staff/inventory' },
           { id: 's-moves', text: 'Check today’s Movements are complete', href: '/staff/inventory' },
@@ -273,20 +281,20 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     ],
     routine: [
       {
-        phase: 'Start of shift',
+        phase: 'Start of day',
         items: [
           { id: 'a-pnl', text: 'Review yesterday in Profit & loss', href: '/staff/accounting' },
         ],
       },
       {
-        phase: 'During the shift',
+        phase: 'During the day',
         items: [
           { id: 'a-recon', text: 'Reconcile Payments by method with the bank', href: '/staff/accounting' },
           { id: 'a-exp', text: 'Record supplier invoices as expenses', href: '/staff/accounting' },
         ],
       },
       {
-        phase: 'End of shift',
+        phase: 'End of day',
         items: [{ id: 'a-csv', text: 'Export the CSV for your accounting package', href: '/staff/accounting' }],
       },
     ],
@@ -300,22 +308,22 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     responsibilities: ['Work through open tickets, urgent first', 'Resolve tickets with a note of what was done', 'Return out-of-order rooms to service', 'Do preventive maintenance jobs when they’re due'],
     routine: [
       {
-        phase: 'Start of shift',
+        phase: 'Start of day',
         items: [
           { id: 'x-urgent', text: 'Open Maintenance and start with Urgent and Room blocked tickets', href: '/staff/maintenance' },
           { id: 'x-pm', text: 'Check Preventive jobs due', href: '/staff/maintenance' },
         ],
       },
       {
-        phase: 'During the shift',
+        phase: 'During the day',
         items: [{ id: 'x-resolve', text: 'Resolve each ticket with what you did', href: '/staff/maintenance' }],
       },
       {
-        phase: 'End of shift',
+        phase: 'End of day',
         items: [{ id: 'x-ooo', text: 'Make sure fixed rooms are back on sale', href: '/staff/maintenance' }],
       },
     ],
-    focus: ['maintenance', 'housekeeping', 'account'],
+    focus: ['maintenance', 'account'],
     watchOut: ['A blocked room earns nothing. Every hour it stays out of order is lost revenue.', 'Write what you actually did in the resolution. The next technician reads it.'],
   },
 }
@@ -331,9 +339,9 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     layout: [
       { name: 'Sidebar', body: 'Every screen your role can open, grouped into Operations, Business and Administration. Numbers next to a screen are things waiting for you.' },
       { name: 'Search (⌘K / Ctrl K)', body: 'Jump to any screen, guest, booking code or room number. Type 2 or more digits to find a room.' },
-      { name: 'Top bar', body: 'Where you are, whether you are Live or Offline, the business date and time, and whether tonight’s night audit is open or closed.' },
+      { name: 'Top bar', body: 'Where you are, whether you are Live or Offline, the business date and time, and the 5:00 a.m. closeout time.' },
       { name: 'Help (?)', body: 'Opens help for the screen you are on. Press ? on your keyboard anywhere.' },
-      { name: 'Your name', body: 'Bottom of the sidebar. Opens My account (password, PIN, roster). The moon/sun switches light and dark mode.' },
+      { name: 'Your name', body: 'Bottom of the sidebar. Opens My account (password and PIN). The moon/sun switches light and dark mode.' },
     ],
     tasks: [
       {
@@ -358,7 +366,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     href: '/staff/dashboard',
     summary: 'The morning briefing: how full the hotel is tonight, who is arriving and leaving, revenue, what needs attention, and the button that closes the day.',
     layout: [
-      { name: 'The house tonight', body: 'Occupancy ring, change versus yesterday, and the Run night audit button.' },
+      { name: 'The house tonight', body: 'Occupancy ring, change versus yesterday, and the next closeout time.' },
       { name: 'Today’s movements', body: 'Arrivals, departures and in-house counts, each linking to the front desk.' },
       { name: 'KPIs', body: 'ADR tonight, RevPAR, Posted today and Revenue · 30 days.' },
       { name: 'Needs attention', body: 'Unpaid arrivals, dirty rooms with arrivals, urgent faults, open complaints. Each item links to where you fix it.' },
@@ -368,14 +376,14 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'night-audit',
         title: 'Run the night audit (close the day)',
-        when: 'Once a day, after the last arrival. Runs automatically at 03:00 if nobody does it.',
+        when: 'From 5:00 a.m. Lagos time, before starting the new business day.',
         roles: ['manager', 'frontdesk'],
         steps: [
-          'Check in or cancel any remaining arrivals on the front desk',
-          'On the Dashboard, click **Run night audit**',
+          'Before 5:00 a.m., reconcile arrivals and sync offline work',
+          'At 5:00 a.m. the **Night audit** screen appears for all staff',
           'Read what it will do: post tonight’s room charges, release no-shows, lock the day’s figures and email the daily report',
-          'Click **Run audit**',
-          'The top bar changes to **Night audit closed** and the business date moves to the next day',
+          'Confirm the review and click **Close day**',
+          'Review any other overdue dates in order. Everyone can work once the date is current',
         ],
         tip: 'Pending arrivals become no-shows. Check them first.',
       },
@@ -392,14 +400,14 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'front-desk',
     title: 'Front desk',
     href: '/staff/front-desk',
-    summary: 'The front office workspace for the day: arrivals to check in, departures to check out, guests in house, room readiness, guest requests and the shift handover.',
+    summary: 'The front office workspace for the day: arrivals to check in, departures to check out, guests in house, room readiness, guest requests and daily notes.',
     layout: [
       { name: 'Arrivals', body: 'Today’s expected guests with room, balance due on arrival and a Check in button.' },
       { name: 'Departures', body: 'Guests leaving today, with balance and a Folio button to settle and check out.' },
       { name: 'In house', body: 'Everyone staying tonight. Click a guest to open their folio.' },
       { name: 'Room status', body: 'Every room by floor: clean, dirty, inspected, occupied or out of order.' },
       { name: 'Requests', body: 'Guest requests and complaints, routed to the right team and tracked until resolved.' },
-      { name: 'Shift handover', body: 'Notes and cash in drawer from each shift to the next.' },
+      { name: 'Daily notes', body: 'Notes and cash counts by business date.' },
     ],
     tasks: [
       {
@@ -443,9 +451,9 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       },
       {
         id: 'handover',
-        title: 'Hand over your shift',
-        when: 'At the end of every shift',
-        steps: ['Open **Shift handover**', 'Count the drawer and enter **Cash in drawer (₦)**', 'Write **Notes for the next shift**: late arrivals, VIPs, open complaints, cash issues', 'Click **Save handover**. The next shift sees it at the top of the **Handover log**'],
+        title: 'Record a daily note',
+        when: 'Before the daily close',
+        steps: ['Open **Daily notes**', 'Count the drawer and enter **Cash in drawer (₦)**', 'Write **Notes for the team**: late arrivals, VIPs, open complaints, cash issues', 'Click **Save note**. The team sees it under **Daily notes**'],
       },
     ],
     tips: ['The number next to Front desk in the sidebar is arrivals + departures still pending + open requests.', 'VIP guests are marked with a gold star everywhere.'],
@@ -586,34 +594,35 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'housekeeping',
     title: 'Housekeeping',
     href: '/staff/housekeeping',
-    summary: 'A mobile-friendly task board: rooms to clean, inspections, minibar, faults and lost & found. Every room you finish is back on sale straight away.',
+    summary: 'Managers and supervisors can work without attendant accounts, assign work, record cleaning and inspections, handle requests, post minibar charges and track lost property.',
     layout: [
-      { name: 'My tasks / All tasks', body: 'Room cards with type, floor, who it’s assigned to and badges for Arrival, VIP in room, Occupied or Vacant.' },
-      { name: 'Rooms', body: 'Every room’s cleaning status, with Mark dirty, Send to maintenance and Return to service.' },
+      { name: 'All tasks', body: 'Room cards with type, floor, who it’s assigned to and badges for Arrival, VIP in room, Occupied or Vacant.' },
+      { name: 'Rooms', body: 'Every room’s cleaning status, with Mark dirty, Send to maintenance and maintenance status.' },
+      { name: 'Requests', body: 'Start and resolve housekeeping requests logged by the front desk.' },
       { name: 'Lost & found', body: 'Items found, held for 90 days, marked returned when collected.' },
     ],
     tasks: [
       {
         id: 'clean',
         title: 'Clean a room',
-        steps: ['Open **My tasks**', 'Tap **Start cleaning** when you enter the room. The card turns gold and a timer starts', 'When finished, tap **Mark clean**', 'The room is clean and the front desk can sell it. If a guest is arriving, the front desk is told they can check in'],
+        steps: ['Open **All tasks**. Leave the task unassigned to record the work yourself, or choose a team member', 'Tap **Start cleaning** when cleaning begins. The card turns gold and a timer starts', 'When finished, tap **Mark clean**', 'The room is clean and the front desk can sell it. If a guest is arriving, the front desk is told they can check in'],
         tip: 'Do Arrival and VIP rooms first. The front desk is waiting for them.',
       },
       {
         id: 'inspect',
-        title: 'Inspect a room (supervisor)',
+        title: 'Inspect a room',
         steps: ['Tap **Inspect room** on an Inspection task', 'Tick every checklist item. Add photos of anything the next attendant should see', 'Tap **Pass inspection**. The room is ready to sell and the front desk updates'],
       },
       {
         id: 'assign',
         title: 'Assign a task to an attendant',
-        roles: ['manager', 'frontdesk', 'housekeeping'],
-        steps: ['Open **All tasks** and click **Assign task**', 'Choose the **Room**, **Task** type, **Attendant** and add a **Note**', 'Click **Assign**'],
+        roles: ['manager', 'housekeeping_supervisor'],
+        steps: ['Open **All tasks** and click **Assign task**', 'Choose the **Room**, **Task** type, **Assigned to** and add a **Note**', 'Click **Assign**'],
       },
       {
         id: 'minibar',
         title: 'Post minibar items',
-        steps: ['On an occupied room’s card, tap the glass icon (**Post minibar**)', 'Enter the items used', 'Tap **Post to room**. It’s on the guest’s folio straight away'],
+        steps: ['Open **Rooms** and choose **Post minibar** for an occupied room', 'Enter the items used', 'Tap **Post to room**. It’s on the guest’s folio straight away'],
       },
       {
         id: 'fault',
@@ -868,15 +877,13 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'hr',
     title: 'Staff & HR',
     href: '/staff/hr',
-    summary: 'Staff records, duty rosters, payroll preparation with payslips, and the staff log.',
+    summary: 'Staff records, payroll preparation with payslips, and the staff log.',
     layout: [
       { name: 'People', body: 'Every staff member with role, department, start date and salary.' },
-      { name: 'Roster', body: 'The duty roster. Tap a cell to change the shift.' },
       { name: 'Payroll', body: 'Prepare a month’s payroll, review, approve and print payslips.' },
       { name: 'Staff log', body: 'Commendations, warnings and incidents.' },
     ],
     tasks: [
-      { id: 'roster', title: 'Set the duty roster', steps: ['Open **Roster**', 'Tap a cell to change that person’s shift for that day', 'Changes save straight away. Staff see their next 7 days in My account'] },
       {
         id: 'payroll',
         title: 'Run payroll',
@@ -923,7 +930,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'perms',
         title: 'Change what a role can see',
-        steps: ['Open **Roles & permissions**', 'Tick or untick a screen for each role', 'Changes apply immediately. Managers always have full access'],
+        steps: ['Open **Roles & permissions**', 'Tick or untick a screen for each role', 'Changes apply immediately. Managers and housekeeping supervisors always have housekeeping access'],
       },
       {
         id: 'approvals',
@@ -943,12 +950,11 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'account',
     title: 'My account',
     href: '/staff/account',
-    summary: 'Your own password, approval PIN (managers) and roster for the next 7 days.',
+    summary: 'Your own password and approval PIN (managers).',
     layout: [
       { name: 'Profile', body: 'Your name, role and email.' },
       { name: 'Change password', body: 'Change your sign-in password.' },
       { name: 'Approval PIN', body: 'Managers: the PIN other staff ask you to enter to approve voids and discounts.' },
-      { name: 'My roster · next 7 days', body: 'Your shifts.' },
     ],
     tasks: [
       { id: 'password', title: 'Change your password', steps: ['Open **My account** (click your name in the sidebar)', 'Enter your current password and the new one twice', 'Save'] },
@@ -998,9 +1004,9 @@ export const FLOWS: { id: string; title: string; summary: string; stages: FlowSt
     summary: 'How a room becomes sellable again.',
     stages: [
       { id: 'dirty', label: 'Dirty', body: 'After check-out, or a stay-over clean created by the night audit. A task appears on the housekeeping board.', who: 'Automatic' },
-      { id: 'cleaning', label: 'Cleaning', body: 'The attendant taps Start cleaning. The card turns gold with a timer.', who: 'Housekeeping', href: '/staff/housekeeping' },
+      { id: 'cleaning', label: 'Cleaning', body: 'The supervisor taps Start cleaning. The card turns gold with a timer.', who: 'Housekeeping', href: '/staff/housekeeping' },
       { id: 'clean', label: 'Clean', body: 'Mark clean. The room can be sold. A supervisor may still inspect it.', who: 'Housekeeping' },
-      { id: 'inspected', label: 'Inspected', body: 'Checklist passed with photos where needed. The best state a room can be in before a guest arrives.', who: 'Housekeeping supervisor' },
+      { id: 'inspected', label: 'Inspected', body: 'Checklist passed with photos where needed. The best state a room can be in before a guest arrives.', who: 'Housekeeping supervisor or manager' },
       { id: 'ooo', label: 'Out of order', body: 'Blocked by a fault ticket. Off sale until maintenance resolves it, then it goes back to Dirty to be cleaned.', who: 'Maintenance', href: '/staff/maintenance' },
     ],
   },
@@ -1024,7 +1030,7 @@ export const GLOSSARY: { term: string; body: string; guide?: GuideKey }[] = [
   { term: 'RevPAR', body: 'Revenue per available room. Room revenue ÷ rooms available. Combines how full you are with how much you charge.', guide: 'reports' },
   { term: 'Occupancy', body: 'Rooms sold ÷ rooms available, as a percentage. Out-of-order rooms are not available.', guide: 'reports' },
   { term: 'Folio', body: 'A guest’s bill for their stay: all charges, payments and the balance.', guide: 'folio' },
-  { term: 'Night audit', body: 'The daily close. Posts room charges, releases no-shows, locks the figures, emails the report and moves the business date on. Runs at 03:00 automatically if nobody runs it.', guide: 'dashboard' },
+  { term: 'Night audit', body: 'The daily close. Posts room charges, releases no-shows, locks the figures, emails the report and moves the business date on. A manager or front desk user confirms it from 5:00 a.m. Lagos time.', guide: 'dashboard' },
   { term: 'Business date', body: 'The hotel’s working day. It changes when the night audit runs, not at midnight.', guide: 'dashboard' },
   { term: 'No-show', body: 'A guest who didn’t arrive by the night audit. The booking is released and the room goes back on sale.' },
   { term: 'Walk-in', body: 'A guest who arrives without a booking.', guide: 'front-desk' },
@@ -1058,7 +1064,7 @@ export const FAQ: { q: string; a: string; roles?: Role[] }[] = [
   { q: 'I see “Not available for your role”.', a: 'Your role can’t open that screen. The general manager decides access in Settings → Roles & permissions. Use Go to my workspace to get back.' },
   { q: 'Check-out won’t let me finish.', a: 'The folio still has a balance. Take payment until it reads Paid in full.', roles: ['frontdesk', 'manager'] },
   { q: 'It asks for a manager PIN.', a: 'Voids and discounts need a manager’s approval when the hotel has switched it on. Ask a manager to type their own PIN. Never share PINs.', roles: ['frontdesk', 'restaurant', 'manager'] },
-  { q: 'A room I need shows as dirty.', a: 'Check the housekeeping board. If it’s urgent, ask housekeeping to start it, or assign it as a task.', roles: ['frontdesk', 'manager'] },
+  { q: 'A room I need shows as dirty.', a: 'Log a Housekeeping request at the front desk and contact the supervisor for urgent work.', roles: ['frontdesk', 'manager'] },
   { q: 'Post to room can’t find the guest.', a: 'Only guests who are checked in appear. Check the room number and the surname spelling.', roles: ['restaurant', 'manager'] },
   { q: 'The top bar says Offline.', a: 'Your device lost connection. Housekeeping and till actions are queued and sent automatically when you’re back. Other screens need the connection.' },
   { q: 'I was signed out on my own.', a: 'The console signs out idle sessions on shared machines. Sign back in. Your work was saved.' },

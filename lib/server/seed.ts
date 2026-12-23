@@ -1,6 +1,6 @@
 import 'server-only'
 import type { Db, Document } from 'mongodb'
-import { dateRange, isWeekend, nightsBetween, shift, todayISO } from '../dates'
+import { dateRange, isWeekend, nightsBetween, shift, businessDateAt } from '../dates'
 import {
   DEFAULT_HOTEL,
   INSPECTION_CHECKLIST,
@@ -67,7 +67,7 @@ const INTL: [string, string, string][] = [
 ]
 const PREFS = ['High floor', 'Quiet room away from lift', 'Extra pillows', 'Non-smoking', 'Feather-free pillows', 'Late check-out if possible', 'Still water on arrival', 'Halal meals', 'Vegetarian', 'Airport transfer', 'Ground floor', 'Extra towels']
 export async function seedDatabase(db: Db) {
-  const today = todayISO()
+  const today = businessDateAt()
   const rand = mulberry32(20261202)
   const pick = <T,>(arr: readonly T[]) => arr[Math.floor(rand() * arr.length)]!
   const now = Date.now()
@@ -102,7 +102,7 @@ export async function seedDatabase(db: Db) {
       ['u-hk', 'Grace Eze', 'housekeeping', 'Room Attendant', 'Housekeeping', 180_000],
       ['hk-2', 'Blessing Udo', 'housekeeping', 'Room Attendant', 'Housekeeping', 180_000],
       ['hk-3', 'Chinedu Obi', 'housekeeping', 'Room Attendant', 'Housekeeping', 180_000],
-      ['hk-sup', 'Joy Akpan', 'housekeeping', 'Housekeeping Supervisor', 'Housekeeping', 260_000],
+      ['hk-sup', 'Joy Akpan', 'housekeeping_supervisor', 'Housekeeping Supervisor', 'Housekeeping', 260_000],
       ['u-pos', 'Musa Ibrahim', 'restaurant', 'Restaurant Cashier', 'Food & beverage', 200_000],
       ['u-st', 'Kemi Balogun', 'storekeeper', 'Storekeeper', 'Stores', 220_000],
       ['u-acc', 'Ifeanyi Okoro', 'accountant', 'Accountant', 'Finance', 420_000],
@@ -395,7 +395,7 @@ export async function seedDatabase(db: Db) {
 
     /* Maintenance */
     let mi = 1
-    for (const [num, reason] of Object.entries(OOO)) add('maintenance', { id: `mt${mi++}`, roomId: `r${num}`, issue: reason, blocksRoom: true, status: 'in_progress', priority: 'urgent', assignee: 'u-mt', createdAt: hoursAgo(20 + mi * 3), createdBy: 'u-hk' })
+    for (const [num, reason] of Object.entries(OOO)) add('maintenance', { id: `mt${mi++}`, roomId: `r${num}`, issue: reason, blocksRoom: true, status: 'in_progress', priority: 'urgent', assignee: 'u-mt', createdAt: hoursAgo(20 + mi * 3), createdBy: 'hk-sup' })
     add('maintenance', { id: `mt${mi++}`, area: 'Outdoor bar', issue: 'Two bar stools with loose legs', blocksRoom: false, status: 'open', priority: 'low', createdAt: hoursAgo(30), createdBy: 'u-dm' })
     add('preventive', { id: 'pm1', title: 'Generator service', area: 'Plant room', everyDays: 30, lastDone: shift(today, -27), assignee: 'u-mt' })
     add('preventive', { id: 'pm2', title: 'AC filter cleaning, floors 1–3', area: 'Guest floors', everyDays: 60, lastDone: shift(today, -40), assignee: 'u-mt' })
@@ -412,8 +412,8 @@ export async function seedDatabase(db: Db) {
     if (ih[1]) add('requests', { id: 'rq2', resId: ih[1].id, roomId: ih[1].roomId, guestName: gName(ih[1].guestId), kind: 'Complaint', dept: 'Maintenance', text: 'Shower pressure is low', status: 'in_progress', priority: 'high', createdAt: hoursAgo(2.5), createdBy: 'u-fd' })
     if (ih[2]) add('requests', { id: 'rq3', resId: ih[2].id, roomId: ih[2].roomId, guestName: gName(ih[2].guestId), kind: 'Request', dept: 'Concierge', text: 'Dinner reservation at a seafood restaurant in Lekki for 8 pm', status: 'resolved', priority: 'normal', createdAt: hoursAgo(5), createdBy: 'u-fd', resolvedAt: hoursAgo(4), resolution: 'Booked at Shiro, confirmation sent to the guest.' })
     add('lostFound', { id: 'lf1', item: 'Black leather wallet', foundAt: hoursAgo(26), location: 'Restaurant', foundBy: 'u-pos', status: 'held' })
-    add('lostFound', { id: 'lf2', item: 'iPhone charger', foundAt: hoursAgo(50), location: 'Room 305', roomId: 'r305', foundBy: 'hk-2', status: 'held' })
-    add('handovers', { id: 'ho1', at: hoursAgo(7), by: 'u-fd2', shift: 'Night', note: 'Quiet night. Two late arrivals checked in. Room 208 still out of order, technician due 10:00. Kestrel group invoice to be sent today.', cashCounted: 185000 })
+    add('lostFound', { id: 'lf2', item: 'iPhone charger', foundAt: hoursAgo(50), location: 'Room 305', roomId: 'r305', foundBy: 'hk-sup', status: 'held' })
+    add('handovers', { id: 'ho1', at: hoursAgo(7), by: 'u-fd2', businessDate: today, note: 'Quiet night. Two late arrivals checked in. Room 208 still out of order, technician due 10:00. Kestrel group invoice to be sent today.', cashCounted: 185000 })
 
     /* Inventory history */
     const mv = (d: number, stockId: string, kind: string, qty: number, store: string, note: string, by: string, toStore?: string) => {
@@ -437,13 +437,6 @@ export async function seedDatabase(db: Db) {
       if (rand() < 0.08) add('expenses', { id: `ex${ei++}`, date: d, category: 'Repairs & maintenance', description: 'AC servicing', amount: 120000, method: 'Bank transfer', supplier: 'CoolAir Services', by: 'u-acc' })
     }
 
-    /* HR */
-    for (const s of staff) {
-      for (const d of dateRange(today, 7)) {
-        const w = (Number(d.slice(8)) + s.id.length) % 7
-        add('roster', { id: `ro-${s.id}-${d}`, staffId: s.id, date: d, shift: w === 0 ? 'Off' : (['Morning', 'Afternoon', 'Night'] as const)[w % 3] })
-      }
-    }
     add('incidents', { id: 'in1', staffId: 'u-fd', date: shift(today, -3), kind: 'Commendation', note: 'Guest letter praising quick help with a lost passport.', by: 'u-gm' })
 
     /* Service bookings */
@@ -455,10 +448,10 @@ export async function seedDatabase(db: Db) {
 
     /* Audit trail starting point */
     const audit: Omit<AuditEntry, 'id'>[] = [
-      { at: hoursAgo(9.5), userId: 'system', module: 'System', action: 'Night audit closed', detail: `Business date ${shift(today, -1)} closed`, ref: shift(today, -1) },
-      { at: hoursAgo(5.1), userId: 'u-hk', module: 'Maintenance', action: 'Room out of order', detail: `Room 208: ${OOO['208']} · room blocked from sale` },
-      { at: hoursAgo(3.1), userId: 'u-dm', module: 'Housekeeping', action: 'Tasks assigned', detail: `${tasks.length} housekeeping tasks assigned for today` },
-      { at: hoursAgo(0.4), userId: 'u-hk', module: 'Housekeeping', action: 'Cleaning started', detail: firstGrace ? `Room ${firstGrace.roomId.slice(1)} · ${firstGrace.type}` : 'Cleaning started' },
+      { at: hoursAgo(9.5), userId: 'u-fd', module: 'System', action: 'Night audit closed', detail: `Business date ${shift(today, -1)} closed`, ref: shift(today, -1) },
+      { at: hoursAgo(5.1), userId: 'hk-sup', module: 'Maintenance', action: 'Room out of order', detail: `Room 208: ${OOO['208']} · room blocked from sale` },
+      { at: hoursAgo(3.1), userId: 'hk-sup', module: 'Housekeeping', action: 'Tasks assigned', detail: `${tasks.length} housekeeping tasks assigned for today` },
+      { at: hoursAgo(0.4), userId: 'hk-sup', module: 'Housekeeping', action: 'Cleaning started', detail: firstGrace ? `Room ${firstGrace.roomId.slice(1)} · ${firstGrace.type}` : 'Cleaning started' },
     ]
     audit.forEach((a, i) => add('audit', { id: `a${i + 1}`, ...a }))
   } else {

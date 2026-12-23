@@ -1,5 +1,6 @@
 'use client'
 
+import { businessDateAt } from '../dates'
 import { create } from 'zustand'
 import type { DayRule, Settings, StaffUser, WorkingSet } from '../types'
 
@@ -13,6 +14,7 @@ interface Queued {
   id: string
   type: string
   payload: unknown
+  businessDate?: string
   at: number
 }
 
@@ -31,6 +33,7 @@ export interface HotelState extends Lists {
   user: (StaffUser & { sessionId?: string }) | null
   status: 'idle' | 'loading' | 'ready' | 'signed-out' | 'error'
   error?: string
+  clockOffset: number
   lastSync: number
   /** Bumped whenever new data arrives, so screens with their own queries can refresh. */
   tick: number
@@ -40,21 +43,22 @@ export interface HotelState extends Lists {
   load(): Promise<void>
   sync(): Promise<void>
   run<T = Record<string, unknown>>(type: string, payload?: unknown): Promise<Result<T>>
+  acknowledgeOffline(id: string): void
   flushQueue(): Promise<void>
   setOnline(v: boolean): void
   signOut(): Promise<void>
 }
 
-const readQueue = (): Queued[] => {
+const readQueue = (userId: string): Queued[] => {
   try {
-    return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]')
+    return JSON.parse(localStorage.getItem(QUEUE_KEY + ':' + userId) ?? '[]')
   } catch {
     return []
   }
 }
-const writeQueue = (q: Queued[]) => {
+const writeQueue = (userId: string, q: Queued[]) => {
   try {
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(q))
+    localStorage.setItem(QUEUE_KEY + ':' + userId, JSON.stringify(q))
   } catch {}
 }
 
@@ -76,6 +80,7 @@ export const useHotel = create<HotelState>((set, get) => ({
   counters: { reservation: 0, check: 0, invoice: 0 },
   user: null,
   status: 'idle',
+  clockOffset: 0,
   lastSync: 0,
   tick: 0,
   online: true,
@@ -83,7 +88,7 @@ export const useHotel = create<HotelState>((set, get) => ({
   queue: [],
 
   async load() {
-    set({ status: 'loading', queue: readQueue() })
+    set({ status: 'loading', queue: [] })
     try {
       const res = await fetch('/api/staff/sync?since=0', { cache: 'no-store' })
       if (res.status === 401) return set({ status: 'signed-out', user: null })
@@ -91,7 +96,7 @@ export const useHotel = create<HotelState>((set, get) => ({
       if (!data.ok) return set({ status: 'error', error: data.error })
       const lists = Object.fromEntries(LIST_KEYS.map((k) => [k, data.data[k] ?? []])) as unknown as Lists
       const rules = Object.fromEntries(((data.data.dayRules ?? []) as ({ id: string } & DayRule)[]).map(({ id, ...r }) => [id, { price: r.price, stopSell: r.stopSell, minStay: r.minStay }]))
-      set({ ...lists, dayRules: rules, settings: data.settings, counters: data.counters, user: data.user, lastSync: data.serverTime, status: 'ready', tick: get().tick + 1, error: undefined, realtime: !!data.realtime })
+      set({ ...lists, queue: readQueue(data.user.id), dayRules: rules, settings: data.settings, counters: data.counters, user: data.user, clockOffset: data.serverTime - Date.now(), lastSync: data.serverTime, status: 'ready', tick: get().tick + 1, error: undefined, realtime: !!data.realtime })
       if (get().queue.length) get().flushQueue()
     } catch {
       set({ status: 'error', error: 'Cannot reach the server. Check your connection.' })
@@ -113,6 +118,7 @@ export const useHotel = create<HotelState>((set, get) => ({
         }
         const data = await res.json()
         if (!data.ok) return
+        if (data.user.id !== get().user?.id || data.user.role !== get().user?.role || data.settings.businessDate !== get().settings?.businessDate) return get().load()
         const removed = new Map<string, Set<string>>()
         for (const t of data.tombstones as { coll: string; id: string }[]) {
           if (!removed.has(t.coll)) removed.set(t.coll, new Set())
@@ -140,7 +146,7 @@ export const useHotel = create<HotelState>((set, get) => ({
         }
         const settingsChanged = JSON.stringify(data.settings) !== JSON.stringify(s.settings)
         if (settingsChanged) patch.settings = data.settings
-        set({ ...patch, counters: data.counters, user: data.user, lastSync: data.serverTime, online: true, tick: changed || settingsChanged ? s.tick + 1 : s.tick })
+        set({ ...patch, counters: data.counters, user: data.user, clockOffset: data.serverTime - Date.now(), lastSync: data.serverTime, online: true, tick: changed || settingsChanged ? s.tick + 1 : s.tick })
       } catch {
         set({ online: navigator.onLine })
       }
@@ -155,22 +161,24 @@ export const useHotel = create<HotelState>((set, get) => ({
   },
 
   async run(type, payload) {
+    const userId = get().user?.id
+    const businessDate = get().settings?.businessDate
     try {
-      const res = await fetch('/api/staff/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, payload }) })
+      const res = await fetch('/api/staff/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, payload, businessDate }) })
       if (res.status === 401) {
         set({ status: 'signed-out', user: null })
         return { ok: false, error: 'Your session has ended. Please sign in again.' }
       }
       const data = await res.json()
-      if (data.ok) {
+      if (data.ok || /night audit required|business day changed/i.test(data.error ?? '')) {
         await get().sync()
         set({ tick: get().tick + 1 })
       }
       return data
     } catch {
-      if (OFFLINE_OK.has(type)) {
-        const q = [...get().queue, { id: `${Date.now()}-${Math.random()}`, type, payload, at: Date.now() }]
-        writeQueue(q)
+      if (userId && get().user?.id === userId && OFFLINE_OK.has(type)) {
+        const q = [...get().queue, { id: `${Date.now()}-${Math.random()}`, type, payload, businessDate, at: Date.now() + get().clockOffset }]
+        writeQueue(userId, q)
         set({ queue: q, online: false })
         return { ok: true, queued: true } as unknown as Result<never>
       }
@@ -179,22 +187,40 @@ export const useHotel = create<HotelState>((set, get) => ({
     }
   },
 
+  acknowledgeOffline(id) {
+    const userId = get().user?.id
+    if (!userId) return
+    const queue = get().queue.filter(item => item.id !== id)
+    writeQueue(userId, queue)
+    set({ queue })
+  },
+
   async flushQueue() {
     const q = get().queue
-    if (!q.length) return
+    const userId = get().user?.id
+    const day = get().settings?.businessDate
+    if (!q.length || !userId || !day || day < businessDateAt(new Date(Date.now() + get().clockOffset))) return
     const remaining: Queued[] = []
-    for (const item of q) {
+    for (const [index, item] of q.entries()) {
+      if (get().user?.id !== userId) return
       try {
-        const res = await fetch('/api/staff/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: item.type, payload: item.payload }) })
+        const businessDate = item.businessDate ?? businessDateAt(new Date(item.at))
+        if (businessDate !== get().settings?.businessDate) {
+          remaining.push(item)
+          continue
+        }
+        const res = await fetch('/api/staff/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: item.type, payload: item.payload, businessDate }) })
         const data = await res.json().catch(() => ({ ok: false }))
-        if (!data.ok && res.status >= 500) remaining.push(item)
+        if (!data.ok && (res.status >= 500 || /night audit|business day/i.test(data.error ?? ''))) remaining.push(item)
       } catch {
-        remaining.push(item)
+        remaining.push(...q.slice(index))
         break
       }
     }
-    writeQueue(remaining)
-    set({ queue: remaining })
+    if (get().user?.id !== userId) return
+    const queue = get().queue.filter(item => !q.includes(item) || remaining.includes(item))
+    writeQueue(userId, queue)
+    set({ queue })
     await get().sync()
   },
 
@@ -205,7 +231,7 @@ export const useHotel = create<HotelState>((set, get) => ({
 
   async signOut() {
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
-    set({ ...EMPTY, settings: null, dayRules: {}, user: null, status: 'signed-out', lastSync: 0 })
+    set({ ...EMPTY, queue: [], settings: null, dayRules: {}, user: null, status: 'signed-out', lastSync: 0 })
   },
 }))
 

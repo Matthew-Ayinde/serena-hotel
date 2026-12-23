@@ -16,6 +16,12 @@ export const nowISO = () => new Date().toISOString()
 
 export const shift = (iso: string, days: number) => format(addDays(parseISO(iso), days), 'yyyy-MM-dd')
 
+/** Latest business date the hotel may open. A manual close is still required. */
+export function businessDateAt(at = new Date()) {
+  const date = todayISO(at)
+  return lagosHour(at) < 5 ? shift(date, -1) : date
+}
+
 export const nightsBetween = (checkIn: string, checkOut: string) =>
   differenceInCalendarDays(parseISO(checkOut), parseISO(checkIn))
 

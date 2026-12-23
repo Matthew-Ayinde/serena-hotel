@@ -10,9 +10,11 @@ type Synced = (typeof SYNCED)[number]
 /** Which collections a role needs on its device (keeps phones light). */
 function wanted(role: Role, settings: Settings): Set<Synced> {
   const can = (s: string) => canAccess(settings.permissions, role, `/staff/${s}`)
-  const set = new Set<Synced>(['roomTypes', 'rooms', 'staff', 'tasks', 'maintenance', 'requests'])
+  if (role === 'housekeeping') return new Set()
+  const set = new Set<Synced>(['roomTypes', 'rooms', 'staff', 'maintenance', 'requests'])
+  if (can('housekeeping')) set.add('tasks')
   const frontOffice = can('front-desk') || can('reservations') || can('dashboard') || can('folio') || can('guests')
-  if (frontOffice || can('pos') || can('services')) ['reservations', 'guests'].forEach((c) => set.add(c as Synced))
+  if (frontOffice || can('housekeeping') || can('pos') || can('services')) ['reservations', 'guests'].forEach((c) => set.add(c as Synced))
   if (frontOffice) ['charges', 'payments', 'seasons', 'dayRules', 'promos', 'groups', 'waitlist', 'tickets', 'menu', 'services', 'serviceBookings'].forEach((c) => set.add(c as Synced))
   if (can('pos')) ['tickets', 'menu'].forEach((c) => set.add(c as Synced))
   if (can('services')) ['services', 'serviceBookings'].forEach((c) => set.add(c as Synced))
@@ -33,6 +35,7 @@ export async function loadSync(role: Role, settings: Settings, since: number) {
   const db = await getDb()
   const bd = settings.businessDate
   const keep = wanted(role, settings)
+  const limited = role === 'housekeeping_supervisor' && !['front-desk', 'reservations', 'dashboard', 'folio', 'guests', 'pos', 'services'].some(s => canAccess(settings.permissions, role, '/staff/' + s))
   const delta = since > 0
   const cutoff = new Date(since - 30_000)
   const result: Partial<Record<Synced, unknown[]>> = {}
@@ -41,6 +44,7 @@ export async function loadSync(role: Role, settings: Settings, since: number) {
   const q = async (coll: Synced, initial: Filter<Document>, projection?: Document) => {
     if (!keep.has(coll)) return
     const filter = delta ? { _u: { $gt: cutoff } } : initial
+    if (limited && coll === 'requests') filter.dept = 'Housekeeping'
     const docs = await db.collection(coll).find(filter, projection ? { projection } : {}).toArray()
     result[coll] = outAll(docs)
   }
@@ -70,11 +74,12 @@ export async function loadSync(role: Role, settings: Settings, since: number) {
       : { $or: [{ status: 'checked_in' },
           ...(canAccess(settings.permissions, role, '/staff/front-desk') ? [{ status: 'checked_out', cardReturn: 'follow-up' }] : []),
           { status: 'confirmed', checkIn: { $lte: shift(bd, 60) } }, { checkOut: { $gte: shift(bd, -7) }, status: { $nin: ['confirmed', 'checked_in'] } }] }
-    const reservations = outAll<{ id: string; guestId: string }>(await db.collection('reservations').find(resFilter, { projection: { signature: 0, idFile: 0, 'preCheckIn.idType': 0, 'preCheckIn.idNumber': 0 } }).toArray())
+    const scope = limited && !delta ? { ...resFilter, status: { $in: ['checked_in', 'confirmed'] } } : resFilter
+    const reservations = outAll<{ id: string; guestId: string }>(await db.collection('reservations').find(scope, { projection: limited ? { guestId: 1, roomId: 1, status: 1, checkIn: 1, checkOut: 1, eta: 1, typeId: 1 } : { signature: 0, idFile: 0, 'preCheckIn.idType': 0, 'preCheckIn.idNumber': 0 } }).toArray())
     result.reservations = reservations
     if (keep.has('guests')) {
       const guestFilter = delta ? { $or: [{ _u: { $gt: cutoff } }, { _id: { $in: [...new Set(reservations.map((r) => r.guestId))] as never[] } }] } : { _id: { $in: [...new Set(reservations.map((r) => r.guestId))] as never[] } }
-      result.guests = outAll(await db.collection('guests').find(guestFilter, { projection: { idType: 0, idNumber: 0 } }).toArray())
+      result.guests = outAll(await db.collection('guests').find(guestFilter, { projection: limited ? { firstName: 1, lastName: 1, vip: 1, preferences: 1 } : { idType: 0, idNumber: 0 } }).toArray())
     }
     if (keep.has('charges') || keep.has('payments')) {
       const ids = reservations.map((r) => r.id)

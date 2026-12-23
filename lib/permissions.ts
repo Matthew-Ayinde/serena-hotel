@@ -3,7 +3,8 @@ import type { Role } from './types'
 export const ROLE_LABEL: Record<Role, string> = {
   manager: 'Management',
   frontdesk: 'Front office',
-  housekeeping: 'Housekeeping',
+  housekeeping: 'Room attendant',
+  housekeeping_supervisor: 'Housekeeping supervisor',
   restaurant: 'Restaurant & bar',
   storekeeper: 'Stores',
   accountant: 'Accounts',
@@ -57,8 +58,8 @@ export const DEFAULT_PERMISSIONS: Record<Screen, Role[]> = {
   reservations: ['manager', 'frontdesk'],
   folio: ['manager', 'frontdesk', 'accountant'],
   guests: ['manager', 'frontdesk'],
-  housekeeping: ['manager', 'frontdesk', 'housekeeping'],
-  maintenance: ['manager', 'frontdesk', 'housekeeping', 'maintenance'],
+  housekeeping: ['manager', 'housekeeping_supervisor'],
+  maintenance: ['manager', 'frontdesk', 'maintenance'],
   pos: ['manager', 'restaurant'],
   services: ['manager', 'frontdesk'],
   inventory: ['manager', 'storekeeper', 'restaurant'],
@@ -73,7 +74,8 @@ export const DEFAULT_PERMISSIONS: Record<Screen, Role[]> = {
 export const ROLE_HOME: Record<Role, string> = {
   manager: '/staff/dashboard',
   frontdesk: '/staff/front-desk',
-  housekeeping: '/staff/housekeeping',
+  housekeeping: '/staff/account',
+  housekeeping_supervisor: '/staff/housekeeping',
   restaurant: '/staff/pos',
   storekeeper: '/staff/inventory',
   accountant: '/staff/accounting',
@@ -81,14 +83,18 @@ export const ROLE_HOME: Record<Role, string> = {
 }
 
 export const screenOf = (pathname: string): Screen | undefined => {
-  const seg = pathname.replace(/^\/staff\/?/, '').split('/')[0]
+  const seg = pathname.replace(/^\/staff\/?/, '').split(/[/?#]/)[0]
   return seg && seg in SCREEN_LABELS ? (seg as Screen) : undefined
 }
 
-/** Managers always have full access. Unknown staff paths (e.g. /staff/account) are open to all staff. */
+export const canManageHousekeeping = (role: Role) => role === 'manager' || role === 'housekeeping_supervisor'
+
+/** Housekeeping is reserved even when legacy permissions grant wider access. Unknown staff paths (e.g. /staff/account) are open to all staff. */
 export function canAccess(permissions: Record<string, Role[]> | undefined, role: Role, pathname: string) {
-  if (role === 'manager') return true
   const screen = screenOf(pathname)
+  if (screen === 'housekeeping') return canManageHousekeeping(role)
+  if (role === 'manager') return true
+  if (screen && role === 'housekeeping') return false
   if (!screen) return true
   const allowed = permissions?.[screen] ?? DEFAULT_PERMISSIONS[screen]
   return allowed.includes(role)

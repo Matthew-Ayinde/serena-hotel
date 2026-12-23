@@ -107,11 +107,12 @@ check('check out issues invoice', out.ok && /^INV-\d{6}$/.test(out.invoiceNo), o
 
 // Housekeeping completes the departure clean.
 sync = await call('/api/staff/sync?since=0')
-const task = sync.data.tasks.find((t) => t.roomId === arrival.roomId && t.status !== 'done')
-check('departure clean task created', !!task)
-if (task) {
-  await action('task.start', { id: task.id })
-  check('room cleaned', (await action('task.complete', { id: task.id })).ok)
+check('departure room sent to housekeeping', sync.data.rooms.some(r => r.id === arrival.roomId && r.hk === 'dirty'))
+const turnover = sync.data.tasks.find(t => t.roomId === arrival.roomId && t.type === 'Departure clean' && t.status === 'todo')
+check('manager receives unassigned departure clean', turnover?.assignee === '')
+if (turnover) {
+  check('manager starts cleaning', (await action('task.start', { id: turnover.id })).ok)
+  check('manager confirms cleaning', (await action('task.complete', { id: turnover.id })).ok)
 }
 
 // Public booking with a promo code, then guest portal.
@@ -146,11 +147,10 @@ for (const [k, v] of savedJar) jar.set(k, v)
 // Permissions: a role without access is refused.
 check('unknown action refused', !(await action('nope.nope', {})).ok)
 
-// Night audit advances the business date.
-const audit = await action('system.nightAudit', {})
-check('night audit', audit.ok && audit.next === shift(bd, 1), audit)
-const again = await action('system.nightAudit', {})
-check('night audit is idempotent', !again.ok, again)
+// A live smoke run must never advance an open hotel day.
+check('undated audit refused', !(await action('system.nightAudit', {})).ok)
+check('stale closeout refused', !(await action('system.nightAudit', { businessDate: shift(bd, -1) })).ok)
+check('roster editing removed', !(await action('roster.set', { staffId: 'u-gm', date: bd, shift: 'Morning' })).ok)
 
 const reports = await call('/api/staff/query?type=reports&days=30')
 check('reports', reports.ok && reports.stats.length >= 30, { ok: reports.ok, n: reports.stats?.length })

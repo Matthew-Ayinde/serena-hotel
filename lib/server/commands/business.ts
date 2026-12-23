@@ -9,7 +9,7 @@ import { STORES } from '../../types'
 import { newId } from '../db'
 import { env } from '../env'
 import { emails, sendMail } from '../mailer'
-import { canAccess } from '../../permissions'
+import { canAccess, canManageHousekeeping } from '../../permissions'
 import type { MenuItem } from '../../types'
 import { def, fail, getRes, mustGet, isoDate } from './context'
 
@@ -40,11 +40,11 @@ const ENTITIES: Record<string, { coll: string; screens: Screen[]; module: Module
     schema: z.object({ resId: z.string().optional(), roomId: z.string().optional(), guestName: z.string().max(80), kind: z.enum(['Request', 'Complaint']), dept: z.enum(['Front desk', 'Housekeeping', 'Maintenance', 'Restaurant', 'Concierge']), text: z.string().min(2).max(400), status: z.enum(['open', 'in_progress', 'resolved']), priority: z.enum(['normal', 'high']), resolution: z.string().max(300).optional() }),
   },
   handover: {
-    coll: 'handovers', screens: ['front-desk'], module: 'Front desk', label: 'Shift handover', name: (d) => `${d.shift} shift`,
-    schema: z.object({ shift: z.enum(['Morning', 'Afternoon', 'Night']), note: z.string().min(3).max(2000), cashCounted: z.number().int().min(0).optional() }),
+    coll: 'handovers', screens: ['front-desk'], module: 'Front desk', label: 'Daily note', name: () => 'Front desk notes',
+    schema: z.object({ note: z.string().min(3).max(2000), cashCounted: z.number().int().min(0).optional() }),
   },
   lostFound: {
-    coll: 'lostFound', screens: ['housekeeping', 'front-desk'], module: 'Housekeeping', label: 'Lost & found item', name: (d) => String(d.item),
+    coll: 'lostFound', screens: ['housekeeping'], module: 'Housekeeping', label: 'Lost & found item', name: (d) => String(d.item),
     schema: z.object({ item: z.string().min(2).max(120), location: z.string().max(80), roomId: z.string().optional(), status: z.enum(['held', 'returned', 'disposed']), guestName: z.string().max(80).optional(), note: z.string().max(300).optional() }),
   },
   preventive: {
@@ -94,6 +94,14 @@ export const businessCommands = {
       const parsed = e.schema.safeParse(data)
       if (!parsed.success) fail(`Check the form: ${parsed.error.issues[0]?.path.join('.')} ${parsed.error.issues[0]?.message}`)
       const clean = parsed.data as Record<string, unknown>
+      if (entity === 'request') {
+        const before = id ? await mustGet<{ dept: string }>(ctx, 'requests', id, 'Request') : null
+        const supervisor = ctx.user.role === 'housekeeping_supervisor'
+        if (before?.dept === 'Housekeeping' || clean.dept === 'Housekeeping') {
+          if (!canManageHousekeeping(ctx.user.role) && (id || clean.status !== 'open' || clean.resolution)) fail('Only housekeeping supervisors and managers can manage this request.')
+        }
+        if (supervisor && (clean.dept !== 'Housekeeping' || (before && before.dept !== 'Housekeeping'))) fail('Choose a housekeeping request.')
+      }
       if (entity === 'menu' && !canAccess(ctx.settings.permissions, ctx.user.role, '/staff/inventory')) {
         const before = id ? await mustGet<MenuItem>(ctx, 'menu', id, 'Menu item') : null
         if (clean.station !== 'Bar' || (before && before.station !== 'Bar')) fail('Only bar items can be edited here.')
@@ -117,7 +125,7 @@ export const businessCommands = {
       const newIdv = newId(`${entity.slice(0, 3)}_`)
       const base: Record<string, unknown> = { ...clean }
       if (entity === 'request') Object.assign(base, { createdAt: nowISO(), createdBy: ctx.user.id })
-      if (entity === 'handover') Object.assign(base, { at: nowISO(), by: ctx.user.id })
+      if (entity === 'handover') Object.assign(base, { businessDate: ctx.today, at: nowISO(), by: ctx.user.id })
       if (entity === 'lostFound') Object.assign(base, { foundAt: nowISO(), foundBy: ctx.user.id })
       if (entity === 'expense' || entity === 'incident') Object.assign(base, { by: ctx.user.id })
       if (entity === 'event' || entity === 'waitlist') Object.assign(base, { createdAt: nowISO() })
@@ -134,6 +142,10 @@ export const businessCommands = {
       const e = entityDef(entity)
       if (ctx.user.role !== 'manager' && !['request', 'waitlist', 'lostFound'].includes(entity)) fail('Only a manager can delete records.')
       const doc = await mustGet<Record<string, unknown>>(ctx, e.coll, id, e.label)
+      if (!e.screens.some(s => canAccess(ctx.settings.permissions, ctx.user.role, '/staff/' + s))) fail('Not available for your role.')
+      if (entity === 'request' && ctx.user.role !== 'manager' && (doc.dept === 'Housekeeping') !== (ctx.user.role === 'housekeeping_supervisor')) {
+        fail('Only the responsible team can delete this request.')
+      }
       await ctx.tx.remove(e.coll, id)
       ctx.log(e.module, `${e.label} deleted`, e.name(doc))
     },
@@ -269,19 +281,6 @@ export const businessCommands = {
   }),
 
   /* ── HR ── */
-  'roster.set': def({
-    screens: ['hr'],
-    schema: z.object({ staffId: z.string(), date: isoDate, shift: z.enum(['Morning', 'Afternoon', 'Night', 'Off']) }),
-    async run(ctx, p) {
-      const id = `ro-${p.staffId}-${p.date}`
-      const existing = await ctx.tx.get('roster', id)
-      if (existing) await ctx.tx.set('roster', id, { shift: p.shift })
-      else await ctx.tx.insert('roster', { id, ...p })
-      const s = await ctx.tx.get<StaffUser>('staff', p.staffId)
-      ctx.log('HR', 'Roster changed', `${s?.name ?? p.staffId} · ${fmtDate(p.date, 'EEE d MMM')} · ${p.shift}`)
-    },
-  }),
-
   'payroll.generate': def({
     screens: ['hr'],
     roles: ['manager'],

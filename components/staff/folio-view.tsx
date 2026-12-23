@@ -302,7 +302,7 @@ function RedeemButton({ guest, resId }: { guest: Guest; resId: string }) {
   )
 }
 
-const CHARGE_DEPTS: Dept[] = ['Restaurant', 'Bar', 'Room service', 'Laundry', 'Minibar', 'Transport', 'Spa', 'Other']
+const CHARGE_DEPTS: Dept[] = ['Restaurant', 'Bar', 'Room service', 'Laundry', 'Transport', 'Spa', 'Other']
 
 function AddChargeModal({ resId, onClose }: { resId: string; onClose: () => void }) {
   const run = useHotel((s) => s.run)

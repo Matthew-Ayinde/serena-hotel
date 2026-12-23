@@ -32,7 +32,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Administration',
     items: [
       { href: '/staff/rates', label: 'Rooms & rates', icon: Tags, keywords: 'pricing seasons promos' },
-      { href: '/staff/hr', label: 'Staff & HR', icon: UserCog, keywords: 'roster payroll' },
+      { href: '/staff/hr', label: 'Staff & HR', icon: UserCog, keywords: 'records payroll' },
       { href: '/staff/audit', label: 'Audit log', icon: ScrollText, keywords: 'history activity' },
       { href: '/staff/settings', label: 'Settings', icon: Settings, keywords: 'permissions taxes security' },
     ],

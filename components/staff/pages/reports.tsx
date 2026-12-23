@@ -117,7 +117,7 @@ export default function Reports() {
             </tbody>
           </Table>
         </Panel>
-        <Panel icon={SprayCanIcon} title="Housekeeping productivity" subtitle="Rooms cleaned or inspected, per attendant">
+        <Panel icon={SprayCanIcon} title="Housekeeping productivity" subtitle="Cleaning and inspection tasks by assigned staff member">
           <Table>
             <tbody>
               {(data?.housekeeping ?? []).sort((a, b) => b.done - a.done).map((h) => (

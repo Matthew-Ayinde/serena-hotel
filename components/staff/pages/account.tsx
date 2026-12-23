@@ -1,13 +1,12 @@
 'use client'
 
-import { CalendarDaysIcon, KeyRound, KeyRoundIcon, ShieldCheck, UserRoundIcon } from 'lucide-react'
+import { KeyRound, KeyRoundIcon, ShieldCheck, UserRoundIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Avatar, Badge, Button, Callout, Field, Input, Panel, PageHeader } from '@/components/ui'
-import { fmtDate, fmtDateTime } from '@/lib/dates'
+import { fmtDateTime } from '@/lib/dates'
 import { ROLE_LABEL, homeFor } from '@/lib/permissions'
-import type { RosterShift } from '@/lib/types'
-import { useQuery, useToday, useUser } from '@/lib/client/hooks'
+import { useUser } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
 
@@ -17,13 +16,11 @@ export default function Account() {
   const perms = useHotel((s) => s.settings?.permissions)
   const load = useHotel((s) => s.load)
   const run = useHotel((s) => s.run)
-  const today = useToday()
   const forced = !!user.mustChangePassword
   const [pw, setPw] = useState({ current: '', next: '', repeat: '' })
   const [pwError, setPwError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [pin, setPin] = useState({ a: '', b: '' })
-  const mine = useQuery<{ roster: RosterShift[] }>({ type: 'hr' })
 
   const changePassword = async () => {
     if (pw.next !== pw.repeat) return setPwError('The new passwords don’t match.')
@@ -38,11 +35,9 @@ export default function Account() {
     if (forced) router.replace(homeFor(perms, user.role))
   }
 
-  const myRoster = (mine.data?.roster ?? []).filter((r) => r.staffId === user.id && r.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 7)
-
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="My account" description="Your password, approval PIN and roster." />
+      <PageHeader title="My account" description="Your password and approval PIN." />
       {forced && (
         <Callout tone="gold" icon={<ShieldCheck className="size-4" />} title="Choose your own password to continue" className="mb-5">
           You signed in with a temporary password. Pick a new one that only you know.
@@ -100,19 +95,6 @@ export default function Account() {
             >
               Save PIN
             </Button>
-          </Panel>
-        )}
-        {!forced && (
-          <Panel icon={CalendarDaysIcon} title="My roster · next 7 days">
-            <ul className="divide-y divide-line">
-              {myRoster.map((r) => (
-                <li key={r.id} className="flex justify-between px-4 py-2 text-[13px]">
-                  <span>{fmtDate(r.date, 'EEEE d MMM')}</span>
-                  <Badge tone={r.shift === 'Off' ? 'neutral' : 'gold'}>{r.shift}</Badge>
-                </li>
-              ))}
-              {!myRoster.length && <li className="px-4 py-6 text-center text-xs text-ink-3">No shifts published yet.</li>}
-            </ul>
           </Panel>
         )}
       </div>

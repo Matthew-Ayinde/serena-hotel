@@ -1,4 +1,4 @@
-import { shift } from '@/lib/dates'
+import { shift, businessDateAt } from '@/lib/dates'
 import { getSettings } from '@/lib/server/auth'
 import { env } from '@/lib/server/env'
 import { bad, handle, json, ready } from '@/lib/server/http'
@@ -12,7 +12,8 @@ export const GET = handle(async (req: Request) => {
   if (!env.cronSecret || req.headers.get('authorization') !== `Bearer ${env.cronSecret}`) return bad('Unauthorized', 401)
   const db = await ready()
   const settings = (await getSettings())!
-  const target = shift(settings.businessDate, 2)
+  const today = businessDateAt()
+  const target = shift(today, 2)
   const arrivals = await db.collection('reservations').find({ status: 'confirmed', checkIn: target, preArrivalSent: { $ne: true }, hold: { $exists: false } }).toArray()
   let sent = 0
   for (const r of arrivals) {
@@ -24,7 +25,7 @@ export const GET = handle(async (req: Request) => {
       await db.collection('reservations').updateOne({ _id: r._id }, { $set: { preArrivalSent: true } })
     }
   }
-  const due = (await db.collection('preventive').find({}).toArray()).filter((j) => shift(j.lastDone as string, j.everyDays as number) <= settings.businessDate)
+  const due = (await db.collection('preventive').find({}).toArray()).filter((j) => shift(j.lastDone as string, j.everyDays as number) <= today)
   if (due.length && settings.notifyEmail) {
     await sendMail({ to: settings.notifyEmail, ...emails.hotelAlert(settings.hotel, 'Preventive maintenance due', due.map((j) => [j.title as string, `${j.area} · every ${j.everyDays} days`])) })
   }

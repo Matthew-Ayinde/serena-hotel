@@ -385,7 +385,8 @@ export const adminCommands = {
     schema: z.object({ screen: z.string(), role: z.enum(ROLES as [Role, ...Role[]]), allowed: z.boolean() }),
     async run(ctx, { screen, role, allowed }) {
       if (!(screen in SCREEN_LABELS)) fail('Unknown screen.')
-      if (role === 'manager') fail('Managers always have full access.')
+      if (screen === 'housekeeping' || role === 'housekeeping') fail('Housekeeping access is fixed for managers and housekeeping supervisors.')
+      if (role === 'manager') fail('Manager permissions are fixed.')
       const current = new Set(ctx.settings.permissions[screen] ?? [])
       if (allowed) current.add(role)
       else current.delete(role)
@@ -440,7 +441,7 @@ export const adminCommands = {
         const s = await mustGet<StaffUser>(ctx, 'staff', p.id, 'Staff member')
         if (p.id === ctx.user.id && (!p.active || p.role !== 'manager')) fail('You cannot remove your own manager access.')
         await ctx.tx.set('staff', p.id, { ...p, email, initials: initialsOf(p.name) })
-        if (!p.active) await revokeSessions(p.id)
+        if (!p.active || s.role !== p.role) await revokeSessions(p.id)
         ctx.log('Security', p.active ? 'Staff account updated' : 'Staff account deactivated', `${p.name} · ${ROLE_LABEL[p.role]}${s.role !== p.role ? ` (was ${ROLE_LABEL[s.role]})` : ''}`)
         return {}
       }

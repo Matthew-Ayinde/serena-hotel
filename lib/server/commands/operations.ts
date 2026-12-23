@@ -1,11 +1,13 @@
 import { MANUAL_METHODS } from '@/lib/types'
 import 'server-only'
+import { canManageHousekeeping } from '../../permissions'
+import { queueTurnover } from './housekeeping'
 import { z } from 'zod'
 import { lagosTime, nowISO } from '../../dates'
 import { INSPECTION_CHECKLIST } from '../../defaults'
 import { naira, plural } from '../../format'
 import { withTaxes } from '../../pricing'
-import type { MaintenanceTicket, MenuItem, PosTicket, Reservation, Room, StockItem, Task, TaskType } from '../../types'
+import type { MaintenanceTicket, MenuItem, PosTicket, Reservation, Room, StaffUser, StockItem, Task, TaskType } from '../../types'
 import { managerByPin } from '../auth'
 import { newId } from '../db'
 import { emails, sendMail } from '../mailer'
@@ -13,6 +15,14 @@ import { storeImage } from '../uploads'
 import { def, fail, getRes, guestName, isManager, mustGet, taxes, type Ctx } from './context'
 
 const roomNumber = async (ctx: Ctx, roomId: string) => (await mustGet<Room>(ctx, 'rooms', roomId, 'Room')).number
+
+async function checkAssignee(ctx: Ctx, type: TaskType, id: string) {
+  if (!id) return
+  const staff = await mustGet<StaffUser>(ctx, 'staff', id, 'Staff member')
+  if (!staff.active || (!canManageHousekeeping(staff.role) && (type === 'Inspection' || staff.role !== 'housekeeping'))) {
+    fail('Choose an active housekeeping team member. Only housekeeping supervisors and managers can inspect rooms.')
+  }
+}
 
 async function blockRoom(ctx: Ctx, roomId: string, issue: string) {
   const room = await mustGet<Room>(ctx, 'rooms', roomId, 'Room')
@@ -61,6 +71,8 @@ export const operationsCommands = {
     async run(ctx, { id }) {
       const t = await mustGet<Task>(ctx, 'tasks', id, 'Task')
       if (t.status !== 'todo') return
+      if (t.type === 'Inspection') fail('Use the inspection checklist.')
+      if ((await mustGet<Room>(ctx, 'rooms', t.roomId, 'Room')).hk === 'ooo') fail('Return the room to service first.')
       await ctx.tx.set('tasks', id, { status: 'in_progress', startedAt: nowISO() })
       ctx.log('Housekeeping', 'Cleaning started', `Room ${await roomNumber(ctx, t.roomId)} · ${t.type}`)
     },
@@ -72,12 +84,15 @@ export const operationsCommands = {
     async run(ctx, { id, checklist, photos }) {
       const t = await mustGet<Task>(ctx, 'tasks', id, 'Task')
       if (t.status === 'done') return
+      const room = await mustGet<Room>(ctx, 'rooms', t.roomId, 'Room')
+      if (room.hk === 'ooo') fail('Return the room to service first.')
+      if (t.type === 'Inspection' && room.hk === 'dirty') fail('Complete cleaning before inspection.')
+      if (t.type !== 'Inspection' && t.status !== 'in_progress') fail('Start cleaning first.')
       const urls: string[] = []
       for (const p of photos ?? []) urls.push(p.startsWith('data:') ? await storeImage(p, 'inspections') : p)
-      if (t.type === 'Inspection' && checklist && checklist.some((c) => !c.done)) fail('Tick every checklist item before passing the inspection, or report what is wrong.')
-      await ctx.tx.set('tasks', id, { status: 'done', doneAt: nowISO(), startedAt: t.startedAt ?? nowISO(), checklist: checklist ?? t.checklist, photos: urls.length ? urls : t.photos })
-      const room = await mustGet<Room>(ctx, 'rooms', t.roomId, 'Room')
-      if (room.hk !== 'ooo') await ctx.tx.set('rooms', room.id, { hk: t.type === 'Inspection' ? 'inspected' : 'clean' })
+      if (t.type === 'Inspection' && (!checklist || checklist.length !== INSPECTION_CHECKLIST.length || INSPECTION_CHECKLIST.some(item => !checklist.some(c => c.item === item && c.done)))) fail('Tick every checklist item before passing the inspection, or report what is wrong.')
+      await ctx.tx.set('tasks', id, { status: 'done', assignee: t.type === 'Inspection' ? ctx.user.id : t.assignee || ctx.user.id, doneAt: nowISO(), startedAt: t.startedAt ?? nowISO(), checklist: checklist ?? t.checklist, photos: urls.length ? urls : t.photos })
+      await ctx.tx.set('rooms', room.id, { hk: t.type === 'Inspection' ? 'inspected' : 'clean' })
       ctx.log('Housekeeping', t.type === 'Inspection' ? 'Inspection passed' : 'Room cleaned', `Room ${room.number} is now ${t.type === 'Inspection' ? 'inspected and ready' : 'clean'}`)
     },
   }),
@@ -87,6 +102,7 @@ export const operationsCommands = {
     schema: z.object({ roomId: z.string(), type: z.enum(['Departure clean', 'Stay-over', 'Inspection', 'Deep clean']), assignee: z.string(), note: z.string().max(300).optional() }),
     async run(ctx, p) {
       const no = await roomNumber(ctx, p.roomId)
+      await checkAssignee(ctx, p.type, p.assignee)
       const task: Task = { id: newId('t_'), roomId: p.roomId, type: p.type as TaskType, assignee: p.assignee, status: 'todo', date: ctx.today, createdAt: nowISO(), note: p.note || undefined, checklist: p.type === 'Inspection' ? INSPECTION_CHECKLIST.map((item) => ({ item, done: false })) : undefined }
       await ctx.tx.insert('tasks', task)
       ctx.log('Housekeeping', 'Task assigned', `Room ${no} · ${p.type}`)
@@ -98,18 +114,22 @@ export const operationsCommands = {
     schema: z.object({ id: z.string(), assignee: z.string() }),
     async run(ctx, { id, assignee }) {
       const t = await mustGet<Task>(ctx, 'tasks', id, 'Task')
+      if (t.status === 'done') fail('Completed assignments cannot be changed.')
+      await checkAssignee(ctx, t.type, assignee)
       await ctx.tx.set('tasks', id, { assignee })
       ctx.log('Housekeeping', 'Task reassigned', `Room ${await roomNumber(ctx, t.roomId)} · ${t.type}`)
     },
   }),
 
   'room.setHk': def({
-    screens: ['housekeeping', 'front-desk'],
-    schema: z.object({ roomId: z.string(), hk: z.enum(['clean', 'dirty', 'inspected']) }),
+    screens: ['housekeeping'],
+    schema: z.object({ roomId: z.string(), hk: z.literal('dirty') }),
     async run(ctx, { roomId, hk }) {
       const room = await mustGet<Room>(ctx, 'rooms', roomId, 'Room')
       if (room.hk === 'ooo') fail(`Room ${room.number} is out of order. Return it to service first.`)
       await ctx.tx.set('rooms', roomId, { hk })
+      const open = await ctx.tx.find('tasks', { roomId, type: { $ne: 'Inspection' }, status: { $ne: 'done' } }, { limit: 1 })
+      if (!open.length) await ctx.tx.insert('tasks', { id: newId('t_'), roomId, type: 'Departure clean', assignee: '', status: 'todo', date: ctx.today, createdAt: nowISO() })
       ctx.log('Housekeeping', 'Room status changed', `Room ${room.number} marked ${hk}`)
     },
   }),
@@ -161,7 +181,7 @@ export const operationsCommands = {
           const room = await mustGet<Room>(ctx, 'rooms', t.roomId, 'Room')
           if (room.hk === 'ooo') {
             await ctx.tx.set('rooms', room.id, { hk: 'dirty' }, ['oooReason'])
-            await ctx.tx.insert('tasks', { id: newId('t_'), roomId: room.id, type: 'Departure clean', assignee: 'u-hk', status: 'todo', date: ctx.today, createdAt: nowISO(), note: 'Back from maintenance — full clean before sale.' })
+            await queueTurnover(ctx, room.id, 'Back from maintenance — full clean before sale.')
             ctx.log('Maintenance', 'Returned to service', `Room ${room.number} repaired · sent to housekeeping`)
           }
         }
@@ -172,7 +192,7 @@ export const operationsCommands = {
   }),
 
   'room.returnToService': def({
-    screens: ['housekeeping', 'maintenance'],
+    screens: ['maintenance'],
     roles: ['manager', 'maintenance'],
     schema: z.object({ roomId: z.string() }),
     async run(ctx, { roomId }) {
@@ -180,7 +200,7 @@ export const operationsCommands = {
       if (room.hk !== 'ooo') fail(`Room ${room.number} is not out of order.`)
       await ctx.tx.set('rooms', roomId, { hk: 'dirty' }, ['oooReason'])
       await ctx.tx.update('maintenance', { roomId, status: { $ne: 'resolved' } }, { $set: { status: 'resolved', resolvedAt: nowISO() } }, true)
-      await ctx.tx.insert('tasks', { id: newId('t_'), roomId, type: 'Departure clean', assignee: 'u-hk', status: 'todo', date: ctx.today, createdAt: nowISO(), note: 'Back from maintenance — full clean before sale.' })
+      await queueTurnover(ctx, roomId, 'Back from maintenance — full clean before sale.')
       ctx.log('Maintenance', 'Returned to service', `Room ${room.number} repaired · sent to housekeeping`)
     },
   }),
