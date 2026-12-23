@@ -24,7 +24,6 @@ export function StaffModal({ staff, onClose, onSaved }: { staff: Partial<StaffUs
       title: f.title,
       role: f.role,
       phone: f.phone || undefined,
-      department: f.department || undefined,
       startDate: f.startDate || undefined,
       salary: f.salary ? Number(f.salary) : undefined,
       bankAccount: f.bankAccount || undefined,
@@ -86,9 +85,6 @@ export function StaffModal({ staff, onClose, onSaved }: { staff: Partial<StaffUs
             ))}
           </Select>
         </Field>
-        <Field label="Department">
-          <Input value={f.department ?? ''} onChange={(e) => setF({ ...f, department: e.target.value })} />
-        </Field>
         <Field label="Phone">
           <Input value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         </Field>
@@ -101,7 +97,7 @@ export function StaffModal({ staff, onClose, onSaved }: { staff: Partial<StaffUs
         <Field label="Bank account">
           <Input value={f.bankAccount ?? ''} onChange={(e) => setF({ ...f, bankAccount: e.target.value })} />
         </Field>
-        <Field label="Emergency contact">
+        <Field className="col-span-full" label="Emergency contact">
           <Input value={f.emergencyContact ?? ''} onChange={(e) => setF({ ...f, emergencyContact: e.target.value })} />
         </Field>
       </div>

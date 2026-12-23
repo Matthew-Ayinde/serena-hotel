@@ -426,7 +426,6 @@ export const adminCommands = {
       title: z.string().min(2).max(60),
       role: z.enum(ROLES as [Role, ...Role[]]),
       phone: z.string().max(30).optional(),
-      department: z.string().max(60).optional(),
       startDate: isoDate.optional(),
       salary: z.number().int().min(0).optional(),
       bankAccount: z.string().max(60).optional(),
@@ -446,7 +445,7 @@ export const adminCommands = {
         return {}
       }
       const temp = `Serena-${randomInt(100000, 999999)}`
-      const user = { id: newId('u_'), name: p.name, email, title: p.title, role: p.role, initials: initialsOf(p.name), active: true, phone: p.phone, department: p.department, startDate: p.startDate, salary: p.salary, bankAccount: p.bankAccount, emergencyContact: p.emergencyContact, mustChangePassword: true, passwordHash: await hashPassword(temp) }
+      const user = { id: newId('u_'), name: p.name, email, title: p.title, role: p.role, initials: initialsOf(p.name), active: true, phone: p.phone, startDate: p.startDate, salary: p.salary, bankAccount: p.bankAccount, emergencyContact: p.emergencyContact, mustChangePassword: true, passwordHash: await hashPassword(temp) }
       await ctx.tx.insert('staff', user)
       ctx.log('Security', 'Staff account created', `${p.name} · ${ROLE_LABEL[p.role]} · ${email}`)
       const mail = emails.staffWelcome(ctx.settings.hotel, p.name, email, temp, `${env.siteUrl}/staff/login`)

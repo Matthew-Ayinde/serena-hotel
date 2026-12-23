@@ -92,25 +92,25 @@ export async function seedDatabase(db: Db) {
   }
   const staffPass = await hashPassword(env.seedStaffPassword)
   const staff: (StaffUser & { passwordHash: string })[] = [
-    { id: 'u-gm', name: env.admin.name, email: env.admin.email, title: 'General Manager', role: 'manager', initials: initialsOf(env.admin.name), active: true, passwordHash: gmPass, mustChangePassword: true, department: 'Management', startDate: '2024-01-08', salary: 1_200_000 },
+    { id: 'u-gm', name: env.admin.name, email: env.admin.email, title: 'General Manager', role: 'manager', initials: initialsOf(env.admin.name), active: true, passwordHash: gmPass, mustChangePassword: true, startDate: '2024-01-08', salary: 1_200_000 },
   ]
   if (sample) {
-    const people: [string, string, StaffUser['role'], string, string, number][] = [
-      ['u-dm', 'Bola Johnson', 'manager', 'Duty Manager', 'Management', 650_000],
-      ['u-fd', 'Tunde Bakare', 'frontdesk', 'Front Office Agent', 'Front office', 280_000],
-      ['u-fd2', 'Ruth Akande', 'frontdesk', 'Front Office Agent', 'Front office', 280_000],
-      ['u-hk', 'Grace Eze', 'housekeeping', 'Room Attendant', 'Housekeeping', 180_000],
-      ['hk-2', 'Blessing Udo', 'housekeeping', 'Room Attendant', 'Housekeeping', 180_000],
-      ['hk-3', 'Chinedu Obi', 'housekeeping', 'Room Attendant', 'Housekeeping', 180_000],
-      ['hk-sup', 'Joy Akpan', 'housekeeping_supervisor', 'Housekeeping Supervisor', 'Housekeeping', 260_000],
-      ['u-pos', 'Musa Ibrahim', 'restaurant', 'Restaurant Cashier', 'Food & beverage', 200_000],
-      ['u-st', 'Kemi Balogun', 'storekeeper', 'Storekeeper', 'Stores', 220_000],
-      ['u-acc', 'Ifeanyi Okoro', 'accountant', 'Accountant', 'Finance', 420_000],
-      ['u-mt', 'Sunday Ade', 'maintenance', 'Maintenance Technician', 'Engineering', 230_000],
+    const people: [string, string, StaffUser['role'], string, number][] = [
+      ['u-dm', 'Bola Johnson', 'manager', 'Duty Manager', 650_000],
+      ['u-fd', 'Tunde Bakare', 'frontdesk', 'Front Office Agent', 280_000],
+      ['u-fd2', 'Ruth Akande', 'frontdesk', 'Front Office Agent', 280_000],
+      ['u-hk', 'Grace Eze', 'housekeeping', 'Room Attendant', 180_000],
+      ['hk-2', 'Blessing Udo', 'housekeeping', 'Room Attendant', 180_000],
+      ['hk-3', 'Chinedu Obi', 'housekeeping', 'Room Attendant', 180_000],
+      ['hk-sup', 'Joy Akpan', 'housekeeping_supervisor', 'Housekeeping Supervisor', 260_000],
+      ['u-pos', 'Musa Ibrahim', 'restaurant', 'Restaurant Cashier', 200_000],
+      ['u-st', 'Kemi Balogun', 'storekeeper', 'Storekeeper', 220_000],
+      ['u-acc', 'Ifeanyi Okoro', 'accountant', 'Accountant', 420_000],
+      ['u-mt', 'Sunday Ade', 'maintenance', 'Maintenance Technician', 230_000],
     ]
-    for (const [id, name, role, title, department, salary] of people) {
+    for (const [id, name, role, title, salary] of people) {
       const email = `${name.split(' ')[0]!.toLowerCase()}.${name.split(' ')[1]!.toLowerCase()}@serenahotelandsuites.ng`
-      staff.push({ id, name, email, title, role, initials: initialsOf(name), active: true, passwordHash: staffPass, mustChangePassword: true, department, startDate: shift(today, -Math.floor(rand() * 900) - 60), salary, phone: `+234 80${Math.floor(rand() * 10)} ${Math.floor(100 + rand() * 899)} ${Math.floor(1000 + rand() * 8999)}` })
+      staff.push({ id, name, email, title, role, initials: initialsOf(name), active: true, passwordHash: staffPass, mustChangePassword: true, startDate: shift(today, -Math.floor(rand() * 900) - 60), salary, phone: `+234 80${Math.floor(rand() * 10)} ${Math.floor(100 + rand() * 899)} ${Math.floor(1000 + rand() * 8999)}` })
     }
   }
   for (const s of staff) add('staff', s)

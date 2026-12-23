@@ -155,9 +155,12 @@ export function useQuery<T>(params: Record<string, string | number | undefined> 
   const [loading, setLoading] = useState(true)
   const key = params ? JSON.stringify(params) : null
   const first = useRef(true)
+  const request = useRef(0)
   const reload = useCallback(async () => {
+    const id = ++request.current
     if (!key) return
     const res = await query<T>(JSON.parse(key))
+    if (id !== request.current) return
     if (res.ok) {
       setData(res as T)
       setError(null)

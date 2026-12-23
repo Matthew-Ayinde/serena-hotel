@@ -880,7 +880,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     href: '/staff/hr',
     summary: 'Staff records, payroll preparation with payslips, and the staff log.',
     layout: [
-      { name: 'People', body: 'Every staff member with role, department, start date and salary.' },
+      { name: 'People', body: 'Every staff member with role, start date and salary.' },
       { name: 'Payroll', body: 'Prepare a month’s payroll, review, approve and print payslips.' },
       { name: 'Staff log', body: 'Commendations, warnings and incidents.' },
     ],
@@ -900,7 +900,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     title: 'Audit log',
     href: '/staff/audit',
     summary: 'Every booking, payment, void, sign-in change and status change, with the person who made it and when. It can’t be edited or deleted.',
-    layout: [{ name: 'Filters', body: 'Search actions, guests and references. Filter by module and staff member.' }, { name: 'Entries', body: 'Time, staff, module, action and detail.' }],
+    layout: [{ name: 'Filters', body: 'Search for an action, guest, staff name or reference. Narrow results by module, staff member and inclusive Lagos dates. Export includes all matching pages.' }, { name: 'Entries', body: 'Time, staff, module, action and detail.' }],
     tasks: [
       { id: 'investigate', title: 'Investigate a void or discount', steps: ['Choose the module (e.g. Billing)', 'Search the booking code or guest name', 'Read who did it, when, why, and whether a manager PIN approved it'] },
     ],

@@ -114,16 +114,24 @@ export const GET = handle(async (req: Request) => {
       const match: Record<string, unknown> = {}
       if (p('module')) match.module = p('module')
       if (p('user')) match.userId = p('user')
-      if (p('before')) match.at = { $lt: p('before') }
-      if (q) {
-        const rx = { $regex: esc(q), $options: 'i' }
+      const from = p('from')
+      const to = p('to')
+      const validDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day)
+      if ((from && !validDay(from)) || (to && !validDay(to)) || (from && to && from > to)) return bad('Invalid date range.')
+      // Lagos calendar days start at 23:00 UTC on the previous day.
+      const midnight = (day: string) => new Date(day + 'T00:00:00+01:00').toISOString()
+      const until = [p('before'), to && midnight(shift(to, 1))].filter(Boolean).sort()[0]
+      if (from || until) match.at = { ...(from && { $gte: midnight(from) }), ...(until && { $lt: until }) }
+      if (q.trim()) {
+        const rx = { $regex: esc(q.trim()), $options: 'i' }
         const staffIds = (await db.collection('staff').find({ name: rx }, { projection: { _id: 1 } }).toArray()).map((s) => s._id)
-        match.$or = [{ action: rx }, { detail: rx }, { ref: rx }, { userId: { $in: staffIds } }]
+        match.$or = [{ action: rx }, { detail: rx }, { ref: rx }, { module: rx }, { userId: { $in: staffIds } }]
       }
-      if (!can('audit')) Object.assign(match, {})
-      const limit = Math.min(Number(p('limit')) || 100, 2000)
+      const limit = Math.max(1, Math.min(Math.floor(Number(p('limit')) || 100), 2000))
+      const page = Number(p('page') || 1)
+      if (!Number.isSafeInteger(page) || page < 1 || (page - 1) * limit > 2147483647) return bad('Invalid page.')
       const [entries, total, actors] = await Promise.all([
-        db.collection('audit').find(match).sort({ at: -1 }).limit(limit).toArray(),
+        db.collection('audit').find(match).sort({ at: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
         db.collection('audit').countDocuments(match),
         db.collection('audit').distinct('userId'),
       ])
@@ -189,7 +197,7 @@ export const GET = handle(async (req: Request) => {
     case 'hr': {
       if (!can('hr')) return bad('Not available for your role.', 403)
       const [staff, incidents, payroll] = await Promise.all([
-        db.collection('staff').find({}, { projection: { passwordHash: 0, pinHash: 0 } }).sort({ name: 1 }).toArray(),
+        db.collection('staff').find({}, { projection: { passwordHash: 0, pinHash: 0, department: 0 } }).sort({ name: 1 }).toArray(),
         db.collection('incidents').find({}).sort({ date: -1 }).limit(100).toArray(),
         db.collection('payroll').find({}).sort({ month: -1 }).limit(12).toArray(),
       ])
@@ -219,8 +227,8 @@ export const GET = handle(async (req: Request) => {
       if (user.role !== 'manager') return bad('Only managers can export a backup.', 403)
       const colls = ['settings', 'roomTypes', 'rooms', 'guests', 'reservations', 'charges', 'payments', 'tasks', 'tickets', 'menu', 'seasons', 'dayRules', 'promos', 'companies', 'ledgerPayments', 'groups', 'waitlist', 'requests', 'handovers', 'maintenance', 'preventive', 'lostFound', 'stock', 'movements', 'purchaseOrders', 'expenses', 'shifts', 'services', 'serviceBookings', 'halls', 'events', 'roster', 'leave', 'incidents', 'payroll', 'surveys', 'channels', 'dailyStats', 'audit']
       const dump: Record<string, unknown> = { exportedAt: new Date().toISOString(), hotel: settings.hotel.name }
-      for (const c of colls) dump[c] = await db.collection(c).find({}, c === 'staff' ? { projection: { passwordHash: 0, pinHash: 0 } } : {}).toArray()
-      dump.staff = await db.collection('staff').find({}, { projection: { passwordHash: 0, pinHash: 0 } }).toArray()
+      for (const c of colls) dump[c] = await db.collection(c).find({}, c === 'staff' ? { projection: { passwordHash: 0, pinHash: 0, department: 0 } } : {}).toArray()
+      dump.staff = await db.collection('staff').find({}, { projection: { passwordHash: 0, pinHash: 0, department: 0 } }).toArray()
       return new Response(JSON.stringify(dump), { headers: { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="serena-backup-${bd}.json"`, 'Cache-Control': 'no-store' } })
     }
 

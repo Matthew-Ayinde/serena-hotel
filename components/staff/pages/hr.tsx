@@ -31,7 +31,6 @@ export default function Hr() {
               <thead>
                 <tr>
                   <Th>Name</Th>
-                  <Th>Department</Th>
                   <Th>Role</Th>
                   <Th>Phone</Th>
                   <Th>Started</Th>
@@ -51,7 +50,6 @@ export default function Hr() {
                         </span>
                       </span>
                     </Td>
-                    <Td>{s.department ?? '—'}</Td>
                     <Td>{ROLE_LABEL[s.role]}</Td>
                     <Td>{s.phone ?? '—'}</Td>
                     <Td>{s.startDate ? fmtDate(s.startDate, 'd MMM yyyy') : '—'}</Td>

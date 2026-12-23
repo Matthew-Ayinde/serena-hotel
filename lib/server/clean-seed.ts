@@ -12,7 +12,7 @@ export function cleanSeed(today: string, admin: { name: string; email: string; p
   )
   const manager: StaffUser & { passwordHash: string } = {
     id: 'u-gm', ...admin, role: 'manager', active: true, mustChangePassword: true,
-    initials: initialsOf(admin.name), title: 'Administrator', department: 'Management',
+    initials: initialsOf(admin.name), title: 'Administrator',
   }
   return {
     roomTypes: ROOM_TYPES_DEFAULT, rooms, staff: [manager],

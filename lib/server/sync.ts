@@ -24,7 +24,7 @@ function wanted(role: Role, settings: Settings): Set<Synced> {
   return set
 }
 
-const STAFF_PROJECTION = { passwordHash: 0, pinHash: 0, salary: 0, bankAccount: 0, emergencyContact: 0 }
+const STAFF_PROJECTION = { passwordHash: 0, pinHash: 0, department: 0, salary: 0, bankAccount: 0, emergencyContact: 0 }
 
 /**
  * Full working set (since = 0) or changes since a timestamp. Clients merge by id, so

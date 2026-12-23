@@ -24,7 +24,6 @@ export interface StaffUser {
   initials: string
   active: boolean
   phone?: string
-  department?: string
   hasPin?: boolean
   mustChangePassword?: boolean
   lastLoginAt?: string
