@@ -4,12 +4,12 @@ import { useSearchParams } from 'next/navigation'
 import { ArrowDown, ArrowUp, Camera, ImageIcon, MessageSquareQuote, Star, X, Trash2, Upload, Building2Icon, CalendarXIcon, Check, ClockIcon, GemIcon, KeyRound, Lock, LockKeyholeIcon, Mail, MailIcon, PercentIcon, Plus, RotateCcw, ShieldCheckIcon, UserCogIcon, WineIcon } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Modal } from '@/components/modal'
-import { Avatar, Badge, Button, Callout, Checkbox, Field, Input, Panel, PageHeader, Select, Switch, Table, Tabs, Td, Textarea, Th } from '@/components/ui'
+import { Avatar, Badge, Button, Callout, CheckInput, Checkbox, Field, Input, Panel, PageHeader, Select, Switch, Table, Tabs, Td, Textarea, Th } from '@/components/ui'
 import { fmtDateTime } from '@/lib/dates'
 import { naira } from '@/lib/format'
 import { withTaxes } from '@/lib/pricing'
 import { hotelPolicies } from '@/lib/policies'
-import { ROLE_LABEL, SCREENS, SCREEN_LABELS } from '@/lib/permissions'
+import { canAccess, fixedAccess, ROLE_LABEL, SCREENS, SCREEN_LABELS } from '@/lib/permissions'
 import type { GalleryImage, HotelProfile, Testimonial, Role, StaffUser } from '@/lib/types'
 import { DEFAULT_GALLERY, DEFAULT_TESTIMONIALS } from '@/lib/defaults'
 import { ROLES } from '@/lib/types'
@@ -294,12 +294,14 @@ function ReviewsTab() {
                   <div className="flex shrink-0 flex-row items-center gap-3 sm:w-28 sm:flex-col">
                     <button
                       type="button"
+                      disabled={!!uploading}
+                      aria-busy={uploading === t.id}
                       onClick={() => { target.current = t.id; fileRef.current?.click() }}
                       className="group relative size-20 overflow-hidden rounded-full bg-gold-soft ring-1 ring-line hover:ring-gold"
                       aria-label={t.photo ? 'Change photo' : 'Upload photo'}
                     >
                       {t.photo ? <img src={t.photo} alt={t.name} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center text-gold-ink"><Camera className="size-5" /></span>}
-                      <span className="absolute inset-0 flex items-center justify-center bg-noir/55 text-[11px] font-medium text-cream opacity-0 transition-opacity group-hover:opacity-100">{uploading === t.id ? 'Uploading…' : t.photo ? 'Change' : 'Upload'}</span>
+                      <span className="absolute inset-0 flex items-center justify-center bg-noir/55 text-[11px] font-medium text-cream opacity-0 transition-opacity group-hover:opacity-100 group-aria-busy:opacity-100">{uploading === t.id ? 'Uploading…' : t.photo ? 'Change' : 'Upload'}</span>
                     </button>
                     {t.photo && (
                       <button type="button" className="inline-flex items-center gap-1 text-[12px] text-ink-3 hover:text-danger" onClick={() => edit(t.id, { photo: undefined })}>
@@ -435,7 +437,7 @@ function Roles() {
   const run = useHotel((s) => s.run)
   const roles = ROLES.filter((r) => r !== 'manager')
   return (
-    <Panel icon={LockKeyholeIcon} title="Who can open each screen" subtitle="Managers and housekeeping supervisors can manage housekeeping. Room attendants have account access only.">
+    <Panel icon={LockKeyholeIcon} title="Who can open each screen" subtitle="Managers and supervisors manage both housekeeping and maintenance. Room attendants have account access only.">
       <Table minWidth={900}>
         <thead>
           <tr>
@@ -457,16 +459,16 @@ function Roles() {
               </Td>
               {roles.map((r) => (
                 <Td key={r} align="center">
-                  <input
-                    type="checkbox"
+                  <CheckInput
                     className="size-4 accent-[var(--gold)]"
                     aria-label={`${ROLE_LABEL[r]} can open ${SCREEN_LABELS[s]}`}
-                    disabled={s === 'housekeeping' || r === 'housekeeping'}
-                    checked={s === 'housekeeping' ? r === 'housekeeping_supervisor' : r !== 'housekeeping' && (perms[s] ?? []).includes(r)}
+                    disabled={fixedAccess(s, r)}
+                    checked={canAccess(perms, r, `/staff/${s}`)}
                     onChange={async (e) => {
-                      const res = await run('settings.permission', { screen: s, role: r, allowed: e.target.checked })
+                      const allowed = e.target.checked
+                      const res = await run('settings.permission', { screen: s, role: r, allowed })
                       if (!res.ok) return toast.error('Not saved', res.error)
-                      toast.success(e.target.checked ? 'Access granted' : 'Access removed', `${ROLE_LABEL[r]} · ${SCREEN_LABELS[s]}. Applies on their next click.`)
+                      toast.success(allowed ? 'Access granted' : 'Access removed', `${ROLE_LABEL[r]} · ${SCREEN_LABELS[s]}. Applies on their next click.`)
                     }}
                   />
                 </Td>

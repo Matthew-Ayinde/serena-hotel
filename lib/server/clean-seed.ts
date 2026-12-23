@@ -16,6 +16,6 @@ export function cleanSeed(today: string, admin: { name: string; email: string; p
   }
   return {
     roomTypes: ROOM_TYPES_DEFAULT, rooms, staff: [manager],
-    settings: [{ id: 'main', ...defaultSettings(today), testimonials: [] }],
+    settings: [{ id: 'main', ...defaultSettings(today), maintenanceRoleMerged: true, testimonials: [] }],
   }
 }

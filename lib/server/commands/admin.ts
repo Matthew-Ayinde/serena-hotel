@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { fmtDate, nowISO } from '../../dates'
 import { initialsOf, naira, plural } from '../../format'
 import { phoneKey } from '../../guests'
-import { ROLE_LABEL, SCREEN_LABELS, type Screen } from '../../permissions'
+import { fixedAccess, ROLE_LABEL, SCREEN_LABELS, type Screen } from '../../permissions'
 import { roundTo500, ruleKey } from '../../rates'
 import type { DayRule, Guest, Promo, RatePlanDef, Reservation, Role, Room, RoomType, Season, Settings, StaffUser } from '../../types'
 import { ROLES } from '../../types'
@@ -385,8 +385,9 @@ export const adminCommands = {
     schema: z.object({ screen: z.string(), role: z.enum(ROLES as [Role, ...Role[]]), allowed: z.boolean() }),
     async run(ctx, { screen, role, allowed }) {
       if (!(screen in SCREEN_LABELS)) fail('Unknown screen.')
-      if (screen === 'housekeeping' || role === 'housekeeping') fail('Housekeeping access is fixed for managers and housekeeping supervisors.')
-      if (role === 'manager') fail('Manager permissions are fixed.')
+      if (fixedAccess(screen as Screen, role)) {
+        fail('Supervisors always have housekeeping and maintenance access. Room attendants have account access only.')
+      }
       const current = new Set(ctx.settings.permissions[screen] ?? [])
       if (allowed) current.add(role)
       else current.delete(role)

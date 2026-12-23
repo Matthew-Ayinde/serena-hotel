@@ -3,7 +3,7 @@
 import { CalendarRangeIcon, ChevronLeft, ChevronRight, Lock, Plus, SlidersHorizontal, TicketPercentIcon, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
-import { Badge, Button, Checkbox, Field, Input, Panel, PageHeader, Select, Table, Tabs, Td, Textarea, Th, cn } from '@/components/ui'
+import { ActionButton, Badge, Button, Checkbox, Field, Input, Panel, PageHeader, Select, Table, Tabs, Td, Textarea, Th, cn } from '@/components/ui'
 import { typeAvailability } from '@/lib/availability'
 import { dateRange, fmtDate, shift, weekday } from '@/lib/dates'
 import { naira } from '@/lib/format'
@@ -525,7 +525,7 @@ function Seasons() {
                   {Math.round(s.adjust * 100)}%
                 </Td>
                 <Td className="w-10">
-                  <button
+                  <ActionButton
                     type="button"
                     aria-label={`Remove ${s.name}`}
                     onClick={async () => {
@@ -535,7 +535,7 @@ function Seasons() {
                     className="rounded p-1.5 text-ink-3 hover:bg-danger-soft hover:text-danger"
                   >
                     <Trash2 className="size-3.5" />
-                  </button>
+                  </ActionButton>
                 </Td>
               </tr>
             ))}

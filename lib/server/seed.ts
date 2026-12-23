@@ -1,4 +1,5 @@
 import 'server-only'
+import { mergeMaintenanceRole } from './merge-maintenance'
 import type { Db, Document } from 'mongodb'
 import { dateRange, isWeekend, nightsBetween, shift, businessDateAt } from '../dates'
 import {
@@ -106,7 +107,7 @@ export async function seedDatabase(db: Db) {
       ['u-pos', 'Musa Ibrahim', 'restaurant', 'Restaurant Cashier', 200_000],
       ['u-st', 'Kemi Balogun', 'storekeeper', 'Storekeeper', 220_000],
       ['u-acc', 'Ifeanyi Okoro', 'accountant', 'Accountant', 420_000],
-      ['u-mt', 'Sunday Ade', 'maintenance', 'Maintenance Technician', 230_000],
+      ['u-mt', 'Sunday Ade', 'housekeeping_supervisor', 'Maintenance Technician', 230_000],
     ]
     for (const [id, name, role, title, salary] of people) {
       const email = `${name.split(' ')[0]!.toLowerCase()}.${name.split(' ')[1]!.toLowerCase()}@serenahotelandsuites.ng`
@@ -476,7 +477,7 @@ export async function seedDatabase(db: Db) {
   }
 
   settings.lastAuditDate = shift(today, -1)
-  add('settings', { id: 'main', ...settings } as never)
+  add('settings', { id: 'main', ...settings, maintenanceRoleMerged: true } as never)
   add('counters', { id: 'reservation', seq: counters.reservation } as never)
   add('counters', { id: 'invoice', seq: counters.invoice } as never)
   add('counters', { id: 'check', seq: counters.check } as never)
@@ -496,8 +497,11 @@ export async function seedDatabase(db: Db) {
 /** Seeds an empty database once. Safe to call on every request (cheap check, lock against races). */
 let seeding: Promise<void> | null = null
 export async function ensureSeeded(db: Db) {
-  const exists = await db.collection('settings').findOne({ _id: 'main' as never }, { projection: { _id: 1 } })
-  if (exists) return
+  const exists = await db.collection('settings').findOne({ _id: 'main' as never }, { projection: { maintenanceRoleMerged: 1 } })
+  if (exists) {
+    if (!exists.maintenanceRoleMerged) await mergeMaintenanceRole(db)
+    return
+  }
   seeding ??= (async () => {
     const lock = await db
       .collection('counters')

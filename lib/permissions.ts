@@ -4,11 +4,10 @@ export const ROLE_LABEL: Record<Role, string> = {
   manager: 'Management',
   frontdesk: 'Front office',
   housekeeping: 'Room attendant',
-  housekeeping_supervisor: 'Housekeeping supervisor',
+  housekeeping_supervisor: 'Housekeeping & maintenance supervisor',
   restaurant: 'Restaurant & bar',
   storekeeper: 'Stores',
   accountant: 'Accounts',
-  maintenance: 'Maintenance',
 }
 
 /** Screens are keyed by their first path segment under /staff. */
@@ -59,7 +58,7 @@ export const DEFAULT_PERMISSIONS: Record<Screen, Role[]> = {
   folio: ['manager', 'frontdesk', 'accountant'],
   guests: ['manager', 'frontdesk'],
   housekeeping: ['manager', 'housekeeping_supervisor'],
-  maintenance: ['manager', 'frontdesk', 'maintenance'],
+  maintenance: ['manager', 'frontdesk', 'housekeeping_supervisor'],
   pos: ['manager', 'restaurant'],
   services: ['manager', 'frontdesk'],
   inventory: ['manager', 'storekeeper', 'restaurant'],
@@ -79,7 +78,6 @@ export const ROLE_HOME: Record<Role, string> = {
   restaurant: '/staff/pos',
   storekeeper: '/staff/inventory',
   accountant: '/staff/accounting',
-  maintenance: '/staff/maintenance',
 }
 
 export const screenOf = (pathname: string): Screen | undefined => {
@@ -87,12 +85,19 @@ export const screenOf = (pathname: string): Screen | undefined => {
   return seg && seg in SCREEN_LABELS ? (seg as Screen) : undefined
 }
 
+export const SUPERVISOR_TEAMS = ['Housekeeping', 'Maintenance'] as const
+
+export const fixedAccess = (screen: Screen, role: Role) =>
+  role === 'manager' || role === 'housekeeping' || screen === 'housekeeping' ||
+  (screen === 'maintenance' && role === 'housekeeping_supervisor')
+
 export const canManageHousekeeping = (role: Role) => role === 'manager' || role === 'housekeeping_supervisor'
 
 /** Housekeeping is reserved even when legacy permissions grant wider access. Unknown staff paths (e.g. /staff/account) are open to all staff. */
 export function canAccess(permissions: Record<string, Role[]> | undefined, role: Role, pathname: string) {
   const screen = screenOf(pathname)
   if (screen === 'housekeeping') return canManageHousekeeping(role)
+  if (screen === 'maintenance' && canManageHousekeeping(role)) return true
   if (role === 'manager') return true
   if (screen && role === 'housekeeping') return false
   if (!screen) return true

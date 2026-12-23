@@ -9,7 +9,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Monogram } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme'
-import { Avatar, Button, PageIconContext, cn, type IconType } from '@/components/ui'
+import { ActionButton, Avatar, Button, PageIconContext, cn, type IconType } from '@/components/ui'
 import { businessDateAt, fmtDate, lagosTime } from '@/lib/dates'
 import { useCan, useFrontDeskLists, useHotelProfile, useLookups, useNow, useToday } from '@/lib/client/hooks'
 import { startLiveSync } from '@/lib/client/realtime'
@@ -157,7 +157,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
                 </button>
               )}
               <ThemeToggle className="text-ink-2" />
-              <button
+              <ActionButton
                 type="button"
                 title="Sign out"
                 aria-label="Sign out"
@@ -168,7 +168,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
                 className="inline-flex size-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger"
               >
                 <LogOut className="size-4" />
-              </button>
+              </ActionButton>
               <Link href="/staff/account" title={user.name} data-tour="account" className="p-1">
                 <Avatar initials={user.initials} tone="gold" />
               </Link>
@@ -183,7 +183,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
                 </span>
               </Link>
               <ThemeToggle className="text-ink-2" />
-              <button
+              <ActionButton
                 type="button"
                 title="Sign out"
                 aria-label="Sign out"
@@ -194,7 +194,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
                 className="inline-flex size-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger"
               >
                 <LogOut className="size-4" />
-              </button>
+              </ActionButton>
             </div>
           )}
         </div>

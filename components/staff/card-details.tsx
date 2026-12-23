@@ -3,7 +3,7 @@
 import { cardDetails } from '@/lib/card-tasks'
 import { toast } from '@/lib/client/toast'
 import type { Reservation } from '@/lib/types'
-import { Button } from '@/components/ui'
+import { ActionButton, Button } from '@/components/ui'
 
 export function CardDetails({ stay, room }: { stay: Reservation; room: string }) {
   const fields = cardDetails(stay, room)
@@ -28,11 +28,11 @@ export function CardDetails({ stay, room }: { stay: Reservation; room: string })
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {fields.map(([label, value]) => (
-          <button key={label} type="button" aria-label={'Copy ' + label + ' ' + value}
+          <ActionButton key={label} type="button" aria-label={'Copy ' + label + ' ' + value}
             onClick={() => copy(value, label)} className="rounded-md border border-line p-2 text-left hover:bg-sunken">
             <span className="block text-xs text-ink-2">{label}</span>
             <span className="num text-sm font-semibold">{value}</span>
-          </button>
+          </ActionButton>
         ))}
       </div>
       <p className="mt-2 text-xs text-ink-2">Select a field to copy its value. Copying does not issue a card.</p>

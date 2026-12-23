@@ -7,6 +7,7 @@ import { Badge, Button, Checkbox, Field, Input, Panel, PageHeader, Select, Stat,
 import { fmtDate, fmtDateTime, shift } from '@/lib/dates'
 import type { MaintenanceTicket, PreventiveJob } from '@/lib/types'
 import { useLookups, useQuery, useSortedRooms, useToday } from '@/lib/client/hooks'
+import { canManageHousekeeping } from '@/lib/permissions'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
 
@@ -23,7 +24,7 @@ export default function Maintenance() {
   const pm = useQuery<{ preventive: PreventiveJob[] }>({ type: 'misc' })
   const open = tickets.filter((t) => t.status !== 'resolved').sort((a, b) => (a.priority === 'urgent' ? -1 : 0) - (b.priority === 'urgent' ? -1 : 0) || b.createdAt.localeCompare(a.createdAt))
   const resolved = tickets.filter((t) => t.status === 'resolved')
-  const techs = staff.filter((s) => s.role === 'maintenance' || s.role === 'manager')
+  const techs = staff.filter((s) => s.active && canManageHousekeeping(s.role))
   const due = (pm.data?.preventive ?? []).filter((j) => shift(j.lastDone, j.everyDays) <= today)
   const update = async (t: MaintenanceTicket, patch: Partial<MaintenanceTicket>) => {
     const r = await run('maintenance.update', { id: t.id, ...patch })
@@ -69,8 +70,9 @@ export default function Maintenance() {
                   </div>
                   {t.status !== 'resolved' && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Select value={t.assignee ?? ''} onChange={(e) => update(t, { assignee: e.target.value || undefined, status: e.target.value ? 'in_progress' : t.status })} className="w-40" aria-label="Assign">
+                      <Select value={t.assignee ?? ''} onChange={(e) => update(t, { assignee: e.target.value, status: e.target.value ? 'in_progress' : 'open' })} className="w-40" aria-label="Assign">
                         <option value="">Unassigned</option>
+                        {t.assignee && !techs.some(s => s.id === t.assignee) && <option disabled value={t.assignee}>{look.actor(t.assignee)} (unavailable)</option>}
                         {techs.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.name}
@@ -140,7 +142,7 @@ export default function Maintenance() {
   )
 }
 
-function ResolveModal({ t, onClose, onSave }: { t: MaintenanceTicket; onClose: () => void; onSave: (r: string) => void }) {
+function ResolveModal({ t, onClose, onSave }: { t: MaintenanceTicket; onClose: () => void; onSave: (r: string) => Promise<void> }) {
   const [text, setText] = useState('')
   return (
     <Modal open onClose={onClose} size="sm" title="Resolve ticket" description={t.issue} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={text.length < 3} onClick={() => onSave(text)}>Resolve</Button></>}>

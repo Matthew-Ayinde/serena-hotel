@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Crown, Plus, Users } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useMemo, useRef, useState, type DragEvent } from 'react'
 import { Modal } from '@/components/modal'
-import { Badge, Button, Field, Input, PageHeader, Segmented, Select, Table, Td, Th, cn } from '@/components/ui'
+import { Badge, Button, Field, Input, PageHeader, Segmented, Select, Spinner, Table, Td, Th, cn } from '@/components/ui'
 import { occupiedOn, sellableCount, typeAvailability } from '@/lib/availability'
 import { dateRange, fmtDate, isWeekend, nightsBetween, shift } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
@@ -50,6 +50,7 @@ export default function Reservations() {
   const [flash, setFlash] = useState<string | null>(null)
   const [allUnassigned, setAllUnassigned] = useState(false)
   const drag = useRef<{ id: string; offset: number } | null>(null)
+  const [moving, setMoving] = useState<string | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [hover, setHover] = useState<{ row: string; idx: number } | null>(null)
 
@@ -80,7 +81,8 @@ export default function Reservations() {
     const idx = dayIndexAt(e, e.currentTarget)
     const newIn = res.status === 'checked_in' ? res.checkIn : shift(days[Math.max(0, Math.min(DAYS - 1, idx))]!, -d.offset)
     if (newIn === res.checkIn && room.id === res.roomId) return
-    const r = await run<{ message: string }>('reservation.move', { id: res.id, roomId: room.id, checkIn: newIn !== res.checkIn ? newIn : undefined })
+    setMoving(res.id)
+    const r = await run<{ message: string }>('reservation.move', { id: res.id, roomId: room.id, checkIn: newIn !== res.checkIn ? newIn : undefined }).finally(() => setMoving(null))
     if (!r.ok) {
       setFlash(room.id)
       setTimeout(() => setFlash(null), 1900)
@@ -103,7 +105,9 @@ export default function Reservations() {
       <button
         key={r.id}
         type="button"
-        draggable={draggable}
+        draggable={draggable && !moving}
+        disabled={moving === r.id}
+        aria-busy={moving === r.id}
         onDragStart={(e) => {
           const rect = e.currentTarget.getBoundingClientRect()
           const clipped = Math.max(0, -Math.floor(startIdx + 0.5))
@@ -132,6 +136,7 @@ export default function Reservations() {
         )}
       >
         {g?.vip && <Crown className={cn('size-3 shrink-0', r.status === 'checked_in' ? 'text-gold' : '')} />}
+        {moving === r.id && <Spinner className="shrink-0" />}
         <span className="truncate">{label}</span>
         <span className="ml-auto shrink-0 opacity-60">{n}n</span>
       </button>

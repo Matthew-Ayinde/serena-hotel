@@ -3,7 +3,7 @@
 import { CheckCircle2, Star } from 'lucide-react'
 import { useParams } from 'next/navigation'
 import { useState } from 'react'
-import { Callout, Textarea, cn } from '@/components/ui'
+import { ActionButton, Callout, Textarea, cn } from '@/components/ui'
 
 const ASPECTS = [['overall', 'Overall stay'], ['cleanliness', 'Cleanliness'], ['service', 'Service'], ['food', 'Food & drink']] as const
 
@@ -47,7 +47,7 @@ export function Feedback() {
       </div>
       <Textarea rows={4} className="mt-6" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Anything you'd like to tell us?" />
       {error && <Callout tone="danger" className="mt-4">{error}</Callout>}
-      <button type="button" disabled={!ready} onClick={send} className="mt-6 h-12 w-full rounded-full bg-gold font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-40">Send feedback</button>
+      <ActionButton type="button" disabled={!ready} onClick={send} className="mt-6 h-12 w-full rounded-full bg-gold font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-40">Send feedback</ActionButton>
     </section>
   )
 }

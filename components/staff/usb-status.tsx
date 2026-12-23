@@ -47,7 +47,7 @@ export function UsbStatus({ allowLaunch = false }: { allowLaunch?: boolean }) {
   return (
     <div className="no-print my-2 flex flex-wrap items-center gap-2">
       {allowLaunch && <Button type="button" size="sm" disabled={busy} onClick={launch}>Open CardLock</Button>}
-      <Button type="button" size="sm" loading={busy} disabled={busy} onClick={check}>Check reader</Button>
+      <Button type="button" size="sm" disabled={busy} onClick={check}>Check reader</Button>
       <span role="status" className="flex-1 text-xs text-ink-2">{message}</span>
     </div>
   )

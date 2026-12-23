@@ -153,19 +153,21 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
   },
   housekeeping_supervisor: {
     role: 'housekeeping_supervisor',
-    title: 'Housekeeping supervisor',
-    mission: 'Coordinate the team, confirm cleaning and manage guest requests. Front desk sees each room status after sync.',
+    title: 'Housekeeping & maintenance supervisor',
+    mission: 'Coordinate cleaning, inspections, repairs and guest requests. Front desk sees each room status after sync.',
     responsibilities: [
       'Assign and track cleaning across all rooms, starting with arrivals and VIPs',
       'Inspect rooms with the checklist (supervisors)',
       'Post minibar consumption to the guest’s bill',
-      'Report faults, and block rooms that can’t be sold',
+      'Report faults, block unsafe rooms and resolve repairs with a note',
+      'Complete preventive jobs and send repaired rooms back for cleaning',
       'Log lost and found items',
     ],
     routine: [
       {
         phase: 'Start of day',
         items: [
+          { id: 'x-urgent', text: 'Review urgent tickets, blocked rooms and preventive jobs due', href: '/staff/maintenance' },
           { id: 'h-mine', text: 'Open All tasks and assign unassigned rooms', href: '/staff/housekeeping' },
           { id: 'h-arr', text: 'Do rooms with an Arrival or VIP badge first', href: '/staff/housekeeping' },
         ],
@@ -175,6 +177,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
         items: [
           { id: 'h-start', text: 'Record cleaning starts and confirmed completions for your team', href: '/staff/housekeeping' },
           { id: 'h-minibar', text: 'Post minibar items for occupied rooms', href: '/staff/housekeeping' },
+          { id: 'x-resolve', text: 'Record repairs and check that blocked rooms return to the cleaning queue', href: '/staff/maintenance' },
           { id: 'h-fault', text: 'Report any fault you see', href: '/staff/housekeeping' },
         ],
       },
@@ -186,7 +189,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
         ],
       },
     ],
-    focus: ['housekeeping', 'account'],
+    focus: ['housekeeping', 'maintenance', 'account'],
     watchOut: [
       'Works offline: if the signal drops, your taps are saved and sent when you’re back online.',
       'Blocking a room (out of order) takes it off sale. Only do it if a guest really can’t use it.',
@@ -300,31 +303,6 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
     ],
     focus: ['accounting', 'reports', 'folio', 'dashboard'],
     watchOut: ['Revenue figures are net of VAT and service charge. Both are shown separately.', 'A day’s figures are locked once its night audit has run.'],
-  },
-  maintenance: {
-    role: 'maintenance',
-    title: 'Maintenance',
-    mission: 'You keep the building working. You fix what’s reported, get blocked rooms back on sale fast, and carry out preventive jobs before things break.',
-    responsibilities: ['Work through open tickets, urgent first', 'Resolve tickets with a note of what was done', 'Return out-of-order rooms to service', 'Do preventive maintenance jobs when they’re due'],
-    routine: [
-      {
-        phase: 'Start of day',
-        items: [
-          { id: 'x-urgent', text: 'Open Maintenance and start with Urgent and Room blocked tickets', href: '/staff/maintenance' },
-          { id: 'x-pm', text: 'Check Preventive jobs due', href: '/staff/maintenance' },
-        ],
-      },
-      {
-        phase: 'During the day',
-        items: [{ id: 'x-resolve', text: 'Resolve each ticket with what you did', href: '/staff/maintenance' }],
-      },
-      {
-        phase: 'End of day',
-        items: [{ id: 'x-ooo', text: 'Make sure fixed rooms are back on sale', href: '/staff/maintenance' }],
-      },
-    ],
-    focus: ['maintenance', 'account'],
-    watchOut: ['A blocked room earns nothing. Every hour it stays out of order is lost revenue.', 'Write what you actually did in the resolution. The next technician reads it.'],
   },
 }
 
@@ -931,7 +909,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'perms',
         title: 'Change what a role can see',
-        steps: ['Open **Roles & permissions**', 'Tick or untick a screen for each role', 'Changes apply immediately. Managers and housekeeping supervisors always have housekeeping access'],
+        steps: ['Open **Roles & permissions**', 'Tick or untick a screen for each role', 'Changes apply immediately. Managers and supervisors always have housekeeping and maintenance access'],
       },
       {
         id: 'approvals',

@@ -2,7 +2,7 @@ import 'server-only'
 import type { Document, Filter } from 'mongodb'
 import { shift } from '../dates'
 import type { Role, Settings, WorkingSet } from '../types'
-import { canAccess } from '../permissions'
+import { canAccess, SUPERVISOR_TEAMS } from '../permissions'
 import { SYNCED, getDb, outAll } from './db'
 
 type Synced = (typeof SYNCED)[number]
@@ -44,7 +44,7 @@ export async function loadSync(role: Role, settings: Settings, since: number) {
   const q = async (coll: Synced, initial: Filter<Document>, projection?: Document) => {
     if (!keep.has(coll)) return
     const filter = delta ? { _u: { $gt: cutoff } } : initial
-    if (limited && coll === 'requests') filter.dept = 'Housekeeping'
+    if (limited && coll === 'requests') filter.dept = { $in: SUPERVISOR_TEAMS }
     const docs = await db.collection(coll).find(filter, projection ? { projection } : {}).toArray()
     result[coll] = outAll(docs)
   }

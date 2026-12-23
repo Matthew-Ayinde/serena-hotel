@@ -164,12 +164,12 @@ function Form({ onClose, defaults, onCreated }: { onClose: () => void; defaults:
                   Save booking
                 </Button>
               )}
-              <Button variant="primary" loading={busy} disabled={tried && invalid || !roomId} onClick={() => submit(true)}>
+              <Button variant="primary" disabled={busy || (tried && invalid) || !roomId} onClick={() => submit(true)}>
                 Save and check in
               </Button>
             </>
           ) : (
-            <Button variant="primary" loading={busy} disabled={tried && invalid} onClick={() => submit(false)}>
+            <Button variant="primary" disabled={busy || (tried && invalid)} onClick={() => submit(false)}>
               Create reservation
             </Button>
           )}

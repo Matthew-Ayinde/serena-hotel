@@ -1,8 +1,14 @@
 import 'server-only'
 import { nowISO } from '../../dates'
-import type { Task } from '../../types'
+import type { StaffUser, Task } from '../../types'
 import { newId } from '../db'
-import type { Ctx } from './context'
+import { canManageHousekeeping } from '../../permissions'
+import { fail, mustGet, type Ctx } from './context'
+
+export async function checkMaintenanceAssignee(ctx: Ctx, id: string) {
+  const staff = await mustGet<StaffUser>(ctx, 'staff', id, 'Staff member')
+  if (!staff.active || !canManageHousekeeping(staff.role)) fail('Choose an active supervisor or manager.')
+}
 
 /** A departure or repair supersedes any unfinished clean for the same room. */
 export async function queueTurnover(ctx: Ctx, roomId: string, note: string) {

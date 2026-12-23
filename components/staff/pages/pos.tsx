@@ -4,7 +4,7 @@ import { MANUAL_METHODS } from '@/lib/types'
 import { BedDouble, ChefHat, CreditCard, Minus, Plus, Printer, Receipt, ReceiptTextIcon, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
-import { Badge, Button, EmptyState, Field, Input, Panel, PageHeader, Segmented, Select, cn } from '@/components/ui'
+import { ActionButton, Badge, Button, EmptyState, Field, Input, Panel, PageHeader, Segmented, Select, cn, usePendingAction } from '@/components/ui'
 import { fmtDate, fmtDateTime, fmtTime, lagosTime } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
 import { withTaxes } from '@/lib/pricing'
@@ -199,16 +199,16 @@ export default function Pos() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
-              <Button size="lg" onClick={sendOrder} disabled={!draft.lines.length || !unsent} loading={busy}>
+              <Button size="lg" onClick={sendOrder} disabled={busy || !draft.lines.length || !unsent}>
                 <ChefHat className="size-4" /> {unsent ? 'Send order' : 'Sent'}
               </Button>
               <Button size="lg" variant="ghost" onClick={() => (draft.id ? setModal('void') : setDraft(blank(draft.outlet)))}>
                 <X className="size-4" /> {draft.id ? 'Void check' : 'Clear'}
               </Button>
-              <Button size="lg" disabled={!draft.lines.length} onClick={async () => (draft.id || (await save(false))) && setModal('settle')}>
+              <Button size="lg" disabled={busy || !draft.lines.length} onClick={async () => (draft.id || (await save(false))) && setModal('settle')}>
                 <CreditCard className="size-4" /> Settle now
               </Button>
-              <Button size="lg" variant="primary" disabled={!draft.lines.length} onClick={async () => (draft.id || (await save(false))) && setModal('room')}>
+              <Button size="lg" variant="primary" disabled={busy || !draft.lines.length} onClick={async () => (draft.id || (await save(false))) && setModal('room')}>
                 <BedDouble className="size-4" /> Post to room
               </Button>
             </div>
@@ -226,7 +226,7 @@ export default function Pos() {
                     {t.status === 'void' ? <Badge tone="danger">Void</Badge> : t.settlement === 'Room' ? <Badge tone="gold">Room {look.roomNo(useHotel.getState().reservations.find((r) => r.id === t.resId)?.roomId)}</Badge> : <Badge>{t.settlement}</Badge>}
                     <span className="num w-20 text-right">{naira(withTaxes(t.net, taxes).total)}</span>
                     {t.status !== 'void' && (
-                      <button
+                      <ActionButton
                         type="button"
                         title="Reprint receipt"
                         aria-label="Reprint receipt"
@@ -238,7 +238,7 @@ export default function Pos() {
                         className="rounded p-1 text-ink-3 hover:bg-sunken hover:text-ink"
                       >
                         <Printer className="size-3.5" />
-                      </button>
+                      </ActionButton>
                     )}
                   </li>
                 ))}
@@ -262,18 +262,18 @@ function SettleModal({ ticketId, due, onClose, onDone }: { ticketId: string; due
   const run = useHotel((s) => s.run)
   const [rows, setRows] = useState<{ method: PayMethod; amount: string }[]>([{ method: 'Card', amount: String(due) }])
   const paid = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0)
-  const settle = async (items: { method: PayMethod; amount: number }[]) => {
+  const { pending: settling, invoke: settle } = usePendingAction(async (items: { method: PayMethod; amount: number }[]) => {
     const r = await run<{ change: number }>('pos.settle', { id: ticketId, payments: items })
     if (!r.ok) return toast.error('Not settled', r.error)
     const t = useHotel.getState().tickets.find((x) => x.id === ticketId)
     toast.success(`Check #${t?.number} settled`, `${naira(due)} · ${items.map((i) => i.method).join(' + ')}${r.change > 0 ? ` · change ${naira(r.change)}` : ''}`)
     onDone(t)
-  }
+  })
   return (
     <Modal open onClose={onClose} size="sm" title={`Settle ${naira(due)}`} description="Walk-in diner, or a guest paying directly. Split across methods if needed.">
       <div className="grid grid-cols-2 gap-2">
         {MANUAL_METHODS.map((m) => (
-          <Button key={m} size="lg" onClick={() => settle([{ method: m, amount: due }])}>
+          <Button key={m} size="lg" disabled={settling} onClick={() => settle([{ method: m, amount: due }])}>
             {m}
           </Button>
         ))}
@@ -297,7 +297,7 @@ function SettleModal({ ticketId, due, onClose, onDone }: { ticketId: string; due
           <button type="button" onClick={() => setRows([...rows, { method: 'Cash', amount: String(Math.max(0, due - paid)) }])} className="text-xs font-medium text-gold-ink hover:underline">
             + Add payment
           </button>
-          <Button variant="primary" disabled={paid < due} onClick={() => settle(rows.filter((r) => Number(r.amount) > 0).map((r) => ({ method: r.method, amount: Number(r.amount) })))}>
+          <Button variant="primary" disabled={settling || paid < due} onClick={() => settle(rows.filter((r) => Number(r.amount) > 0).map((r) => ({ method: r.method, amount: Number(r.amount) })))}>
             Settle {naira(paid)}
           </Button>
         </div>

@@ -10,9 +10,8 @@ export type Role =
   | 'restaurant'
   | 'storekeeper'
   | 'accountant'
-  | 'maintenance'
 
-export const ROLES: Role[] = ['manager', 'frontdesk', 'housekeeping', 'housekeeping_supervisor', 'restaurant', 'storekeeper', 'accountant', 'maintenance']
+export const ROLES: Role[] = ['manager', 'frontdesk', 'housekeeping', 'housekeeping_supervisor', 'restaurant', 'storekeeper', 'accountant']
 
 /** What the client is allowed to know about a staff member. */
 export interface StaffUser {

@@ -4,7 +4,7 @@ import { CalendarClock, CheckCircle2, CreditCard, KeyRound, LogIn, XCircle } fro
 import Image from '@/components/site/hotel-image'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Callout, Checkbox, Field, Input, Select, Spinner, Textarea, cn } from '@/components/ui'
+import { ActionButton, Callout, Checkbox, Field, Input, Select, Spinner, Textarea, cn } from '@/components/ui'
 import { fmtDate, nightsBetween, shift } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
 import { clock, stayTerms } from '@/lib/policies'
@@ -167,7 +167,7 @@ export function GuestPortal() {
           <div className="eyebrow text-gold-ink">Booking {r.code} · {statusLabel}</div>
           <h1 className="mt-2 font-display text-[40px] leading-tight">Hello, {b.guest.firstName}.</h1>
         </div>
-        <button type="button" onClick={async () => { await post('/api/portal/logout', {}); setB(null); setChallenge(''); setCode('') }} className="text-[13px] text-ink-3 hover:text-ink">Not you? Sign out</button>
+        <ActionButton type="button" onClick={async () => { await post('/api/portal/logout', {}); setB(null); setChallenge(''); setCode('') }} className="text-[13px] text-ink-3 hover:text-ink">Not you? Sign out</ActionButton>
       </div>
       {held && <HoldBanner until={b.hold!.until} onExpire={load} className="mt-6" />}
       {b.hold?.expired && <HoldExpired rebookUrl={`/book?in=${r.checkIn}&out=${r.checkOut}&type=${r.typeId}`} className="mt-6" />}

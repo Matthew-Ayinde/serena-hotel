@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { createContext, forwardRef, useContext, type ButtonHTMLAttributes, type ComponentType, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { createContext, forwardRef, useContext, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import type { Tone } from '@/lib/format'
 
 export type { Tone }
@@ -27,13 +27,47 @@ const SIZES: Record<Size, string> = {
   lg: 'h-12 px-5 text-sm',
 }
 
-export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; loading?: boolean }>(
-  function Button({ variant = 'secondary', size = 'md', className, type = 'button', loading, disabled, children, ...props }, ref) {
+// Event handlers are typed as returning void in React, but async handlers
+// still return a promise at runtime. Leave synchronous interactions untouched.
+export function usePendingAction<T>(action: ((value: T) => unknown) | undefined) {
+  const [pending, setPending] = useState(false)
+  const locked = useRef(false)
+  function invoke(value: T) {
+    if (!action || locked.current) return
+    const result = action(value)
+    if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') return
+    locked.current = true
+    setPending(true)
+    return Promise.resolve(result).finally(() => {
+      locked.current = false
+      setPending(false)
+    })
+  }
+  return { pending, invoke }
+}
+
+type ActionProps = ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }
+
+export const ActionButton = forwardRef<HTMLButtonElement, ActionProps>(
+  function ActionButton({ type = 'button', loading, disabled, onClick, children, className, ...props }, ref) {
+    const { pending, invoke } = usePendingAction(onClick)
+    const busy = loading || pending
     return (
-      <button
+      <button {...props} ref={ref} type={type} disabled={disabled || busy}
+        className={cn(className, busy && '[&>svg]:hidden')}
+        aria-busy={busy || props['aria-busy']} onClick={onClick ? invoke : undefined}>
+        {busy && <span className="inline-block size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden />}
+        {children}
+      </button>
+    )
+  },
+)
+
+export const Button = forwardRef<HTMLButtonElement, ActionProps & { variant?: Variant; size?: Size }>(
+  function Button({ variant = 'secondary', size = 'md', className, ...props }, ref) {
+    return (
+      <ActionButton
         ref={ref}
-        type={type}
-        disabled={disabled || loading}
         className={cn(
           'inline-flex select-none items-center justify-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap transition-[background-color,color,opacity,transform] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:pointer-events-none disabled:opacity-50',
           VARIANTS[variant],
@@ -41,10 +75,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
           className,
         )}
         {...props}
-      >
-        {loading && <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden />}
-        {children}
-      </button>
+      />
     )
   },
 )
@@ -197,9 +228,12 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   )
 })
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...props }, ref) {
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, onChange, disabled, value, ...props }, ref) {
+  const { pending, invoke } = usePendingAction(onChange)
   return (
-    <select ref={ref} className={cn(control, 'h-9 pr-8', !hasW(className) && 'w-full', className)} {...props}>
+    <select ref={ref} disabled={disabled || pending} aria-busy={pending} onChange={onChange ? invoke : undefined}
+      value={pending ? '__saving' : value} className={cn(control, 'h-9 pr-8', !hasW(className) && 'w-full', className)} {...props}>
+      {pending && <option value="__saving">Saving…</option>}
       {children}
     </select>
   )
@@ -219,10 +253,21 @@ export function Field({ label, hint, error, className, children }: { label: Reac
   )
 }
 
+export function CheckInput({ onChange, disabled, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  const { pending, invoke } = usePendingAction(onChange)
+  return (
+    <span className="relative inline-flex shrink-0">
+      <input {...props} type="checkbox" disabled={disabled || pending} aria-busy={pending} onChange={invoke}
+        className={cn(props.className, pending && 'opacity-0')} />
+      {pending && <Spinner className="absolute inset-0 m-auto" />}
+    </span>
+  )
+}
+
 export function Checkbox({ checked, onChange, label, sub, className, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; sub?: ReactNode; className?: string; disabled?: boolean }) {
   return (
     <label className={cn('flex cursor-pointer items-start gap-2.5 text-[13px]', disabled && 'cursor-not-allowed opacity-60', className)}>
-      <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--gold)]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <CheckInput className="mt-0.5 size-4 shrink-0 accent-[var(--gold)]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>
         {label}
         {sub && <span className="mt-0.5 block text-xs text-ink-3">{sub}</span>}
@@ -232,17 +277,19 @@ export function Checkbox({ checked, onChange, label, sub, className, disabled }:
 }
 
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  const { pending, invoke } = usePendingAction(onChange)
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
+      disabled={disabled || pending}
+      aria-busy={pending}
+      onClick={() => invoke(!checked)}
       className={cn('relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50', checked ? 'bg-gold' : 'bg-line-strong')}
     >
-      <span className={cn('inline-block size-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-5.5' : 'translate-x-0.5')} />
+      {pending ? <Spinner className="mx-auto" /> : <span className={cn('inline-block size-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-5.5' : 'translate-x-0.5')} />}
     </button>
   )
 }

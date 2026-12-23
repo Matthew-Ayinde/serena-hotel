@@ -5,12 +5,12 @@ import { BedDoubleIcon, Camera, Check, CircleCheckIcon, Clock, GlassWater, Packa
 import { useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
-import { Badge, Button, Checkbox, EmptyState, Field, Input, Panel, PageHeader, Segmented, Select, Textarea, cn } from '@/components/ui'
+import { Badge, Button, Checkbox, EmptyState, Field, Input, Panel, PageHeader, Segmented, Select, Spinner, Textarea, cn, usePendingAction } from '@/components/ui'
 import { fmtDateTime, fmtTime } from '@/lib/dates'
 import { INSPECTION_CHECKLIST } from '@/lib/defaults'
 import { naira } from '@/lib/format'
 import { occupants, roomState } from '@/lib/rooms'
-import { canManageHousekeeping } from '@/lib/permissions'
+import { canManageHousekeeping, SUPERVISOR_TEAMS } from '@/lib/permissions'
 import type { LostItem, Role, Task } from '@/lib/types'
 import { useLookups, useNow, useQuery, useSortedRooms, useToday, useUser } from '@/lib/client/hooks'
 import { compressImage, useHotel } from '@/lib/client/store'
@@ -32,7 +32,7 @@ export default function Housekeeping() {
   useNow(30_000)
   const initial = params.get('view')
   const [view, setView] = useState<View>(initial === 'rooms' || initial === 'lost' || initial === 'requests' ? initial : 'all')
-  const pending = useHotel(s => s.requests.filter(q => q.dept === 'Housekeeping' && q.status !== 'resolved').length)
+  const pending = useHotel(s => s.requests.filter(q => (SUPERVISOR_TEAMS.some(team => team === q.dept)) && q.status !== 'resolved').length)
   const [fault, setFault] = useState<string | null>(null)
   const [inspect, setInspect] = useState<Task | null>(null)
   const [assign, setAssign] = useState(false)
@@ -239,6 +239,16 @@ function RoomsView({ onFault, onMinibar }: { onFault: (id: string) => void; onMi
 
 const ISSUES = ['AC not cooling', 'Leaking tap or shower', 'TV not working', 'Light bulb out', 'Door lock fault', 'Blocked drain', 'Other']
 
+function usePhotoPreparation(attach: (image: string) => void) {
+  return usePendingAction(async (file: File) => {
+    try {
+      attach(await compressImage(file, 1200, 0.75))
+    } catch {
+      toast.error('Photo not attached', 'Try another image.')
+    }
+  })
+}
+
 export function FaultModal({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const run = useHotel((s) => s.run)
   const look = useLookups()
@@ -248,6 +258,7 @@ export function FaultModal({ roomId, onClose }: { roomId: string; onClose: () =>
   const [block, setBlock] = useState(false)
   const [urgent, setUrgent] = useState(false)
   const [photo, setPhoto] = useState<string>()
+  const { pending: processing, invoke: prepare } = usePhotoPreparation(setPhoto)
   const [busy, setBusy] = useState(false)
   return (
     <Modal
@@ -262,7 +273,7 @@ export function FaultModal({ roomId, onClose }: { roomId: string; onClose: () =>
           <Button
             variant="primary"
             loading={busy}
-            disabled={issue === 'Other' && other.trim().length < 3}
+            disabled={processing || (issue === 'Other' && other.trim().length < 3)}
             onClick={async () => {
               setBusy(true)
               const r = await run('maintenance.report', { roomId, issue: issue === 'Other' ? other.trim() : issue, blocksRoom: block, priority: urgent || block ? 'urgent' : 'normal', photo })
@@ -291,8 +302,8 @@ export function FaultModal({ roomId, onClose }: { roomId: string; onClose: () =>
           </Field>
         )}
         <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
-          <Camera className="size-4" /> {photo ? 'Photo attached' : 'Add a photo (optional)'}
-          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={async (e) => e.target.files?.[0] && setPhoto(await compressImage(e.target.files[0], 1200, 0.75))} />
+          {processing ? <Spinner /> : <Camera className="size-4" />} {photo ? 'Photo attached' : 'Add a photo (optional)'}
+          <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={processing || busy} onChange={e => e.target.files?.[0] && prepare(e.target.files[0])} />
         </label>
         <Checkbox checked={block} onChange={setBlock} label="Block room from sale (out of order)" />
         <Checkbox checked={urgent} onChange={setUrgent} label="Urgent" />
@@ -307,6 +318,7 @@ function InspectModal({ task, onClose }: { task: Task; onClose: () => void }) {
   const look = useLookups()
   const [list, setList] = useState(task.checklist ?? INSPECTION_CHECKLIST.map((item) => ({ item, done: false })))
   const [photos, setPhotos] = useState<string[]>([])
+  const { pending: processing, invoke: prepare } = usePhotoPreparation(image => setPhotos(current => [...current, image]))
   const [busy, setBusy] = useState(false)
   const all = list.every((c) => c.done)
   return (
@@ -322,7 +334,7 @@ function InspectModal({ task, onClose }: { task: Task; onClose: () => void }) {
           <Button
             variant="primary"
             loading={busy}
-            disabled={!all}
+            disabled={processing || !all}
             onClick={async () => {
               setBusy(true)
               const r = await run('task.complete', { id: task.id, checklist: list, photos })
@@ -351,8 +363,8 @@ function InspectModal({ task, onClose }: { task: Task; onClose: () => void }) {
         ))}
         {photos.length < 4 && (
           <label className="flex size-14 cursor-pointer items-center justify-center rounded-md border border-dashed border-line-strong text-ink-3 hover:bg-sunken">
-            <Camera className="size-4" />
-            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={async (e) => e.target.files?.[0] && setPhotos([...photos, await compressImage(e.target.files[0], 1200, 0.75)])} />
+            {processing ? <Spinner /> : <Camera className="size-4" />}
+            <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={processing || busy} onChange={e => e.target.files?.[0] && prepare(e.target.files[0])} />
           </label>
         )}
       </div>
@@ -489,7 +501,7 @@ function LostFound() {
                 </div>
               </div>
               {l.status === 'held' ? (
-                <Button size="sm" onClick={() => { const name = prompt('Returned to (guest name)'); if (name) save(l.id, { item: l.item, location: l.location, status: 'returned', guestName: name }) }}>
+                <Button size="sm" onClick={() => { const name = prompt('Returned to (guest name)'); if (name) return save(l.id, { item: l.item, location: l.location, status: 'returned', guestName: name }) }}>
                   Mark returned
                 </Button>
               ) : (

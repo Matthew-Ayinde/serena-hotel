@@ -3,9 +3,9 @@
 import { ArrowLeft, Ban, BedDoubleIcon, Crown, Download, GitMerge, GlobeIcon, HeartIcon, HistoryIcon, MessageSquareIcon, MoonIcon, Pencil, PhoneIcon, Plus, ShieldCheck, ShieldCheckIcon, Star, StickyNoteIcon, Trash2, TriangleAlert, WalletIcon, X } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Modal } from '@/components/modal'
-import { Avatar, Badge, Button, Callout, Checkbox, EmptyState, Field, Input, KeyValue, Panel, Stat, StatGrid, Table, Td, Textarea, Th, cn } from '@/components/ui'
+import { ActionButton, Avatar, Badge, Button, Callout, Checkbox, EmptyState, Field, Input, KeyValue, Panel, Stat, StatGrid, Table, Td, Textarea, Th, cn } from '@/components/ui'
 import { fmtDate, nightsBetween } from '@/lib/dates'
 import { naira, nairaCompact, plural } from '@/lib/format'
 import { guestStats, loyaltyTier } from '@/lib/guests'
@@ -31,6 +31,7 @@ export function GuestProfile() {
   const router = useRouter()
   const [modal, setModal] = useState<null | 'edit' | 'blacklist' | 'merge' | 'erase'>(null)
   const [drawer, setDrawer] = useState<string | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
   const [pref, setPref] = useState('')
   const [notes, setNotes] = useState<string | null>(null)
 
@@ -56,11 +57,11 @@ export function GuestProfile() {
     return true
   }
   const prefs = g.preferences
-  const addPref = () => {
+  const addPref = async () => {
     const v = pref.trim()
     if (!v || prefs.includes(v)) return setPref('')
-    save('guest.update', { id: g.id, patch: { preferences: [...prefs, v] } }, ['Preference added', v])
-    setPref('')
+    const saved = await save('guest.update', { id: g.id, patch: { preferences: [...prefs, v] } }, ['Preference added', v])
+    if (saved) setPref(current => current === pref ? '' : current)
   }
 
   return (
@@ -220,9 +221,9 @@ export function GuestProfile() {
                   <span key={p} className="inline-flex items-center gap-1 rounded-md bg-sunken py-0.5 pr-1 pl-2 text-xs ring-1 ring-line">
                     {p}
                     {!g.anonymised && (
-                      <button type="button" aria-label={`Remove ${p}`} onClick={() => save('guest.update', { id: g.id, patch: { preferences: prefs.filter((x) => x !== p) } }, ['Preference removed'])} className="rounded p-0.5 text-ink-3 hover:text-ink">
+                      <ActionButton type="button" aria-label={`Remove ${p}`} onClick={() => save('guest.update', { id: g.id, patch: { preferences: prefs.filter((x) => x !== p) } }, ['Preference removed'])} className="rounded p-0.5 text-ink-3 hover:text-ink">
                         <X className="size-3" />
-                      </button>
+                      </ActionButton>
                     )}
                   </span>
                 ))
@@ -232,8 +233,8 @@ export function GuestProfile() {
             </div>
             {!g.anonymised && (
               <div className="mt-3 flex gap-2">
-                <Input value={pref} onChange={(e) => setPref(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addPref()} placeholder="e.g. Feather-free pillows" />
-                <Button aria-label="Add preference" onClick={addPref}>
+                <Input value={pref} onChange={(e) => setPref(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addButton.current?.click()} placeholder="e.g. Feather-free pillows" />
+                <Button ref={addButton} aria-label="Add preference" onClick={addPref}>
                   <Plus className="size-4" />
                 </Button>
               </div>

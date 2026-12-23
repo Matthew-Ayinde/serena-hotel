@@ -99,3 +99,35 @@ test.each(['manager', 'housekeeping_supervisor'] as const)('%s can clean and ins
   expect(records.tasks.assignee).toBe(ctx.user.id)
   expect(records.rooms.hk).toBe('inspected')
 })
+
+test('supervisors can manage maintenance even with old permissions, attendants cannot', () => {
+  expect(ROLES).not.toContain('maintenance')
+  for (const role of ['housekeeping_supervisor', 'housekeeping'] as const) {
+    const { ctx } = context(role)
+    ctx.settings.permissions.maintenance = ['frontdesk', 'housekeeping']
+    for (const command of [ops['maintenance.report'], ops['maintenance.update'], ops['preventive.done'], ops['room.returnToService']]) {
+      expect(allowed(ctx, command)).toBe(role === 'housekeeping_supervisor')
+    }
+  }
+})
+
+test('only active supervisors and managers can be assigned repairs', async () => {
+  const { ctx, records } = context()
+  Object.assign(records, { maintenance: { id: 'fault', issue: 'Leak' } })
+  const assign = () => ops['maintenance.update'].run(ctx, { id: 'fault', assignee: 'worker' })
+  await expect(assign()).rejects.toThrow(/active supervisor/)
+  records.staff.role = 'housekeeping_supervisor'
+  await expect(assign()).resolves.toBeUndefined()
+  records.staff.active = false
+  await expect(assign()).rejects.toThrow(/active supervisor/)
+})
+
+test('a supervisor can resolve a maintenance request but cannot take over another team’s request', async () => {
+  const { ctx, records } = context()
+  const data = { guestName: 'Guest', kind: 'Request', text: 'Leaky tap', dept: 'Maintenance', priority: 'normal', status: 'resolved' }
+  const resolve = () => business['entity.save'].run(ctx, { entity: 'request', id: 'r', data })
+  records.requests.dept = 'Maintenance'
+  await expect(resolve()).resolves.toEqual({ id: 'r' })
+  records.requests.dept = 'Restaurant'
+  await expect(resolve()).rejects.toThrow(/original team/)
+})

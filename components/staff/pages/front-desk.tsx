@@ -8,6 +8,7 @@ import { Modal } from '@/components/modal'
 import { Badge, Button, EmptyState, Field, Input, Panel, PageHeader, Select, Stat, StatGrid, Table, Tabs, Td, Textarea, Th, cn, toneBg } from '@/components/ui'
 import { fmtDate, fmtDateTime, fmtTime, nightsBetween } from '@/lib/dates'
 import { naira, plural } from '@/lib/format'
+import { SUPERVISOR_TEAMS } from '@/lib/permissions'
 import { stayQuote } from '@/lib/pricing'
 import { ROOM_STATE_META, isReady, occupants, roomState } from '@/lib/rooms'
 import type { GuestRequest, Handover, Reservation } from '@/lib/types'
@@ -405,7 +406,7 @@ export function Requests({ housekeeping = false }: { housekeeping?: boolean }) {
   const look = useLookups()
   const [form, setForm] = useState<null | Partial<GuestRequest>>(null)
   const manager = useHotel(s => s.user?.role === 'manager')
-  const sorted = requests.filter(q => !housekeeping || q.dept === 'Housekeeping').sort((a, b) => (a.status === 'resolved' ? 1 : 0) - (b.status === 'resolved' ? 1 : 0) || (a.priority === 'high' ? -1 : 0) - (b.priority === 'high' ? -1 : 0) || b.createdAt.localeCompare(a.createdAt))
+  const sorted = requests.filter(q => !housekeeping || SUPERVISOR_TEAMS.some(team => team === q.dept)).sort((a, b) => (a.status === 'resolved' ? 1 : 0) - (b.status === 'resolved' ? 1 : 0) || (a.priority === 'high' ? -1 : 0) - (b.priority === 'high' ? -1 : 0) || b.createdAt.localeCompare(a.createdAt))
   const save = async () => {
     if (!form) return
     const res = inHouse.find((r) => r.id === form.resId)
@@ -499,8 +500,8 @@ export function Requests({ housekeeping = false }: { housekeeping?: boolean }) {
               </Select>
             </Field>
             <Field label="Team">
-              <Select disabled={housekeeping || !!form.id} value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value as GuestRequest['dept'] })}>
-                {['Front desk', 'Housekeeping', 'Maintenance', 'Restaurant', 'Concierge'].map((d) => (
+              <Select disabled={!!form.id} value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value as GuestRequest['dept'] })}>
+                {(housekeeping ? SUPERVISOR_TEAMS : ['Front desk', 'Housekeeping', 'Maintenance', 'Restaurant', 'Concierge']).map((d) => (
                   <option key={d}>{d}</option>
                 ))}
               </Select>

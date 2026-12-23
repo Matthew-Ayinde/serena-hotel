@@ -1,5 +1,6 @@
 import { MANUAL_METHODS } from '@/lib/types'
 import 'server-only'
+import { checkMaintenanceAssignee } from './housekeeping'
 import { z } from 'zod'
 import { fmtDate, nowISO } from '../../dates'
 import { naira, plural } from '../../format'
@@ -9,7 +10,7 @@ import { STORES } from '../../types'
 import { newId } from '../db'
 import { env } from '../env'
 import { emails, sendMail } from '../mailer'
-import { canAccess, canManageHousekeeping } from '../../permissions'
+import { canAccess, canManageHousekeeping, SUPERVISOR_TEAMS } from '../../permissions'
 import type { MenuItem } from '../../types'
 import { def, fail, getRes, mustGet, isoDate } from './context'
 
@@ -94,13 +95,16 @@ export const businessCommands = {
       const parsed = e.schema.safeParse(data)
       if (!parsed.success) fail(`Check the form: ${parsed.error.issues[0]?.path.join('.')} ${parsed.error.issues[0]?.message}`)
       const clean = parsed.data as Record<string, unknown>
+      if (entity === 'preventive' && clean.assignee) await checkMaintenanceAssignee(ctx, String(clean.assignee))
       if (entity === 'request') {
         const before = id ? await mustGet<{ dept: string }>(ctx, 'requests', id, 'Request') : null
         const supervisor = ctx.user.role === 'housekeeping_supervisor'
         if (before?.dept === 'Housekeeping' || clean.dept === 'Housekeeping') {
           if (!canManageHousekeeping(ctx.user.role) && (id || clean.status !== 'open' || clean.resolution)) fail('Only housekeeping supervisors and managers can manage this request.')
         }
-        if (supervisor && (clean.dept !== 'Housekeeping' || (before && before.dept !== 'Housekeeping'))) fail('Choose a housekeeping request.')
+        if (supervisor && (!SUPERVISOR_TEAMS.some(team => team === clean.dept) || (before && before.dept !== clean.dept))) {
+          fail('Choose a housekeeping or maintenance request and keep its original team.')
+        }
       }
       if (entity === 'menu' && !canAccess(ctx.settings.permissions, ctx.user.role, '/staff/inventory')) {
         const before = id ? await mustGet<MenuItem>(ctx, 'menu', id, 'Menu item') : null
@@ -143,7 +147,9 @@ export const businessCommands = {
       if (ctx.user.role !== 'manager' && !['request', 'waitlist', 'lostFound'].includes(entity)) fail('Only a manager can delete records.')
       const doc = await mustGet<Record<string, unknown>>(ctx, e.coll, id, e.label)
       if (!e.screens.some(s => canAccess(ctx.settings.permissions, ctx.user.role, '/staff/' + s))) fail('Not available for your role.')
-      if (entity === 'request' && ctx.user.role !== 'manager' && (doc.dept === 'Housekeeping') !== (ctx.user.role === 'housekeeping_supervisor')) {
+      if (entity === 'request' && ctx.user.role !== 'manager' && (ctx.user.role === 'housekeeping_supervisor'
+        ? !SUPERVISOR_TEAMS.some(team => team === doc.dept)
+        : doc.dept === 'Housekeeping')) {
         fail('Only the responsible team can delete this request.')
       }
       await ctx.tx.remove(e.coll, id)

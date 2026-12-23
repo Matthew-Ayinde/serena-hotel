@@ -1,7 +1,7 @@
 import { MANUAL_METHODS } from '@/lib/types'
 import 'server-only'
 import { canManageHousekeeping } from '../../permissions'
-import { queueTurnover } from './housekeeping'
+import { checkMaintenanceAssignee, queueTurnover } from './housekeeping'
 import { z } from 'zod'
 import { lagosTime, nowISO } from '../../dates'
 import { INSPECTION_CHECKLIST } from '../../defaults'
@@ -174,7 +174,9 @@ export const operationsCommands = {
     schema: z.object({ id: z.string(), status: z.enum(['open', 'in_progress', 'resolved']).optional(), assignee: z.string().optional(), priority: z.enum(['low', 'normal', 'urgent']).optional(), resolution: z.string().max(300).optional() }),
     async run(ctx, { id, ...p }) {
       const t = await mustGet<MaintenanceTicket>(ctx, 'maintenance', id, 'Ticket')
+      if (p.assignee) await checkMaintenanceAssignee(ctx, p.assignee)
       const set: Partial<MaintenanceTicket> = { ...p }
+      if (p.assignee === '') delete set.assignee
       if (p.status === 'resolved') {
         set.resolvedAt = nowISO()
         if (t.blocksRoom && t.roomId) {
@@ -186,14 +188,14 @@ export const operationsCommands = {
           }
         }
       }
-      await ctx.tx.set('maintenance', id, set)
+      await ctx.tx.set('maintenance', id, set, p.assignee === '' ? ['assignee'] : undefined)
       ctx.log('Maintenance', 'Ticket updated', `${t.issue} · ${p.status ?? 'details changed'}${p.resolution ? ` · ${p.resolution}` : ''}`)
     },
   }),
 
   'room.returnToService': def({
     screens: ['maintenance'],
-    roles: ['manager', 'maintenance'],
+    roles: ['manager', 'housekeeping_supervisor'],
     schema: z.object({ roomId: z.string() }),
     async run(ctx, { roomId }) {
       const room = await mustGet<Room>(ctx, 'rooms', roomId, 'Room')
