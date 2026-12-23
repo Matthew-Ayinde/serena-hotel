@@ -18,6 +18,7 @@ import { homeFor, ROLE_LABEL } from '@/lib/permissions'
 import { searchHelp } from '@/lib/help'
 import { guideIcon } from './help/help-kit'
 import { HelpProvider, helpHref, useHelp } from './help/help-panel'
+import { DepartureReminders } from './departure-reminders'
 import { DayClose, OfflineReview } from './day-close'
 import { NAV_GROUPS, isActive, navFor } from './nav'
 
@@ -575,6 +576,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
             <div className="flex min-h-full flex-1 flex-col bg-canvas lg:rounded-[18px] lg:shadow-sheet">
               <Topbar onMenu={() => setDrawer(true)} onSearch={() => setPalette(true)} />
+              {!user.mustChangePassword && (user.role === 'manager' || user.role === 'frontdesk') && can('/staff/front-desk') && <DepartureReminders />}
               <OfflineReview target={target} />
               <main className="w-full flex-1 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">{can(pathname) ? children : <NotAllowed />}</main>
             </div>

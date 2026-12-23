@@ -329,9 +329,13 @@ export const reservationCommands = {
       ratePlan: z.string().optional(),
       rate: z.number().int().positive().optional(),
       checkOut: isoDate.optional(),
+      expectedCheckOut: isoDate.optional(),
     }),
-    async run(ctx, { id, ...patch }) {
+    async run(ctx, { id, expectedCheckOut, ...patch }) {
       const res = await getRes(ctx, id)
+      if (expectedCheckOut && (res.status !== 'checked_in' || res.checkOut !== expectedCheckOut || !patch.checkOut || patch.checkOut <= ctx.today || patch.checkOut <= expectedCheckOut)) {
+        fail('The stay changed or the new date is not later. Review the current departure before extending.')
+      }
       if (res.status !== 'confirmed' && res.status !== 'checked_in') fail('Closed reservations cannot be changed.')
       const set: Partial<Reservation> = {}
       const changed: string[] = []

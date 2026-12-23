@@ -3,8 +3,8 @@
 import { MANUAL_METHODS } from '@/lib/types'
 import { ArrowLeft, ArrowRightLeft, Ban, BookOpenIcon, ClipboardListIcon, FileText, Gift, Info, Link2, LogOut, Mail, Percent, Plus, Printer, UserRoundIcon, Wallet, X } from 'lucide-react'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
 import { Monogram } from '@/components/brand'
 import { Modal } from '@/components/modal'
 import { CardDetails } from './card-details'
@@ -48,6 +48,14 @@ export function FolioView() {
   const taxes = useTaxes()
   const pending = usePendingRoomCharge(data.res)
   const [modal, setModal] = useState<null | 'charge' | 'pay' | 'checkout' | 'invoice' | 'discount' | 'link' | 'transfer'>(null)
+  const action = useSearchParams().get('action')
+  useEffect(() => {
+    if (action !== 'checkout' || data.loading) return
+    if (data.res?.status === 'checked_in') setModal('checkout')
+    const url = new URL(window.location.href)
+    url.searchParams.delete('action')
+    window.history.replaceState(null, '', url)
+  }, [action, data.loading, data.res?.status, id])
   const [voiding, setVoiding] = useState<Charge | null>(null)
   const [moving, setMoving] = useState<Charge | null>(null)
   const [justCheckedOut, setJustCheckedOut] = useState(false)
@@ -253,7 +261,7 @@ export function FolioView() {
       {modal === 'pay' && <PaymentModal res={res} due={Math.max(projected, 0)} onClose={() => setModal(null)} />}
       {modal === 'discount' && <DiscountModal resId={res.id} onClose={() => setModal(null)} />}
       {modal === 'link' && <PaymentLinkModal resId={res.id} suggested={Math.max(projected, 0)} onClose={() => setModal(null)} />}
-      {modal === 'checkout' && <CheckoutModal res={res} guest={guest} room={room} due={projected} pendingNights={pending.nights.length} onClose={() => setModal(null)} onPay={() => setModal('pay')} onDone={() => { setJustCheckedOut(true); setModal('invoice') }} />}
+      {modal === 'checkout' && inHouse && <CheckoutModal res={res} guest={guest} room={room} due={projected} pendingNights={pending.nights.length} onClose={() => setModal(null)} onPay={() => setModal('pay')} onDone={() => { setJustCheckedOut(true); setModal('invoice') }} />}
       {modal === 'invoice' && <InvoiceModal res={res} guest={guest} room={room} charges={charges} payments={payments} onClose={() => { setModal(null); if (justCheckedOut) router.push('/staff/front-desk') }} />}
       {voiding && <VoidModal charge={voiding} onClose={() => setVoiding(null)} />}
       {moving && <TransferModal charge={moving} onClose={() => setMoving(null)} />}

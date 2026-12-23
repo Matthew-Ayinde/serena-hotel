@@ -237,7 +237,7 @@ export default function FrontDesk() {
                               {r.invoiceNo} · out at {r.checkedOutAt ? fmtTime(r.checkedOutAt) : '—'}
                             </span>
                           ) : (
-                            <Link href={`/staff/folio/${r.id}`}>
+                            <Link href={`/staff/folio/${r.id}?action=checkout`}>
                               <Button size="sm" variant="primary">
                                 Check out →
                               </Button>

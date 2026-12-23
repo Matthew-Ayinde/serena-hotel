@@ -403,7 +403,8 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     summary: 'The front office workspace for the day: arrivals to check in, departures to check out, guests in house, room readiness, guest requests and daily notes.',
     layout: [
       { name: 'Arrivals', body: 'Today’s expected guests with room, balance due on arrival and a Check in button.' },
-      { name: 'Departures', body: 'Guests leaving today, with balance and a Folio button to settle and check out.' },
+      { name: 'Departures', body: 'Guests leaving today and overdue departures. Choose Check out to review the bill and confirm departure.' },
+      { name: 'Checkout reminders', body: 'Front desk and management see departures when the day opens, at 9 a.m., an hour before checkout, at checkout and while overdue. Open the reminder to check out a guest, extend a stay or view a bill. The checkout time comes from Settings.' },
       { name: 'In house', body: 'Everyone staying tonight. Click a guest to open their folio.' },
       { name: 'Room status', body: 'Every room by floor: clean, dirty, inspected, occupied or out of order.' },
       { name: 'Requests', body: 'Guest requests and complaints, routed to the right team and tracked until resolved.' },
@@ -434,7 +435,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         title: 'Check out a guest',
         when: 'On the departure day',
         steps: [
-          'On **Departures**, click **Folio** next to the guest',
+          'On **Departures**, click **Check out** next to the guest',
           'Check every charge with the guest. Add anything missing with **Add charge**',
           'Click **Take payment** and settle the balance. You can split it across methods',
           'When the balance reads **Paid in full**, click **Check out**',
