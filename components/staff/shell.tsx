@@ -1,15 +1,16 @@
 'use client'
 
 import {
-  ArrowUpRight, BedDouble, CalendarDays, ChevronRight, CircleHelp, CornerDownLeft, LifeBuoy, LogOut, Menu, MoonStar, PanelLeftClose, PanelLeftOpen, Search,
+  ArrowUpRight, BedDouble, CalendarDays, ChevronRight, CircleHelp, LifeBuoy, LogOut, Menu, MoonStar, PanelLeftClose, PanelLeftOpen, Search,
   ShieldAlert, WifiOff, X,
 } from 'lucide-react'
+import { pageHits, SearchDialog, usePageShortcut, type Hit } from '@/components/page-search'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Monogram } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme'
-import { ActionButton, Avatar, Button, PageIconContext, cn, type IconType } from '@/components/ui'
+import { ActionButton, Avatar, Button, PageIconContext, cn } from '@/components/ui'
 import { businessDateAt, fmtDate, lagosTime } from '@/lib/dates'
 import { useCan, useFrontDeskLists, useHotelProfile, useLookups, useNow, useToday } from '@/lib/client/hooks'
 import { startLiveSync } from '@/lib/client/realtime'
@@ -205,36 +206,24 @@ function Sidebar({ collapsed, onToggle, onNavigate, onSearch }: { collapsed?: bo
 
 /* ── Command palette ──────────────────────────────────────────────────────── */
 
-type Hit = { key: string; label: string; sub: string; href: string; icon: IconType; section: string }
-
 function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('')
-  const [index, setIndex] = useState(0)
   const reservations = useHotel((s) => s.reservations)
   const rooms = useHotel((s) => s.rooms)
   const look = useLookups()
   const can = useCan()
-  const router = useRouter()
-  const input = useRef<HTMLInputElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    setQ('')
-    setIndex(0)
-    const t = setTimeout(() => input.current?.focus(), 10)
-    return () => clearTimeout(t)
-  }, [open])
-
   const hits = useMemo(() => {
     const t = q.trim().toLowerCase()
     const out: Hit[] = []
     for (const g of NAV_GROUPS)
       for (const i of g.items) {
         if (!can(i.href)) continue
-        if (!t || i.label.toLowerCase().includes(t) || i.keywords?.includes(t)) out.push({ key: i.href, label: i.label, sub: g.label, href: i.href, icon: i.icon, section: 'Go to' })
+        if (!t || i.href.startsWith(t) || i.label.toLowerCase().includes(t) || i.keywords?.includes(t)) out.push({ key: i.href, label: i.label, sub: g.label, href: i.href, icon: i.icon, section: 'Go to' })
       }
-    if (!t || 'help guides how tutorial'.includes(t) || t.startsWith('how')) out.push({ key: 'help', label: 'Help & guides', sub: 'Support', href: '/staff/help', icon: LifeBuoy, section: 'Go to' })
+    if ('/staff/account'.startsWith(t) || 'my account'.includes(t)) out.push({ key: 'account', label: 'My account', sub: 'You', href: '/staff/account', icon: ArrowUpRight, section: 'Go to' })
+    if ('/staff/help'.startsWith(t) || 'help guides how tutorial'.includes(t) || t.startsWith('how')) out.push({ key: 'help', label: 'Help & guides', sub: 'Support', href: '/staff/help', icon: LifeBuoy, section: 'Go to' })
+    out.push(...pageHits(t, true))
+    if (t.startsWith('/')) return out.sort((a, b) => Number(b.href === t) - Number(a.href === t))
     if (t.length >= 2) {
       for (const room of rooms) {
         if (!room.number.startsWith(t) || (!can('/staff/housekeeping') && !can('/staff/front-desk') && !can('/staff/folio'))) continue
@@ -258,82 +247,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     return out
   }, [q, reservations, rooms, look, can])
 
-  useEffect(() => setIndex(0), [q])
-  useEffect(() => {
-    list.current?.querySelector<HTMLElement>(`[data-i="${index}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [index])
-
-  if (!open) return null
-  const go = (h: Hit | undefined) => {
-    if (!h) return
-    router.push(h.href)
-    onClose()
-  }
-  let lastSection = ''
-  return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal aria-label="Search">
-      <div className="absolute inset-0 bg-noir/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
-      <div className="animate-palette relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
-        <div className="flex items-center gap-3 border-b border-line px-4">
-          <Search className="size-4 shrink-0 text-ink-3" />
-          <input
-            ref={input}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault()
-                setIndex((i) => Math.min(i + 1, hits.length - 1))
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault()
-                setIndex((i) => Math.max(i - 1, 0))
-              } else if (e.key === 'Enter') {
-                e.preventDefault()
-                go(hits[index])
-              } else if (e.key === 'Escape') onClose()
-            }}
-            placeholder="Search guests, bookings, rooms, screens or help"
-            aria-label="Search"
-            className="h-13 flex-1 bg-transparent text-[14px] placeholder:text-ink-3 focus:outline-none"
-          />
-          <kbd className="rounded-md border border-line px-1.5 font-mono text-[10px] text-ink-3">Esc</kbd>
-        </div>
-        <div ref={list} className="scroll-thin max-h-[52vh] overflow-y-auto p-2">
-          {hits.length === 0 && <div className="px-3 py-10 text-center text-[13px] text-ink-3">Nothing matches “{q}”.</div>}
-          {hits.map((h, i) => {
-            const header = h.section !== lastSection ? (lastSection = h.section) : null
-            const Icon = h.icon
-            return (
-              <div key={h.key}>
-                {header && <div className="px-3 pt-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.16em] text-ink-3 uppercase">{header}</div>}
-                <button
-                  type="button"
-                  data-i={i}
-                  onMouseMove={() => setIndex(i)}
-                  onClick={() => go(h)}
-                  className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors', i === index ? 'bg-sunken' : '')}
-                >
-                  <span className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded-lg', i === index ? 'bg-gold-soft text-gold-ink' : 'bg-sunken text-ink-3')}>
-                    <Icon className="size-4" strokeWidth={1.8} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">{h.label}</span>
-                    <span className="block truncate text-xs text-ink-3">{h.sub}</span>
-                  </span>
-                  {i === index ? <CornerDownLeft className="size-3.5 shrink-0 text-ink-3" /> : <ChevronRight className="size-3.5 shrink-0 text-ink-3/60" />}
-                </button>
-              </div>
-            )
-          })}
-        </div>
-        <div className="flex items-center gap-4 border-t border-line bg-sunken/60 px-4 py-2 text-[11px] text-ink-3">
-          <span><kbd className="font-mono">↑↓</kbd> to move</span>
-          <span><kbd className="font-mono">↵</kbd> to open</span>
-          <span className="ml-auto">Rooms need 2+ digits</span>
-        </div>
-      </div>
-    </div>
-  )
+  return open ? <SearchDialog staff q={q} setQ={setQ} hits={hits} onClose={onClose} /> : null
 }
 
 /* ── Top bar ──────────────────────────────────────────────────────────────── */
@@ -471,7 +385,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const router = useRouter()
   const can = useCan()
   const [drawer, setDrawer] = useState(false)
-  const [palette, setPalette] = useState(false)
+  const [palette, setPalette] = usePageShortcut()
   const [collapsed, setCollapsed] = useState(false)
 
   useEffect(() => {
@@ -508,17 +422,6 @@ export function StaffShell({ children }: { children: ReactNode }) {
     setDrawer(false)
     setPalette(false)
   }, [pathname])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setPalette((p) => !p)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
   // Idle sign-out on shared machines.
   useEffect(() => {

@@ -1,4 +1,5 @@
 'use client'
+import { PageSearch } from '@/components/page-search'
 import { InstallApp } from '@/components/install-app'
 
 import { ArrowLeft, ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react'
@@ -47,7 +48,8 @@ function Frame({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="relative flex flex-col justify-center px-5 py-10 sm:px-12">
-        <div className="absolute top-4 right-4">
+        <div className="absolute top-4 right-4 flex items-center gap-2">
+          <PageSearch showButton />
           <ThemeToggle className="text-ink" />
         </div>
         <div className="mx-auto w-full max-w-sm">
