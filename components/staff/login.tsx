@@ -1,4 +1,5 @@
 'use client'
+import { InstallApp } from '@/components/install-app'
 
 import { ArrowLeft, ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
@@ -242,6 +243,9 @@ export function LoginScreen() {
           </button>
         )}
       </form>
+      <div className="mt-5 flex items-center justify-between text-ink-2">
+        <InstallApp showStatus />
+      </div>
     </Frame>
   )
 }

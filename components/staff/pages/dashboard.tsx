@@ -1,4 +1,5 @@
 'use client'
+import { InstallApp } from '@/components/install-app'
 
 import {
   ArrowRight, ArrowUpRight, Banknote, BarChart3, BedDouble, BellRing, Building2, CalendarClock, ConciergeBell, Crown, History, KeyRound, LogIn, LogOut,
@@ -167,6 +168,7 @@ export default function Dashboard() {
               )}
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
+              <InstallApp />
               {canAudit && (
                 <span className="inline-flex items-center gap-2 text-sm text-cream/80"><MoonStar className="size-4" /> Next close · {fmtDate(shift(today, 1), 'd MMM')} at 5:00 a.m.</span>
               )}
