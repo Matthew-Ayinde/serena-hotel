@@ -305,7 +305,16 @@ function GroupModal({ onClose }: { onClose: () => void }) {
   const today = useToday()
   const types = useSortedTypes()
   const run = useHotel((s) => s.run)
-  const [f, setF] = useState({ name: '', contact: '', phone: '', email: '', typeId: types[0]?.id ?? '', checkIn: shift(today, 14), checkOut: shift(today, 16), rooms: '10', rate: String(Math.round((types[0]?.rate ?? 0) * 0.85)), cutoff: shift(today, 7) })
+  const [f, setF] = useState({ name: '', contact: '', phone: '', email: '', checkIn: shift(today, 14), checkOut: shift(today, 16), cutoff: shift(today, 7) })
+  const [rooms, setRooms] = useState('3')
+  const defaults = (type = types[0]) => ({ typeId: type?.id ?? '', rate: String(Math.round((type?.rate ?? 0) * 0.85)) })
+  const [rows, setRows] = useState(() => Array.from({ length: 60 }, () => ({ ...defaults(), guestName: '' })))
+  const count = Number(rooms)
+  const active = count >= 2 && count <= 60 ? rows.slice(0, count) : []
+  const allocations = active.map(row => ({ ...row, rate: Number(row.rate) }))
+  function updateRoom(index: number, patch: Partial<typeof rows[number]>) {
+    setRows(current => current.map((row, i) => i === index ? { ...row, ...patch } : row))
+  }
   const [busy, setBusy] = useState(false)
   return (
     <Modal
@@ -320,13 +329,15 @@ function GroupModal({ onClose }: { onClose: () => void }) {
           <Button
             variant="primary"
             loading={busy}
-            disabled={!f.name || !f.contact || !Number(f.rooms)}
+            disabled={f.name.trim().length < 2 || f.contact.trim().length < 2 || !active.length ||
+              !f.cutoff || f.checkIn < today || f.checkOut <= f.checkIn ||
+              allocations.some(a => !a.typeId || !Number.isSafeInteger(a.rate) || a.rate <= 0)}
             onClick={async () => {
               setBusy(true)
-              const r = await run('group.create', { ...f, rooms: Number(f.rooms), rate: Number(f.rate) })
+              const r = await run('group.create', { ...f, allocations })
               setBusy(false)
               if (!r.ok) return toast.error('Group not created', r.error)
-              toast.success(`${f.name} blocked`, `${f.rooms} rooms held in the Unassigned lane.`)
+              toast.success(`${f.name} blocked`, `${count} rooms held in the Unassigned lane.`)
               onClose()
             }}
           >
@@ -350,32 +361,37 @@ function GroupModal({ onClose }: { onClose: () => void }) {
             <Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
           </Field>
         </div>
-        <Field label="Room type">
-          <Select value={f.typeId} onChange={(e) => setF({ ...f, typeId: e.target.value })}>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Rooms">
-            <Input inputMode="numeric" value={f.rooms} onChange={(e) => setF({ ...f, rooms: e.target.value.replace(/\D/g, '') })} />
-          </Field>
-          <Field label="Group rate (₦)">
-            <Input inputMode="numeric" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value.replace(/\D/g, '') })} />
-          </Field>
-        </div>
         <Field label="Check-in">
           <Input type="date" min={today} value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} />
         </Field>
         <Field label="Check-out">
-          <Input type="date" min={shift(f.checkIn, 1)} value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} />
+          <Input type="date" min={shift(f.checkIn || today, 1)} value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} />
         </Field>
         <Field label="Rooming list cut-off">
           <Input type="date" value={f.cutoff} onChange={(e) => setF({ ...f, cutoff: e.target.value })} />
         </Field>
+        <Field label="Rooms (2–60)">
+          <Input inputMode="numeric" maxLength={2} value={rooms} onChange={e => setRooms(e.target.value.replace(/\D/g, ''))} />
+        </Field>
+        <div className="space-y-3 sm:col-span-2">
+          <p className="text-sm text-ink-3">Choose one room per guest. Leave the name blank to hold a room under the group contact.</p>
+          {active.map((room, i) => (
+            <div key={i} className="grid gap-3 border-t border-line pt-3 sm:grid-cols-[1fr_1fr_0.65fr]">
+              <Field label={`Guest ${i + 1} (optional)`}>
+                <Input placeholder="Full name" maxLength={100} value={room.guestName} onChange={e => updateRoom(i, { guestName: e.target.value })} />
+              </Field>
+              <Field label="Room type">
+                <Select aria-label={`Guest ${i + 1} room type`} value={room.typeId} onChange={e => updateRoom(i, defaults(types.find(t => t.id === e.target.value)))}>
+                  {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Nightly rate (₦)">
+                <Input aria-label={`Guest ${i + 1} nightly rate`} inputMode="numeric" value={room.rate} onChange={e => updateRoom(i, { rate: e.target.value.replace(/\D/g, '') })} />
+              </Field>
+            </div>
+          ))}
+          {active.length > 0 && <p className="text-right font-medium">Group total per night · {naira(allocations.reduce((sum, a) => sum + a.rate, 0))}</p>}
+        </div>
       </div>
     </Modal>
   )

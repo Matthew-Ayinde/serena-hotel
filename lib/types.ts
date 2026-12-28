@@ -332,9 +332,11 @@ export interface Group {
   contact: string
   checkIn: string
   checkOut: string
-  typeId: string
+  typeId?: string
   rooms: number
-  rate: number
+  rate?: number
+  allocations?: { typeId: string; rate: number }[]
+  contactGuestId?: string
   cutoff: string
   createdAt: string
   createdBy: string

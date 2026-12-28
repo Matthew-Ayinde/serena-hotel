@@ -476,7 +476,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         id: 'group',
         title: 'Block rooms for a group',
-        steps: ['Click **Group block**', 'Enter the **Group name**, contact, dates, **Room type**, number of **Rooms** and **Group rate (₦)**', 'Set a **Rooming list cut-off**', 'Click **Block rooms**'],
+        steps: ['Click **Group block**', 'Enter the **Group name**, contact, dates and number of **Rooms**', 'Choose each guest’s **Room type** and nightly rate. Leave the name blank to hold a room under the group contact.', 'Set a **Rooming list cut-off**', 'Click **Block rooms**'],
       },
       {
         id: 'waitlist',

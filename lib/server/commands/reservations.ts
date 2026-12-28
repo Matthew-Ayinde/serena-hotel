@@ -474,34 +474,57 @@ export const reservationCommands = {
       contact: z.string().min(2).max(80),
       phone: z.string().max(30),
       email: z.string().max(120),
-      typeId: z.string(),
       checkIn: isoDate,
       checkOut: isoDate,
-      rooms: z.number().int().min(2).max(60),
-      rate: z.number().int().positive(),
       cutoff: isoDate,
-    }),
+    }).and(z.union([
+      z.object({ allocations: z.array(z.object({
+        typeId: z.string().min(1),
+        rate: z.number().int().positive(),
+        guestName: z.string().trim().max(100).optional(),
+      })).min(2).max(60) }),
+      z.object({ rooms: z.number().int().min(2).max(60), typeId: z.string(), rate: z.number().int().positive() }),
+    ])),
     async run(ctx, p) {
-      const type = await roomType(ctx, p.typeId)
+      const allocations = 'allocations' in p ? p.allocations :
+        Array.from({ length: p.rooms }, () => ({ typeId: p.typeId, rate: p.rate, guestName: '' }))
       if (nightsBetween(p.checkIn, p.checkOut) < 1) fail('Check-out must be after check-in.')
       if (p.checkIn < ctx.today) fail('Groups cannot start in the past.')
-      await ctx.tx.lock('roomTypes', p.typeId)
-      const left = await typeLeft(ctx, p.typeId, p.checkIn, p.checkOut)
-      if (left < p.rooms) fail(`Only ${left} ${type.name} rooms are free for those dates.`)
-      const group: Group = { id: newId('grp_'), name: p.name, contact: p.contact, checkIn: p.checkIn, checkOut: p.checkOut, typeId: p.typeId, rooms: p.rooms, rate: p.rate, cutoff: p.cutoff, createdAt: nowISO(), createdBy: ctx.user.id }
+      const summary: string[] = []
+      for (const id of [...new Set(allocations.map(a => a.typeId))].sort()) {
+        const type = await roomType(ctx, id)
+        await ctx.tx.lock('roomTypes', id)
+        const left = await typeLeft(ctx, id, p.checkIn, p.checkOut)
+        const count = allocations.filter(a => a.typeId === id).length
+        if (left < count) fail(`Only ${left} ${type.name} rooms are free for those dates.`)
+        summary.push(`${count} × ${type.name}`)
+      }
+      const contactGuestId = newId('g_')
+      const group: Group = {
+        id: newId('grp_'), name: p.name, contact: p.contact, contactGuestId, checkIn: p.checkIn, checkOut: p.checkOut,
+        rooms: allocations.length, allocations: allocations.map(({ typeId, rate }) => ({ typeId, rate })),
+        cutoff: p.cutoff, createdAt: nowISO(), createdBy: ctx.user.id,
+      }
       await ctx.tx.insert('groups', group)
       const [first, ...rest] = p.contact.split(' ')
-      const contact: Guest = { id: newId('g_'), firstName: first || p.contact, lastName: rest.join(' ') || p.name, phone: p.phone, email: p.email.toLowerCase(), stays: 0, preferences: [], createdAt: nowISO() }
+      const contact: Guest = { id: contactGuestId, firstName: first || p.contact, lastName: rest.join(' ') || p.name, phone: p.phone, email: p.email.toLowerCase(), stays: 0, preferences: [], createdAt: nowISO() }
       await ctx.tx.insert('guests', { ...contact, phoneKey: phoneKey(contact.phone) })
-      for (let i = 0; i < p.rooms; i++) {
+      for (const { typeId, rate, guestName } of allocations) {
+        let guestId = contact.id
+        if (guestName) {
+          const [firstName, ...surname] = guestName.split(/\s+/)
+          guestId = newId('g_')
+          const guest: Guest = { id: guestId, firstName, lastName: surname.join(' '), phone: '', email: '', stays: 0, preferences: [], createdAt: nowISO() }
+          await ctx.tx.insert('guests', { ...guest, phoneKey: '' })
+        }
         const code = `${ctx.settings.hotel.codePrefix}-${await ctx.tx.counter('reservation', 24811)}`
         await ctx.tx.insert('reservations', {
-          id: newId('res_'), code, guestId: contact.id, typeId: p.typeId, roomId: null, checkIn: p.checkIn, checkOut: p.checkOut, adults: 1, children: 0,
-          status: 'confirmed', source: 'Phone', ratePlan: 'RO', rate: p.rate, createdAt: nowISO(), createdBy: ctx.user.id,
+          id: newId('res_'), code, guestId, typeId, roomId: null, checkIn: p.checkIn, checkOut: p.checkOut, adults: 1, children: 0,
+          status: 'confirmed', source: 'Phone', ratePlan: 'RO', rate, createdAt: nowISO(), createdBy: ctx.user.id,
           postedNights: [], groupId: group.id, notes: `Group: ${p.name} · rooming list due ${fmtDate(p.cutoff)}`,
         } satisfies Reservation)
       }
-      ctx.log('Reservations', 'Group block created', `${p.name} · ${p.rooms} × ${type.name} · ${fmtDate(p.checkIn)} – ${fmtDate(p.checkOut)} · ${naira(p.rate)}/night`, group.id)
+      ctx.log('Reservations', 'Group block created', `${p.name} · ${summary.join(', ')} · ${fmtDate(p.checkIn)} – ${fmtDate(p.checkOut)} · ${naira(allocations.reduce((sum, a) => sum + a.rate, 0))}/night`, group.id)
       return { group }
     },
   }),
@@ -515,7 +538,7 @@ export const reservationCommands = {
       const contactIds = new Set(unnamed.map((r) => r.guestId))
       let released = 0
       for (const r of unnamed) {
-        if (contactIds.size === 1) {
+        if (group.contactGuestId ? r.guestId === group.contactGuestId : contactIds.size === 1) {
           await ctx.tx.set('reservations', r.id, { status: 'cancelled', cancelReason: 'Unused group rooms released at cut-off' })
           released++
         }
