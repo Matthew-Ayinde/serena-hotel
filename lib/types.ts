@@ -288,6 +288,11 @@ export interface TicketLine {
   sent?: number
 }
 
+/** Bar cancellations always require a manager, regardless of the general void setting. */
+export function needsPosApproval(role: Role, outlet: Outlet, lines: TicketLine[], requireVoids: boolean) {
+  return role !== 'manager' && (requireVoids || role === 'restaurant' || outlet === 'Bar' || outlet === 'Inside bar' || lines.some(l => l.station === 'Bar'))
+}
+
 export interface PosTicket {
   id: string
   number: number

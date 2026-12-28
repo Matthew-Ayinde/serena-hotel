@@ -587,7 +587,7 @@ function Security() {
         <ul className="divide-y divide-line">
           {(
             [
-              ['voidNeedsApproval', 'Voiding a charge or a till check', 'A manager enters their PIN before a charge is removed from a guest bill.'],
+              ['voidNeedsApproval', 'Voiding a charge or a till check', 'Bar cancellations always require a manager, even when this setting is off.'],
               ['discountNeedsApproval', 'Giving a discount on a folio', 'Discounts are logged with the approving manager.'],
             ] as const
           ).map(([k, title, body]) => (

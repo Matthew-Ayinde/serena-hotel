@@ -1,7 +1,6 @@
-import { MANUAL_METHODS } from '@/lib/types'
+import { MANUAL_METHODS, needsPosApproval, outletLabel, servesOutlet } from '@/lib/types'
 import 'server-only'
 import { canManageHousekeeping } from '../../permissions'
-import { outletLabel, servesOutlet } from '@/lib/types'
 import { checkMaintenanceAssignee, queueTurnover } from './housekeeping'
 import { z } from 'zod'
 import { lagosTime, nowISO } from '../../dates'
@@ -13,7 +12,7 @@ import { managerByPin } from '../auth'
 import { newId } from '../db'
 import { emails, sendMail } from '../mailer'
 import { storeImage } from '../uploads'
-import { def, fail, getRes, guestName, isManager, mustGet, taxes, type Ctx } from './context'
+import { def, fail, getRes, guestName, mustGet, taxes, type Ctx } from './context'
 
 const roomNumber = async (ctx: Ctx, roomId: string) => (await mustGet<Room>(ctx, 'rooms', roomId, 'Room')).number
 
@@ -41,8 +40,7 @@ function inHappyHour(ctx: Ctx) {
 }
 
 /** Applies the happy-hour discount to bar lines and returns the net. */
-function ticketNet(ctx: Ctx, lines: PosTicket['lines']) {
-  const hh = inHappyHour(ctx)
+function ticketNet(ctx: Ctx, lines: PosTicket['lines'], hh = inHappyHour(ctx)) {
   const pct = ctx.settings.pos.happyHour.percent
   let net = 0
   for (const l of lines) net += Math.round(l.qty * (hh && l.station === 'Bar' ? l.price * (1 - pct / 100) : l.price))
@@ -228,6 +226,11 @@ export const operationsCommands = {
       if (existing && existing.status !== 'open') fail('This check is already closed.')
       if (existing && existing.outlet !== p.outlet) fail('A check cannot change outlets.')
       if (new Set(p.lines.map(l => l.itemId)).size !== p.lines.length) fail('Combine duplicate items into one line.')
+      // Only pos.void may reduce a saved order. Never trust client-supplied sent counts.
+      for (const saved of existing?.lines ?? []) {
+        const next = p.lines.find(l => l.itemId === saved.itemId)
+        if (!next || next.qty < saved.qty) fail('Use the cancellation action to reduce a saved order.')
+      }
       const menu = await ctx.tx.find<MenuItem>('menu', { _id: { $in: p.lines.map(l => l.itemId) as never[] } })
       for (const line of p.lines) {
         const item = menu.find(m => m.id === line.itemId)
@@ -239,7 +242,9 @@ export const operationsCommands = {
         if (item.price !== line.price || item.name !== line.name) fail('The menu has changed. Remove this item and add it again at the current price.')
       }
       const { net, happyHour } = ticketNet(ctx, p.lines)
-      const lines = p.send ? p.lines.map((l) => ({ ...l, sent: l.qty })) : p.lines
+      const lines = p.lines.map(l => ({
+        ...l, sent: p.send ? l.qty : existing?.lines.find(old => old.itemId === l.itemId)?.sent ?? 0,
+      }))
       let ticket: PosTicket
       if (p.id && existing) {
         ticket = { ...existing, outlet: p.outlet, table: p.table, lines, net, happyHour }
@@ -250,7 +255,7 @@ export const operationsCommands = {
         await ctx.tx.insert('tickets', ticket)
       }
       if (p.send) {
-        const stations = [...new Set(p.lines.filter((l) => l.qty > (l.sent ?? 0)).map((l) => l.station))]
+        const stations = [...new Set(p.lines.filter((l) => l.qty > (existing?.lines.find(old => old.itemId === l.itemId)?.sent ?? 0)).map((l) => l.station))]
         ctx.log('POS', 'Order sent', `Check #${ticket.number} · ${stations.map((s) => `${s} ticket`).join(' + ') || 'no new items'} · ${outletLabel(p.outlet)}${p.table ? ` table ${p.table}` : ''}`, `#${ticket.number}`)
       }
       return { ticket }
@@ -296,18 +301,33 @@ export const operationsCommands = {
 
   'pos.void': def({
     screens: ['pos'],
-    schema: z.object({ id: z.string(), reason: z.string().min(3), pin: z.string().optional() }),
-    async run(ctx, { id, reason, pin }) {
+    schema: z.object({
+      id: z.string(), reason: z.string().trim().min(3).max(200), pin: z.string().optional(),
+      reduction: z.object({ itemId: z.string(), expectedQty: z.number().int().positive() }).optional(),
+    }),
+    async run(ctx, { id, reason, pin, reduction }) {
       const t = await mustGet<PosTicket>(ctx, 'tickets', id, 'Check')
       if (t.status !== 'open') fail('Only open checks can be voided.')
-      let by = ctx.user.id
-      if (!isManager(ctx) && ctx.settings.approvals.voidNeedsApproval) {
-        const m = pin ? await managerByPin(pin) : null
-        if (!m) fail('Incorrect manager PIN. The check was not voided.')
-        by = m!.id
+      let approval = ''
+      if (needsPosApproval(ctx.user.role, t.outlet, t.lines, ctx.settings.approvals.voidNeedsApproval)) {
+        const manager = pin ? await managerByPin(pin) : null
+        if (!manager || manager.id === ctx.user.id) return fail('A manager must enter their own valid PIN. The order is unchanged.')
+        approval = ' / approved by ' + manager.name + ' (' + manager.id + ')'
+      }
+      const detail = 'Check #' + t.number + ' / ' + outletLabel(t.outlet)
+      if (reduction) {
+        const line = t.lines.find(l => l.itemId === reduction.itemId)
+        if (!line || line.qty !== reduction.expectedQty) return fail('This order changed. Reopen the check before cancelling.')
+        const qty = line.qty - 1
+        const lines = t.lines.map(l => l !== line ? l : { ...l, qty, sent: Math.min(qty, l.sent ?? 0) }).filter(l => l.qty > 0)
+        if (!lines.length) return fail('Void the whole check to cancel its last item.')
+        const totals = ticketNet(ctx, lines, !!t.happyHour)
+        await ctx.tx.set('tickets', id, { lines, ...totals })
+        ctx.log('POS', 'Item cancelled', detail + ' / ' + line.name + ' (' + line.qty + ' to ' + qty + ') / ' + reason + approval, '#' + t.number)
+        return { ticket: { ...t, lines, ...totals } }
       }
       await ctx.tx.set('tickets', id, { status: 'void', closedAt: nowISO() })
-      ctx.log('POS', 'Check voided', `Check #${t.number} · ${naira(t.net)} · ${reason}${by !== ctx.user.id ? ' · approved by manager PIN' : ''}`, `#${t.number}`)
+      ctx.log('POS', 'Check voided', detail + ' / ' + naira(t.net) + ' / ' + reason + approval, '#' + t.number)
     },
   }),
 

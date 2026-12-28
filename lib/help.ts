@@ -686,8 +686,8 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       },
       {
         id: 'void',
-        title: 'Void a check',
-        steps: ['Open the check and tap **Void check**', 'Enter the **Reason**', 'A manager types the **Manager PIN** if required', 'Confirm'],
+        title: 'Cancel a saved item or void a check',
+        steps: ['Tap minus or the bin to cancel one item, or **Void check** for the entire order.', 'Choose the reason. Bar staff must ask a supervisor with manager access to enter their own **Manager PIN** at the till.', 'Confirm the cancellation. The audit log records the reason and approval.'],
       },
       {
         id: 'reprint',

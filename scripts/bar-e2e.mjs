@@ -99,6 +99,8 @@ try {
   assert.equal(await sales(inside.outlet), inside.initial + a.net)
   assert.equal(await sales(outside.outlet), outside.initial + b.net)
   const receipts = await context.newPage()
+  const dismissTour = receipts.getByRole('button', { name: 'Not now', exact: true })
+  await receipts.addLocatorHandler(dismissTour, () => dismissTour.evaluate(button => button.click()))
   await receipts.goto('/staff/pos', { timeout: 90000 })
   for (const [label, own, other] of [['Inside bar', a, b], ['Outside bar', b, a]]) {
     await receipts.getByRole('button', { name: label, exact: true }).click()

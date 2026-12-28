@@ -3,6 +3,9 @@ import { operationsCommands } from '@/lib/server/commands/operations'
 import { businessCommands } from '@/lib/server/commands/business'
 import { allowed, type Ctx } from '@/lib/server/commands/context'
 
+vi.mock('@/lib/server/auth', () => ({
+  managerByPin: async (pin: string) => pin === '1234' ? { id: 'mgr', name: 'Supervisor' } : null,
+}))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/server/db', () => ({ newId: () => 'new' }))
 
@@ -63,4 +66,38 @@ test('the server rejects drinks from the other bar even with a forged station', 
       await expect(command.run(ctx, payload)).rejects.toThrow(/outlet/)
     }
   }
+})
+
+test.each(['Inside bar', 'Bar'])('%s requires approval for both partial and full cancellations', async outlet => {
+  const line = { itemId: 'water', name: 'Water', price: 500, station: 'Bar', qty: 2, sent: 2 }
+  const ticket = { id: 'check', number: 10, outlet, status: 'open', lines: [line], net: 1000 }
+  const tx = { get: async () => ticket, set: vi.fn() }
+  const ctx = {
+    tx, user: { role: 'restaurant', id: 'cashier' }, log: vi.fn(),
+    settings: { approvals: { voidNeedsApproval: false }, pos: { happyHour: { enabled: false, percent: 0 } } },
+  } as unknown as Ctx
+  const save = operationsCommands['pos.save']
+  for (const lines of [[{ ...line, qty: 1, sent: 0 }], [{ ...line, itemId: 'other' }]]) {
+    await expect(save.run(ctx, save.schema.parse({ id: ticket.id, outlet, lines }))).rejects.toThrow(/cancellation/)
+  }
+  const command = operationsCommands['pos.void']
+  const cancel = (pin?: string, expectedQty?: number) => command.run(ctx, command.schema.parse({
+    id: ticket.id, reason: 'Guest returned drink', pin,
+    reduction: expectedQty && { itemId: 'water', expectedQty },
+  }))
+  for (const qty of [undefined, 2]) {
+    await expect(cancel(undefined, qty)).rejects.toThrow(/PIN/)
+    await expect(cancel('9999', qty)).rejects.toThrow(/PIN/)
+  }
+  await expect(cancel('1234', 3)).rejects.toThrow(/changed/)
+  expect(tx.set).not.toHaveBeenCalled()
+  await cancel('1234', 2)
+  expect(tx.set).toHaveBeenCalledWith('tickets', ticket.id, expect.objectContaining({
+    net: 500, lines: [{ ...line, qty: 1, sent: 1 }],
+  }))
+  expect(ctx.log).toHaveBeenCalledWith('POS', 'Item cancelled', expect.stringMatching(/Guest returned drink.*Supervisor/), '#10')
+  await cancel('1234')
+  expect(tx.set).toHaveBeenCalledWith('tickets', ticket.id, expect.objectContaining({ status: 'void' }))
+  ticket.status = 'settled'
+  await expect(cancel('1234')).rejects.toThrow(/open/)
 })

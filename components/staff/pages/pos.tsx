@@ -1,6 +1,6 @@
 'use client'
 
-import { MANUAL_METHODS } from '@/lib/types'
+import { MANUAL_METHODS, needsPosApproval } from '@/lib/types'
 import { BedDouble, ChefHat, CreditCard, Minus, Plus, Printer, Receipt, ReceiptTextIcon, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '@/components/modal'
@@ -16,7 +16,7 @@ import { outletLabel, servesOutlet } from '@/lib/types'
 import { BarManager } from './inventory'
 import { VipMark } from '@/components/staff/status'
 
-type Draft = { id?: string; number?: number; outlet: Outlet; table: string; lines: TicketLine[] }
+type Draft = { saved?: TicketLine[]; id?: string; number?: number; outlet: Outlet; table: string; lines: TicketLine[] }
 const blank = (outlet: Outlet): Draft => ({ outlet, table: outlet === 'Room service' ? '' : '4', lines: [] })
 
 export default function Pos() {
@@ -33,6 +33,7 @@ export default function Pos() {
   const [cat, setCat] = useState('All')
   const [q, setQ] = useState('')
   const [modal, setModal] = useState<null | 'settle' | 'room' | 'void' | 'receipt'>(null)
+  const [reduction, setReduction] = useState<TicketLine>()
   const [receipt, setReceipt] = useState<PosTicket | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -51,11 +52,23 @@ export default function Pos() {
   const unsent = draft.lines.some((l) => l.qty > (l.sent ?? 0))
 
   const add = (id: string) => {
+    if (busy) return
     const m = active.find((x) => x.id === id)!
     const existing = draft.lines.find((l) => l.itemId === id)
     setDraft({ ...draft, lines: existing ? draft.lines.map((l) => (l.itemId === id ? { ...l, qty: l.qty + 1 } : l)) : [...draft.lines, { itemId: m.id, name: m.name, qty: 1, price: m.price, station: m.station }] })
   }
-  const setQty = (id: string, qty: number) => setDraft({ ...draft, lines: qty <= 0 ? draft.lines.filter((l) => l.itemId !== id) : draft.lines.map((l) => (l.itemId === id ? { ...l, qty } : l)) })
+  const setQty = (id: string, qty: number) => {
+    if (busy) return
+    const saved = draft.saved?.find(l => l.itemId === id)
+    if (saved && qty < saved.qty) {
+      const last = draft.saved?.length === 1 && saved.qty === 1
+      if (last && count > 1) return toast.info('Send the new items before cancelling the last saved item.')
+      setReduction(last ? undefined : saved)
+      setModal('void')
+      return
+    }
+    setDraft({ ...draft, lines: qty <= 0 ? draft.lines.filter((l) => l.itemId !== id) : draft.lines.map((l) => (l.itemId === id ? { ...l, qty } : l)) })
+  }
 
   /** Saves the check on the server (so other tills see it) and returns its id. */
   const save = async (send: boolean) => {
@@ -68,7 +81,7 @@ export default function Pos() {
       toast.info('Saved offline', 'The order will be sent when the connection returns.')
       return null
     }
-    setDraft({ ...draft, id: r.ticket.id, number: r.ticket.number, lines: r.ticket.lines })
+    setDraft({ ...draft, id: r.ticket.id, number: r.ticket.number, saved: r.ticket.lines, lines: r.ticket.lines })
     return r.ticket
   }
 
@@ -78,7 +91,7 @@ export default function Pos() {
     if (t) toast.info('Order sent', stations.map((s) => `${s === 'Kitchen' ? 'Kitchen' : 'Bar'} ticket printed`).join(' · ') || 'Nothing new to send')
   }
 
-  const loadCheck = (t: PosTicket) => setDraft({ id: t.id, number: t.number, outlet: t.outlet, table: t.table ?? '', lines: t.lines })
+  const loadCheck = (t: PosTicket) => setDraft({ id: t.id, number: t.number, outlet: t.outlet, table: t.table ?? '', saved: t.lines, lines: t.lines })
   const done = (t?: PosTicket) => {
     setModal(t ? 'receipt' : null)
     if (t) setReceipt(t)
@@ -211,13 +224,17 @@ export default function Pos() {
               <Button size="lg" onClick={sendOrder} disabled={busy || !draft.lines.length || !unsent}>
                 <ChefHat className="size-4" /> {unsent ? 'Send order' : 'Sent'}
               </Button>
-              <Button size="lg" variant="ghost" onClick={() => (draft.id ? setModal('void') : setDraft(blank(draft.outlet)))}>
+              <Button size="lg" variant="ghost" disabled={busy} onClick={() => {
+                setReduction(undefined)
+                if (draft.id) setModal('void')
+                else setDraft(blank(draft.outlet))
+              }}>
                 <X className="size-4" /> {draft.id ? 'Void check' : 'Clear'}
               </Button>
-              <Button size="lg" disabled={busy || !draft.lines.length} onClick={async () => (draft.id || (await save(false))) && setModal('settle')}>
+              <Button size="lg" disabled={busy || !draft.lines.length} onClick={async () => ((draft.id && draft.lines === draft.saved) || (await save(false))) && setModal('settle')}>
                 <CreditCard className="size-4" /> Settle now
               </Button>
-              <Button size="lg" variant="primary" disabled={busy || !draft.lines.length} onClick={async () => (draft.id || (await save(false))) && setModal('room')}>
+              <Button size="lg" variant="primary" disabled={busy || !draft.lines.length} onClick={async () => ((draft.id && draft.lines === draft.saved) || (await save(false))) && setModal('room')}>
                 <BedDouble className="size-4" /> Post to room
               </Button>
             </div>
@@ -261,7 +278,15 @@ export default function Pos() {
 
       {modal === 'settle' && draft.id && <SettleModal ticketId={draft.id} due={total.total} onClose={() => setModal(null)} onDone={done} />}
       {modal === 'room' && draft.id && <RoomModal ticketId={draft.id} due={total.total} net={net} onClose={() => setModal(null)} onDone={done} />}
-      {modal === 'void' && draft.id && <VoidCheck ticketId={draft.id} onClose={() => setModal(null)} onDone={() => done()} />}
+      {modal === 'void' && draft.id && <VoidCheck draft={draft} reduction={reduction} onClose={() => setModal(null)} onDone={(ticket) => {
+        if (!ticket) return done()
+        // Preserve unsent additions to other lines.
+        const changed = draft.lines.some(l => l.qty !== draft.saved?.find(s => s.itemId === l.itemId)?.qty)
+        const lines = changed ? draft.lines.flatMap(line => line.itemId === reduction?.itemId
+          ? ticket.lines.filter(l => l.itemId === line.itemId) : [line]) : ticket.lines
+        setDraft({ ...draft, saved: ticket.lines, lines })
+        setModal(null)
+      }} />}
       {modal === 'receipt' && receipt && <ReceiptModal ticketId={receipt.id} onClose={() => setModal(null)} />}
     </div>
   )
@@ -386,10 +411,12 @@ function RoomModal({ ticketId, due, net, onClose, onDone }: { ticketId: string; 
   )
 }
 
-function VoidCheck({ ticketId, onClose, onDone }: { ticketId: string; onClose: () => void; onDone: () => void }) {
+function VoidCheck({ draft, reduction, onClose, onDone }: { draft: Draft; reduction?: TicketLine; onClose: () => void; onDone: (ticket?: PosTicket) => void }) {
   const run = useHotel((s) => s.run)
   const user = useUser()!
-  const needs = useHotel((s) => s.settings?.approvals.voidNeedsApproval ?? true) && user.role !== 'manager'
+  const requireVoids = useHotel((s) => s.settings?.approvals.voidNeedsApproval ?? true)
+  const needs = needsPosApproval(user.role, draft.outlet, draft.saved ?? [], requireVoids)
+  const [pending, setPending] = useState(false)
   const [reason, setReason] = useState('Guest changed order')
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string>()
@@ -398,25 +425,36 @@ function VoidCheck({ ticketId, onClose, onDone }: { ticketId: string; onClose: (
       open
       onClose={onClose}
       size="sm"
-      title="Void this check"
+      title={reduction ? 'Cancel one item' : 'Void this check'}
       footer={
         <>
           <Button onClick={onClose}>Keep check</Button>
           <Button
             variant="danger"
-            disabled={needs && pin.length < 4}
+            disabled={pending || (needs && pin.length < 4)}
             onClick={async () => {
-              const r = await run('pos.void', { id: ticketId, reason, pin: needs ? pin : undefined })
+              setPending(true)
+              const r = await run<{ ticket?: PosTicket }>('pos.void', {
+                id: draft.id, reason, pin: needs ? pin : undefined,
+                reduction: reduction && { itemId: reduction.itemId, expectedQty: reduction.qty },
+              })
+              setPending(false)
+              setPin('')
               if (!r.ok) return setError(r.error)
-              toast.success('Check voided')
-              onDone()
+              toast.success(reduction ? 'Item cancelled' : 'Check voided')
+              onDone(r.ticket)
             }}
           >
-            Void check
+            {reduction ? 'Cancel one item' : 'Void check'}
           </Button>
         </>
       }
     >
+      <p className="mb-3 text-sm">{outletLabel(draft.outlet)} / Check #{draft.number}
+        {reduction ? ' / ' + reduction.name + ' (' + reduction.qty + ' to ' + (reduction.qty - 1) + ')' : ' / All items'}
+      </p>
+      {needs && <p className="mb-3 text-sm">Ask your supervisor to enter their manager PIN here to approve this cancellation.</p>}
+      {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
       <Field label="Reason">
         <Select value={reason} onChange={(e) => setReason(e.target.value)}>
           {['Guest changed order', 'Wrong item rung up', 'Guest walked out', 'Test / training'].map((r) => (
@@ -425,7 +463,7 @@ function VoidCheck({ ticketId, onClose, onDone }: { ticketId: string; onClose: (
         </Select>
       </Field>
       {needs && (
-        <Field label="Manager PIN" error={error} className="mt-3">
+        <Field label="Manager PIN" className="mt-3">
           <Input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className="w-32 tracking-[0.3em]" />
         </Field>
       )}
