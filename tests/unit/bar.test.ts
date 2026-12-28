@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest'
+import { operationsCommands } from '@/lib/server/commands/operations'
 import { businessCommands } from '@/lib/server/commands/business'
 import { allowed, type Ctx } from '@/lib/server/commands/context'
 
@@ -41,4 +42,25 @@ test('POS access alone cannot edit other stores, kitchen items or transfer stock
   await expect(setup().run('stock.move', { stockId: 'water', kind: 'Transfer', qty: 1, toStore: 'Main store' })).rejects.toThrow(/transfers/)
   expect(tx.update).not.toHaveBeenCalled()
   expect(tx.set).not.toHaveBeenCalled()
+})
+
+test('inside stock and drinks stay separate from legacy outside records', async () => {
+  const { run, tx } = setup('Inside bar store')
+  await run('bar.saveStock', { ...stock, insideBar: true })
+  expect(tx.insert).toHaveBeenCalledWith('stock', expect.objectContaining({ store: 'Inside bar store', onHand: 0 }))
+  await run('stock.move', { stockId: 'water', kind: 'Received', qty: 3 })
+  await run('entity.save', { entity: 'menu', data: { ...drink, insideBar: true } })
+  await expect(run('entity.save', { entity: 'menu', data: drink })).rejects.toThrow(/bar ingredients/)
+  await expect(setup().run('entity.save', { entity: 'menu', data: { ...drink, insideBar: true } })).rejects.toThrow(/bar ingredients/)
+})
+
+test('the server rejects drinks from the other bar even with a forged station', async () => {
+  const command = operationsCommands['pos.save']
+  for (const insideBar of [true, false]) {
+    const ctx = { tx: { find: async () => [{ ...drink, insideBar, id: 'water' }] } } as unknown as Ctx
+    for (const station of ['Bar', 'Kitchen']) {
+      const payload = command.schema.parse({ outlet: insideBar ? 'Bar' : 'Inside bar', lines: [{ ...drink, station, itemId: 'water', qty: 1 }] })
+      await expect(command.run(ctx, payload)).rejects.toThrow(/outlet/)
+    }
+  }
 })

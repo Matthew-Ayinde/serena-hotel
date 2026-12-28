@@ -258,9 +258,17 @@ export interface DailyStat {
   noShows?: number
 }
 
-export type Outlet = 'Restaurant' | 'Bar' | 'Room service'
+export type Outlet = 'Restaurant' | 'Bar' | 'Inside bar' | 'Room service'
+
+// Legacy Pool bar records keep their original database keys.
+export const outletLabel = (outlet: Outlet) => outlet === 'Bar' ? 'Outside bar' : outlet
+export const storeLabel = (store: StoreName) => store === 'Bar store' ? 'Outside bar store' : store
+export const barStore = (inside?: boolean) => inside ? 'Inside bar store' : 'Bar store'
+export const servesOutlet = (item: MenuItem, outlet: Outlet) =>
+  item.station === 'Kitchen' || !!item.insideBar === (outlet === 'Inside bar')
 
 export interface MenuItem {
+  insideBar?: boolean
   id: string
   name: string
   category: string
@@ -419,8 +427,8 @@ export interface LostItem {
   returnedAt?: string
 }
 
-export type StoreName = 'Main store' | 'Kitchen store' | 'Bar store' | 'Housekeeping store'
-export const STORES: StoreName[] = ['Main store', 'Kitchen store', 'Bar store', 'Housekeeping store']
+export type StoreName = 'Main store' | 'Kitchen store' | 'Bar store' | 'Inside bar store' | 'Housekeeping store'
+export const STORES: StoreName[] = ['Main store', 'Kitchen store', 'Bar store', 'Inside bar store', 'Housekeeping store']
 
 export interface StockItem {
   id: string

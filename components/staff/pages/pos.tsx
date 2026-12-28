@@ -12,6 +12,7 @@ import type { Outlet, PayMethod, PosTicket, TicketLine } from '@/lib/types'
 import { useHotelProfile, useLookups, useTaxes, useToday, useUser } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
+import { outletLabel, servesOutlet } from '@/lib/types'
 import { BarManager } from './inventory'
 import { VipMark } from '@/components/staff/status'
 
@@ -21,7 +22,7 @@ const blank = (outlet: Outlet): Draft => ({ outlet, table: outlet === 'Room serv
 export default function Pos() {
   const [manage, setManage] = useState(false)
   const menu = useHotel((s) => s.menu)
-  const tickets = useHotel((s) => s.tickets)
+  const allTickets = useHotel((s) => s.tickets)
   const counters = useHotel((s) => s.counters)
   const hh = useHotel((s) => s.settings?.pos.happyHour)
   const run = useHotel((s) => s.run)
@@ -35,7 +36,9 @@ export default function Pos() {
   const [receipt, setReceipt] = useState<PosTicket | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const active = menu.filter((m) => m.active)
+  const [drafts, setDrafts] = useState<Partial<Record<Outlet, Draft>>>({})
+  const tickets = allTickets.filter(t => t.outlet === draft.outlet)
+  const active = menu.filter((m) => m.active && servesOutlet(m, draft.outlet))
   const cats = ['All', ...new Set(active.map((m) => m.category))]
   const items = active.filter((m) => (cat === 'All' || m.category === cat) && m.name.toLowerCase().includes(q.trim().toLowerCase()))
   const happy = !!hh?.enabled && lagosTime() >= hh.start && lagosTime() < hh.end
@@ -82,7 +85,7 @@ export default function Pos() {
     setDraft(blank(draft.outlet))
   }
 
-  if (manage) return <BarManager onBack={() => { setManage(false); setCat('All'); setQ('') }} />
+  if (manage) return <BarManager inside={draft.outlet === 'Inside bar'} onBack={() => { setManage(false); setCat('All'); setQ('') }} />
 
   return (
     <div className="mx-auto max-w-[1500px]">
@@ -91,11 +94,17 @@ export default function Pos() {
         description="Ring up orders, send them to the kitchen or bar, and settle them or charge them to a guest's room."
         actions={
           <>
-          <Button onClick={() => setManage(true)}>Manage bar</Button>
+          <Button onClick={() => setManage(true)}>{draft.outlet === 'Inside bar' ? 'Manage inside bar' : 'Manage outside bar'}</Button>
           <Segmented
             value={draft.outlet}
-            onChange={(v) => setDraft(draft.lines.length ? { ...draft, outlet: v } : blank(v))}
-            items={[{ value: 'Restaurant', label: 'Restaurant' }, { value: 'Bar', label: 'Pool bar' }, { value: 'Room service', label: 'Room service' }]}
+            onChange={(v) => {
+              if (busy || v === draft.outlet) return
+              setDrafts({ ...drafts, [draft.outlet]: draft })
+              setDraft(drafts[v] ?? blank(v))
+              setCat('All')
+              setQ('')
+            }}
+            items={[{ value: 'Restaurant', label: 'Restaurant' }, { value: 'Bar', label: 'Outside bar' }, { value: 'Inside bar', label: 'Inside bar' }, { value: 'Room service', label: 'Room service' }]}
           />
           </>
         }
@@ -142,7 +151,7 @@ export default function Pos() {
                   <button key={t.id} type="button" onClick={() => loadCheck(t)} className={cn('rounded-lg border px-3 py-2 text-left text-xs', draft.id === t.id ? 'border-gold bg-gold-soft' : 'border-line hover:bg-sunken')}>
                     <div className="font-semibold">#{t.number}</div>
                     <div className="text-ink-3">
-                      {t.outlet === 'Bar' ? 'Pool bar' : t.outlet}
+                      {outletLabel(t.outlet)}
                       {t.table ? ` · T${t.table}` : ''} · {naira(t.net)}
                     </div>
                   </button>
@@ -155,7 +164,7 @@ export default function Pos() {
         <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <Panel
             title={`Check #${draft.number ?? counters.check}`}
-            subtitle={draft.outlet === 'Room service' ? 'Room service order' : `${draft.outlet === 'Bar' ? 'Pool bar' : 'Restaurant'} · table ${draft.table || '—'}`}
+            subtitle={draft.outlet === 'Room service' ? 'Room service order' : `${outletLabel(draft.outlet)} · table ${draft.table || '—'}`}
             actions={draft.outlet !== 'Room service' && <Input aria-label="Table number" value={draft.table} onChange={(e) => setDraft({ ...draft, table: e.target.value.slice(0, 6) })} className="h-8 w-16 text-center" />}
           >
             {draft.lines.length ? (
@@ -221,7 +230,7 @@ export default function Pos() {
                   <li key={t.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
                     <span className="font-medium">#{t.number}</span>
                     <span className="min-w-0 flex-1 truncate text-xs text-ink-3">
-                      {t.outlet === 'Bar' ? 'Pool bar' : t.outlet} · {fmtTime(t.closedAt ?? t.at)}
+                      {outletLabel(t.outlet)} · {fmtTime(t.closedAt ?? t.at)}
                     </span>
                     {t.status === 'void' ? <Badge tone="danger">Void</Badge> : t.settlement === 'Room' ? <Badge tone="gold">Room {look.roomNo(useHotel.getState().reservations.find((r) => r.id === t.resId)?.roomId)}</Badge> : <Badge>{t.settlement}</Badge>}
                     <span className="num w-20 text-right">{naira(withTaxes(t.net, taxes).total)}</span>
@@ -478,7 +487,7 @@ function ReceiptModal({ ticketId, onClose }: { ticketId: string; onClose: () => 
           </div>
           <div>{fmtDateTime(t.closedAt ?? t.at)}</div>
           <div>
-            {t.outlet === 'Bar' ? 'Pool bar' : t.outlet}
+            {outletLabel(t.outlet)}
             {t.table ? ` · Table ${t.table}` : ''}
           </div>
           <div>Served by {look.actor(t.by)}</div>

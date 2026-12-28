@@ -156,14 +156,18 @@ export const GET = handle(async (req: Request) => {
       // Length of stay and lead time from stays that checked out in the period.
       const done = outAll<Reservation>(await db.collection('reservations').find({ status: 'checked_out', checkOut: { $gte: from, $lte: shift(to, 1) } }, { projection: { checkIn: 1, checkOut: 1, createdAt: 1, source: 1 } }).toArray())
       const los = done.length ? done.reduce((s, r) => s + (Date.parse(r.checkOut) - Date.parse(r.checkIn)) / 86_400_000, 0) / done.length : 0
+      const outletSales = await db.collection('tickets').aggregate([
+        { $match: { date: { $gte: from, $lte: to }, status: { $in: ['settled', 'posted'] } } },
+        { $group: { _id: '$outlet', checks: { $sum: 1 }, net: { $sum: '$net' } } },
+      ]).toArray()
       const posTickets = await db.collection('tickets').aggregate([{ $match: { date: { $gte: from, $lte: to }, status: { $in: ['settled', 'posted'] } } }, { $unwind: '$lines' }, { $group: { _id: '$lines.name', qty: { $sum: '$lines.qty' }, revenue: { $sum: { $multiply: ['$lines.qty', '$lines.price'] } } } }, { $sort: { revenue: -1 } }, { $limit: 10 }]).toArray()
       const hk = await db.collection('tasks').aggregate([{ $match: { status: 'done', date: { $gte: from, $lte: shift(to, 1) } } }, { $group: { _id: '$assignee', done: { $sum: 1 } } }]).toArray()
-      return json({ ok: true, stats, forecast, los, departures: done.length, topItems: posTickets, housekeeping: hk })
+      return json({ ok: true, stats, forecast, los, departures: done.length, outletSales, topItems: posTickets, housekeeping: hk })
     }
 
     case 'barStock': {
       if (!can('pos')) return bad('Not available for your role.', 403)
-      const stock = await db.collection('stock').find({ store: 'Bar store' }, {
+      const stock = await db.collection('stock').find({ store: p('bar') === 'inside' ? 'Inside bar store' : 'Bar store' }, {
         projection: { name: 1, store: 1, unit: 1, onHand: 1, par: 1 },
       }).sort({ name: 1 }).toArray()
       return json({ ok: true, stock: outAll(stock) })

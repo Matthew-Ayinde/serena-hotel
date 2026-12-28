@@ -14,7 +14,9 @@ import { toast } from '@/lib/client/toast'
 const TrendChart = dynamic(() => import('@/components/staff/charts').then((m) => m.TrendChart), { ssr: false, loading: () => <Skeleton className="h-[210px]" /> })
 const RankedBars = dynamic(() => import('@/components/staff/charts').then((m) => m.RankedBars), { ssr: false, loading: () => <Skeleton className="h-32" /> })
 
-type Data = { stats: DailyStat[]; forecast: { date: string; rooms: number; revenue: number; occupancy: number }[]; los: number; departures: number; topItems: { _id: string; qty: number; revenue: number }[]; housekeeping: { _id: string; done: number }[] }
+import { outletLabel, type Outlet } from '@/lib/types'
+
+type Data = { outletSales: { _id: Outlet; checks: number; net: number }[]; stats: DailyStat[]; forecast: { date: string; rooms: number; revenue: number; occupancy: number }[]; los: number; departures: number; topItems: { _id: string; qty: number; revenue: number }[]; housekeeping: { _id: string; done: number }[] }
 
 export default function Reports() {
   const [days, setDays] = useState('30')
@@ -78,6 +80,20 @@ export default function Reports() {
         <Stat icon={BanknoteIcon} label="Total revenue" value={nairaCompact(k.total)} sub="Net of VAT and service charge" />
       </StatGrid>
 
+      <Panel className="mt-4" title="Sales by outlet" subtitle="Settled and room-posted checks, net of discounts before tax and service">
+        <Table>
+          <tbody>
+            {(['Restaurant', 'Bar', 'Inside bar', 'Room service'] as const).map(outlet => {
+              const sales = data?.outletSales?.find(row => row._id === outlet)
+              return <tr key={outlet}>
+                <Td>{outletLabel(outlet)}</Td>
+                <Td align="right">{sales?.checks ?? 0} checks</Td>
+                <Td align="right">{naira(sales?.net ?? 0)}</Td>
+              </tr>
+            })}
+          </tbody>
+        </Table>
+      </Panel>
       <div className="grid-cols-1 mt-4 grid gap-4 lg:grid-cols-2">
         <Panel icon={Building2Icon} title="Occupancy" subtitle="Rooms sold ÷ rooms available, per night" bodyClassName="p-4">
           {loading ? <Skeleton className="h-[210px]" /> : <TrendChart label="Occupancy" data={stats.map((d) => ({ date: d.date, value: d.roomsAvailable ? d.roomsSold / d.roomsAvailable : 0 }))} format={(v) => pct(v)} domain={[0, 1]} />}

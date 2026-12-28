@@ -6,7 +6,7 @@ import { fmtDate, nowISO } from '../../dates'
 import { naira, plural } from '../../format'
 import type { Screen } from '../../permissions'
 import type { Module, PayrollRun, PurchaseOrder, ServiceBooking, ServiceItem, StaffUser, StockItem, StockMovement, StoreName } from '../../types'
-import { STORES } from '../../types'
+import { barStore, STORES } from '../../types'
 import { newId } from '../db'
 import { env } from '../env'
 import { emails, sendMail } from '../mailer'
@@ -26,7 +26,7 @@ const ENTITIES: Record<string, { coll: string; screens: Screen[]; module: Module
   },
   menu: {
     coll: 'menu', screens: ['pos', 'inventory'], module: 'POS', label: 'Menu item', name: (d) => String(d.name),
-    schema: z.object({ name: z.string().min(2).max(80), category: z.string().max(40), station: z.enum(['Kitchen', 'Bar']), price: z.number().int().min(0), active: z.boolean(), recipe: z.array(z.object({ stockId: z.string(), qty: z.number().positive() })).max(12).optional() }),
+    schema: z.object({ name: z.string().min(2).max(80), category: z.string().max(40), station: z.enum(['Kitchen', 'Bar']), insideBar: z.boolean().default(false), price: z.number().int().min(0), active: z.boolean(), recipe: z.array(z.object({ stockId: z.string(), qty: z.number().positive() })).max(12).optional() }),
   },
   service: {
     coll: 'services', screens: ['services'], module: 'Services', label: 'Service', name: (d) => String(d.name),
@@ -72,16 +72,16 @@ export const businessCommands = {
   'bar.saveStock': def({
     screens: ['pos'],
     schema: z.object({
-      id: z.string().optional(), name: z.string().trim().min(2).max(80),
+      insideBar: z.boolean().default(false), id: z.string().optional(), name: z.string().trim().min(2).max(80),
       unit: z.string().trim().min(1).max(30), par: z.number().min(0),
     }),
-    async run(ctx, { id, ...fields }) {
+    async run(ctx, { id, insideBar, ...fields }) {
       if (id) {
         const item = await mustGet<StockItem>(ctx, 'stock', id, 'Stock item')
-        if (item.store !== 'Bar store') fail('Only bar stock can be edited here.')
+        if (item.store !== barStore(insideBar)) fail('Only bar stock can be edited here.')
         await ctx.tx.set('stock', id, fields)
       } else {
-        await ctx.tx.insert('stock', { id: newId('sto_'), ...fields, store: 'Bar store', onHand: 0, cost: 0, supplier: '' })
+        await ctx.tx.insert('stock', { id: newId('sto_'), ...fields, store: barStore(insideBar), onHand: 0, cost: 0, supplier: '' })
       }
       ctx.log('Inventory', id ? 'Bar stock updated' : 'Bar stock added', fields.name)
     },
@@ -106,14 +106,22 @@ export const businessCommands = {
           fail('Choose a housekeeping or maintenance request and keep its original team.')
         }
       }
-      if (entity === 'menu' && !canAccess(ctx.settings.permissions, ctx.user.role, '/staff/inventory')) {
+      if (entity === 'stock' && id) {
+        const old = await mustGet<StockItem>(ctx, 'stock', id, 'Stock item')
+        if (old.store !== clean.store && [old.store, clean.store].some(s => s === 'Bar store' || s === 'Inside bar store')) fail('Use a transfer to move bar stock.')
+      }
+      if (entity === 'menu') {
+        const inventory = canAccess(ctx.settings.permissions, ctx.user.role, '/staff/inventory')
         const before = id ? await mustGet<MenuItem>(ctx, 'menu', id, 'Menu item') : null
-        if (clean.station !== 'Bar' || (before && before.station !== 'Bar')) fail('Only bar items can be edited here.')
+        if (!inventory && (clean.station !== 'Bar' || (before && before.station !== 'Bar'))) fail('Only bar items can be edited here.')
         const recipe = clean.recipe as MenuItem['recipe']
-        if (JSON.stringify(recipe ?? []) !== JSON.stringify(before?.recipe ?? [])) {
+        const inside = clean.insideBar === true
+        if ((inside && clean.station !== 'Bar') || (before && !!before.insideBar !== inside)) fail('Create a separate menu item for the other bar.')
+        if (recipe?.length) {
           for (const line of recipe ?? []) {
             const ingredient = await mustGet<StockItem>(ctx, 'stock', line.stockId, 'Ingredient')
-            if (ingredient.store !== 'Bar store') fail('Only bar ingredients can be linked here.')
+            if (clean.station === 'Bar' && ingredient.store !== barStore(inside)) fail('Only bar ingredients from this bar can be linked here.')
+            if (clean.station === 'Kitchen' && ['Bar store', 'Inside bar store'].includes(ingredient.store)) fail('Use kitchen ingredients for shared dishes.')
           }
         }
       }
@@ -164,7 +172,7 @@ export const businessCommands = {
     async run(ctx, p) {
       const item = await mustGet<StockItem>(ctx, 'stock', p.stockId, 'Stock item')
       if (!canAccess(ctx.settings.permissions, ctx.user.role, '/staff/inventory') &&
-          (item.store !== 'Bar store' || p.kind === 'Transfer' || p.toStore)) {
+          ((item.store !== 'Bar store' && item.store !== 'Inside bar store') || p.kind === 'Transfer' || p.toStore)) {
         fail('Only bar stock movements without transfers are allowed here.')
       }
       let delta = 0

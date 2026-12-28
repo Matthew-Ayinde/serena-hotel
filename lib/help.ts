@@ -198,7 +198,7 @@ export const ROLE_GUIDES: Record<Role, RoleGuide> = {
   restaurant: {
     role: 'restaurant',
     title: 'Restaurant & bar',
-    mission: 'You serve diners and drinkers in the restaurant, pool bar and room service, send orders to the kitchen and bar, and settle bills or charge them to the guest’s room.',
+    mission: 'You serve diners and drinkers in the restaurant, inside bar, outside bar and room service, send orders to the kitchen and bar, and settle bills or charge them to the guest’s room.',
     responsibilities: [
       'Open checks and ring up orders',
       'Send orders to the kitchen or bar',
@@ -651,9 +651,9 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     key: 'pos',
     title: 'Restaurant & bar till',
     href: '/staff/pos',
-    summary: 'Ring up orders in the restaurant, pool bar or room service, send them to the kitchen or bar, and settle them or charge them to a guest’s room.',
+    summary: 'Ring up orders in the restaurant, inside bar, outside bar or room service, send them to the kitchen or bar, and settle them or charge them to a guest’s room.',
     layout: [
-      { name: 'Outlet', body: 'Restaurant, Pool bar or Room service. Happy hour discounts apply automatically to bar items.' },
+      { name: 'Outlet', body: 'Restaurant, Inside bar, Outside bar or Room service. Happy hour discounts apply automatically to bar items.' },
       { name: 'Menu', body: 'Items by category. Find item searches the menu.' },
       { name: 'Check', body: 'The current order with quantities, subtotal, service charge and VAT, and the action buttons.' },
       { name: 'Open checks / Recent checks', body: 'Pick up a check from any till, or reprint a closed one.' },

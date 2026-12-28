@@ -7,7 +7,7 @@ import { Badge, Button, Checkbox, Field, Input, Panel, PageHeader, Select, Stat,
 import { fmtDateTime } from '@/lib/dates'
 import { naira, nairaCompact } from '@/lib/format'
 import type { MenuItem, MovementKind, PurchaseOrder, StockItem, StockMovement, StoreName } from '@/lib/types'
-import { STORES } from '@/lib/types'
+import { barStore, storeLabel, STORES } from '@/lib/types'
 import { useLookups, useQuery, useUser } from '@/lib/client/hooks'
 import { useHotel } from '@/lib/client/store'
 import { toast } from '@/lib/client/toast'
@@ -71,7 +71,7 @@ export default function Inventory() {
       <Tabs className="mt-5" value={tab} onChange={setTab} items={[{ value: 'stock', label: 'Stock levels' }, { value: 'movements', label: 'Movements' }, { value: 'orders', label: 'Purchase orders' }, { value: 'menu', label: 'Menu & recipes' }]} />
       <div className="mt-4">
         {tab === 'stock' && (
-          <Panel actions={<Select value={store} onChange={(e) => setStore(e.target.value as typeof store)} className="w-48"><option>All</option>{STORES.map((s) => <option key={s}>{s}</option>)}</Select>} title={`${shown.length} items`}>
+          <Panel actions={<Select value={store} onChange={(e) => setStore(e.target.value as typeof store)} className="w-48"><option>All</option>{STORES.map((s) => <option key={s} value={s}>{storeLabel(s)}</option>)}</Select>} title={`${shown.length} items`}>
             <Table minWidth={900}>
               <thead>
                 <tr>
@@ -94,7 +94,7 @@ export default function Inventory() {
                         <div className="font-medium">{s.name}</div>
                         <div className="text-xs text-ink-3">{s.supplier}</div>
                       </Td>
-                      <Td className="text-ink-2">{s.store}</Td>
+                      <Td className="text-ink-2">{storeLabel(s.store)}</Td>
                       <Td align="right">
                         {Math.round(s.onHand * 100) / 100} <span className="text-xs text-ink-3">{s.unit}</span>
                       </Td>
@@ -224,7 +224,7 @@ function MoveModal({ item, onClose, onDone, bar = false }: { item: BarItem; bar?
       onClose={onClose}
       size="sm"
       title={item.name}
-      description={`${item.onHand} ${item.unit} in ${item.store}`}
+      description={`${item.onHand} ${item.unit} in ${storeLabel(item.store)}`}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -261,13 +261,13 @@ function MoveModal({ item, onClose, onDone, bar = false }: { item: BarItem; bar?
           <Field label="To">
             <Select value={toStore} onChange={(e) => setToStore(e.target.value as StoreName)}>
               {STORES.filter((s) => s !== item.store).map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>{storeLabel(s)}</option>
               ))}
             </Select>
           </Field>
         )}
         <Field label="Note">
-          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. To pool bar, spoiled in cold room" />
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. To outside bar, spoiled in cold room" />
         </Field>
       </div>
     </Modal>
@@ -290,7 +290,7 @@ function EditStock({ item, onClose, onDone, bar = false }: { bar?: boolean; item
             disabled={!f.name}
             onClick={async () => {
               const r = bar
-                ? await run('bar.saveStock', { id: item.id, name: f.name, unit: f.unit, par: Number(f.par) || 0 })
+                ? await run('bar.saveStock', { insideBar: f.store === 'Inside bar store', id: item.id, name: f.name, unit: f.unit, par: Number(f.par) || 0 })
                 : await run('entity.save', { entity: 'stock', id: item.id, data: { name: f.name, store: f.store, unit: f.unit, par: Number(f.par) || 0, cost: Number(f.cost) || 0, supplier: f.supplier ?? '', category: f.category || undefined } })
               if (!r.ok) return toast.error('Not saved', r.error)
               toast.success('Stock item saved', item.id ? undefined : 'Choose Move → Stock count to enter the opening quantity.')
@@ -310,7 +310,7 @@ function EditStock({ item, onClose, onDone, bar = false }: { bar?: boolean; item
         <Field label="Store">
           <Select disabled={bar} value={f.store} onChange={(e) => setF({ ...f, store: e.target.value as StoreName })}>
             {STORES.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>{storeLabel(s)}</option>
             ))}
           </Select>
         </Field>
@@ -437,24 +437,24 @@ function ReceiveModal({ po, onClose, onDone }: { po: PurchaseOrder; onClose: () 
   )
 }
 
-export function BarManager({ onBack }: { onBack: () => void }) {
-  const { data, reload, error } = useQuery<{ stock: BarItem[] }>({ type: 'barStock' })
+export function BarManager({ inside, onBack }: { inside: boolean; onBack: () => void }) {
+  const { data, reload, error } = useQuery<{ stock: BarItem[] }>({ type: 'barStock', bar: inside ? 'inside' : 'outside' })
   const [tab, setTab] = useState<'menu' | 'stock'>('menu')
   const [edit, setEdit] = useState<Partial<BarItem> | null>(null)
   const [move, setMove] = useState<BarItem | null>(null)
   const stock = data?.stock ?? []
   return (
     <div className="mx-auto max-w-[1200px]">
-      <PageHeader title="Manage bar" description="Set drink prices, update availability and track supplies in the bar store."
+      <PageHeader title={inside ? 'Manage inside bar' : 'Manage outside bar'} description="Set drink prices, update availability and track supplies in the bar store."
         actions={<Button onClick={onBack}>Back to till</Button>} />
       <Tabs className="mb-4" value={tab} onChange={setTab} items={[
         { value: 'menu', label: 'Menu & recipes' }, { value: 'stock', label: 'Bar stock', count: stock.length },
       ]} />
       {error ? <p role="alert">{error} <Button onClick={reload}>Retry</Button></p>
         : !data ? <p>Loading bar stock…</p>
-        : tab === 'menu' ? <MenuEditor bar stock={stock} />
+        : tab === 'menu' ? <MenuEditor bar inside={inside} stock={stock} />
         : <Panel title="Bar stock" icon={BoxesIcon} subtitle="Use Move to record deliveries, issues, wastage or a stock count."
-            actions={<Button variant="primary" onClick={() => setEdit({ store: 'Bar store', unit: 'bottle', par: 0 })}><Plus className="size-4" />Add stock item</Button>}>
+            actions={<Button variant="primary" onClick={() => setEdit({ store: barStore(inside), unit: 'bottle', par: 0 })}><Plus className="size-4" />Add stock item</Button>}>
             {!stock.length && <p className="p-4 text-sm">Add a bottle or ingredient here, then link it to a drink in Menu & recipes.</p>}
             {stock.length > 0 && <Table>
               <thead><tr><Th>Item</Th><Th>On hand</Th><Th>Par level</Th><Th>Actions</Th></tr></thead>
@@ -477,13 +477,13 @@ export function BarManager({ onBack }: { onBack: () => void }) {
   )
 }
 
-function MenuEditor({ stock, bar = false }: { stock: BarItem[]; bar?: boolean }) {
+function MenuEditor({ stock, bar = false, inside = false }: { inside?: boolean; stock: BarItem[]; bar?: boolean }) {
   const all = useHotel((s) => s.menu)
-  const menu = bar ? all.filter((m) => m.station === 'Bar') : all
+  const menu = bar ? all.filter((m) => m.station === 'Bar' && !!m.insideBar === inside) : all
   const run = useHotel((s) => s.run)
   const [edit, setEdit] = useState<Partial<MenuItem> | null>(null)
   return (
-    <Panel icon={ChefHatIcon} title={bar ? "Bar menu" : "Menu & recipes"} subtitle="Prices shown on the till. Recipes deduct ingredients from stock when an item is sold." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ station: bar ? 'Bar' : 'Kitchen', category: bar ? 'Drinks' : 'Mains', active: true, price: 0, recipe: [] })}><Plus className="size-3.5" />Add item</Button>}>
+    <Panel icon={ChefHatIcon} title={bar ? "Bar menu" : "Menu & recipes"} subtitle="Prices shown on the till. Recipes deduct ingredients from stock when an item is sold." actions={<Button size="sm" variant="primary" onClick={() => setEdit({ insideBar: inside, station: bar ? 'Bar' : 'Kitchen', category: bar ? 'Drinks' : 'Mains', active: true, price: 0, recipe: [] })}><Plus className="size-3.5" />Add item</Button>}>
       {!menu.length && <p className="p-4 text-sm">Use Add item to set a price and station. Select Available on the till to start taking orders.</p>}
       <Table minWidth={720}>
         <thead>
@@ -501,7 +501,7 @@ function MenuEditor({ stock, bar = false }: { stock: BarItem[]; bar?: boolean })
             <tr key={m.id} className={cn(!m.active && 'opacity-50')}>
               <Td className="font-medium">{m.name}{!m.active && <span className="ml-2 text-xs">Off till</span>}</Td>
               <Td>{m.category}</Td>
-              <Td>{m.station}</Td>
+              <Td>{m.station === 'Kitchen' ? 'Kitchen' : m.insideBar ? 'Inside bar' : 'Outside bar'}</Td>
               <Td align="right">{naira(m.price)}</Td>
               <Td className="text-xs text-ink-3">{m.recipe?.map((r) => `${r.qty} × ${stock.find((s) => s.id === r.stockId)?.name ?? (bar ? 'Other store' : r.stockId)}`).join(', ') || '—'}</Td>
               <Td className="text-right">
@@ -525,7 +525,7 @@ function MenuEditor({ stock, bar = false }: { stock: BarItem[]; bar?: boolean })
                 variant="primary"
                 disabled={!edit.name}
                 onClick={async () => {
-                  const r = await run('entity.save', { entity: 'menu', id: edit.id, data: { name: edit.name, category: edit.category, station: edit.station, price: Number(edit.price) || 0, active: edit.active !== false, recipe: (edit.recipe ?? []).filter((x) => x.stockId && x.qty > 0) } })
+                  const r = await run('entity.save', { entity: 'menu', id: edit.id, data: { name: edit.name, category: edit.category, station: edit.station, insideBar: !!edit.insideBar, price: Number(edit.price) || 0, active: edit.active !== false, recipe: (edit.recipe ?? []).filter((x) => x.stockId && x.qty > 0) } })
                   if (!r.ok) return toast.error('Not saved', r.error)
                   toast.success('Menu updated')
                   setEdit(null)
@@ -544,9 +544,10 @@ function MenuEditor({ stock, bar = false }: { stock: BarItem[]; bar?: boolean })
               <Input value={edit.category ?? ''} onChange={(e) => setEdit({ ...edit, category: e.target.value })} />
             </Field>
             <Field label="Station">
-              <Select disabled={bar} value={edit.station} onChange={(e) => setEdit({ ...edit, station: e.target.value as MenuItem['station'] })}>
+              <Select disabled={bar || !!edit.id} value={edit.insideBar ? 'Inside' : edit.station} onChange={(e) => setEdit({ ...edit, station: e.target.value === 'Kitchen' ? 'Kitchen' : 'Bar', insideBar: e.target.value === 'Inside', recipe: [] })}>
                 <option>Kitchen</option>
-                <option>Bar</option>
+                <option value="Bar">Outside bar</option>
+                <option value="Inside">Inside bar</option>
               </Select>
             </Field>
             <Field label="Price (₦, net)">
@@ -559,7 +560,7 @@ function MenuEditor({ stock, bar = false }: { stock: BarItem[]; bar?: boolean })
               <Select value={r.stockId} onChange={(e) => setEdit({ ...edit, recipe: edit.recipe!.map((x, j) => (j === i ? { ...x, stockId: e.target.value } : x)) })}>
                 <option value="">Choose ingredient</option>
                 {bar && r.stockId && !stock.some(s => s.id === r.stockId) && <option value={r.stockId}>Other store</option>}
-                {stock.map((s) => (
+                {stock.filter(s => edit.station === 'Bar' ? s.store === barStore(edit.insideBar) : !['Bar store', 'Inside bar store'].includes(s.store)).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.unit})
                   </option>

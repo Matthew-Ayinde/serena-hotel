@@ -1,6 +1,7 @@
 import { MANUAL_METHODS } from '@/lib/types'
 import 'server-only'
 import { canManageHousekeeping } from '../../permissions'
+import { outletLabel, servesOutlet } from '@/lib/types'
 import { checkMaintenanceAssignee, queueTurnover } from './housekeeping'
 import { z } from 'zod'
 import { lagosTime, nowISO } from '../../dates'
@@ -220,15 +221,27 @@ export const operationsCommands = {
   /* ── Restaurant & bar ── */
   'pos.save': def({
     screens: ['pos'],
-    schema: z.object({ id: z.string().optional(), outlet: z.enum(['Restaurant', 'Bar', 'Room service']), table: z.string().max(10).optional(), lines: z.array(lineSchema).max(80), send: z.boolean().optional() }),
+    schema: z.object({ id: z.string().optional(), outlet: z.enum(['Restaurant', 'Bar', 'Inside bar', 'Room service']), table: z.string().max(10).optional(), lines: z.array(lineSchema).max(80), send: z.boolean().optional() }),
     async run(ctx, p) {
       if (!p.lines.length) fail('The ticket is empty.')
+      const existing = p.id ? await mustGet<PosTicket>(ctx, 'tickets', p.id, 'Check') : null
+      if (existing && existing.status !== 'open') fail('This check is already closed.')
+      if (existing && existing.outlet !== p.outlet) fail('A check cannot change outlets.')
+      if (new Set(p.lines.map(l => l.itemId)).size !== p.lines.length) fail('Combine duplicate items into one line.')
+      const menu = await ctx.tx.find<MenuItem>('menu', { _id: { $in: p.lines.map(l => l.itemId) as never[] } })
+      for (const line of p.lines) {
+        const item = menu.find(m => m.id === line.itemId)
+        if (!item || item.station !== line.station || !servesOutlet(item, p.outlet)) return fail('Choose an item from the selected outlet menu.')
+        // Allow a saved quantity to be settled after the menu changes.
+        const saved = existing?.lines.find(l => l.itemId === line.itemId)
+        if (saved && line.qty <= saved.qty && line.price === saved.price && line.name === saved.name) continue
+        if (!item.active) fail('This item is no longer available.')
+        if (item.price !== line.price || item.name !== line.name) fail('The menu has changed. Remove this item and add it again at the current price.')
+      }
       const { net, happyHour } = ticketNet(ctx, p.lines)
       const lines = p.send ? p.lines.map((l) => ({ ...l, sent: l.qty })) : p.lines
       let ticket: PosTicket
-      if (p.id) {
-        const existing = await mustGet<PosTicket>(ctx, 'tickets', p.id, 'Check')
-        if (existing.status !== 'open') fail('This check is already closed.')
+      if (p.id && existing) {
         ticket = { ...existing, outlet: p.outlet, table: p.table, lines, net, happyHour }
         await ctx.tx.set('tickets', p.id, { outlet: p.outlet, table: p.table, lines, net, happyHour })
       } else {
@@ -238,7 +251,7 @@ export const operationsCommands = {
       }
       if (p.send) {
         const stations = [...new Set(p.lines.filter((l) => l.qty > (l.sent ?? 0)).map((l) => l.station))]
-        ctx.log('POS', 'Order sent', `Check #${ticket.number} · ${stations.map((s) => `${s} ticket`).join(' + ') || 'no new items'} · ${p.outlet}${p.table ? ` table ${p.table}` : ''}`, `#${ticket.number}`)
+        ctx.log('POS', 'Order sent', `Check #${ticket.number} · ${stations.map((s) => `${s} ticket`).join(' + ') || 'no new items'} · ${outletLabel(p.outlet)}${p.table ? ` table ${p.table}` : ''}`, `#${ticket.number}`)
       }
       return { ticket }
     },
@@ -256,7 +269,7 @@ export const operationsCommands = {
       const settlement = payments.length > 1 ? 'Split' : payments[0]!.method
       await ctx.tx.set('tickets', id, { status: 'settled', settlement, payments, closedAt: nowISO() })
       await deductStock(ctx, t)
-      ctx.log('POS', 'Bill settled', `Check #${t.number} · ${t.outlet}${t.table ? ` table ${t.table}` : ''} · ${naira(due)} · ${payments.map((p) => `${p.method} ${naira(p.amount)}`).join(' + ')}`, `#${t.number}`)
+      ctx.log('POS', 'Bill settled', `Check #${t.number} · ${outletLabel(t.outlet)}${t.table ? ` table ${t.table}` : ''} · ${naira(due)} · ${payments.map((p) => `${p.method} ${naira(p.amount)}`).join(' + ')}`, `#${t.number}`)
       return { change: paid - due }
     },
   }),
@@ -272,7 +285,7 @@ export const operationsCommands = {
       const name = await guestName(ctx, res.guestId)
       if (name.split(' ').slice(1).join(' ').toLowerCase() !== surname.trim().toLowerCase()) fail("Surname doesn't match the guest in this room.")
       const items = t.lines.reduce((s, l) => s + l.qty, 0)
-      await ctx.tx.insert('charges', { id: newId('c_'), resId, date: ctx.today, time: nowISO(), dept: t.outlet === 'Bar' ? 'Bar' : t.outlet === 'Room service' ? 'Room service' : 'Restaurant', desc: `${t.outlet === 'Bar' ? 'Pool bar' : t.outlet} · Check #${t.number} (${plural(items, 'item')})`, amount: t.net, by: ctx.user.id, ref: `#${t.number}` })
+      await ctx.tx.insert('charges', { id: newId('c_'), resId, date: ctx.today, time: nowISO(), dept: t.outlet === 'Bar' || t.outlet === 'Inside bar' ? 'Bar' : t.outlet === 'Room service' ? 'Room service' : 'Restaurant', desc: `${outletLabel(t.outlet)} · Check #${t.number} (${plural(items, 'item')})`, amount: t.net, by: ctx.user.id, ref: `#${t.number}` })
       await ctx.tx.set('tickets', id, { status: 'posted', settlement: 'Room', resId, closedAt: nowISO() })
       await deductStock(ctx, t)
       const room = res.roomId ? await roomNumber(ctx, res.roomId) : '—'
